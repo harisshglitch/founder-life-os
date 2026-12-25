@@ -187,6 +187,8 @@ export function WorkspaceProvider({
     new Map()
   );
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const datasetsRef = useRef(datasetsByUser);
+  datasetsRef.current = datasetsByUser;
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -252,13 +254,13 @@ export function WorkspaceProvider({
 
   // Helper to update my dataset & mirror to IndexedDB
   const mutateMyData = useCallback(
-    (updater: (prev: UserDataset) => UserDataset) => {
-      setDatasetsByUser((prevMap) => {
-        const current = prevMap[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);
-        const next = updater(current);
-        void idbWrite(`dataset_${currentUserId}`, next);
-        return { ...prevMap, [currentUserId]: next };
-      });
+    (updater: (prev: UserDataset) => UserDataset): UserDataset => {
+      const current = datasetsRef.current[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);
+      const next = updater(current);
+      datasetsRef.current = { ...datasetsRef.current, [currentUserId]: next };
+      setDatasetsByUser((prevMap) => ({ ...prevMap, [currentUserId]: next }));
+      void idbWrite(`dataset_${currentUserId}`, next);
+      return next;
     },
     [currentUserId, initialDisplayName]
   );
@@ -440,13 +442,13 @@ export function WorkspaceProvider({
   // ================= GUARDED MUTATORS =================
   const updateProfile = useCallback(
     (patch: Partial<Profile>) => {
-      let nextProfile: Profile | null = null;
-      mutateMyData((prev) => {
-        nextProfile = { ...prev.profile, ...patch, userId: currentUserId };
-        return { ...prev, profile: nextProfile };
-      });
+      const nextDs = mutateMyData((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, ...patch, userId: currentUserId },
+      }));
+      const nextProfile = nextDs.profile;
       scheduleSync('profile', async () => {
-        if (supabase && nextProfile) {
+        if (supabase) {
           const { error } = await supabase.from('profiles').upsert(profileToRow(nextProfile));
           if (error) throw error;
         }
@@ -458,10 +460,9 @@ export function WorkspaceProvider({
   const updateDayLog = useCallback(
     (dateStr: string, patchOrFn: Partial<DailyLog> | ((prev: DailyLog) => DailyLog)) => {
       if (isReadOnly) return;
-      let nextLog: DailyLog | null = null;
-      mutateMyData((prev) => {
+      const nextDs = mutateMyData((prev) => {
         const cur = prev.logsByDate[dateStr] ?? createBlankDayLog(dateStr);
-        nextLog =
+        const nextLog =
           typeof patchOrFn === 'function'
             ? { ...patchOrFn(cur), logDate: dateStr }
             : { ...cur, ...patchOrFn, logDate: dateStr };
@@ -470,6 +471,7 @@ export function WorkspaceProvider({
           logsByDate: { ...prev.logsByDate, [dateStr]: nextLog },
         };
       });
+      const nextLog = nextDs.logsByDate[dateStr];
       scheduleSync(`log_${dateStr}`, async () => {
         if (supabase && nextLog) {
           const { error } = await supabase
@@ -485,18 +487,16 @@ export function WorkspaceProvider({
   const addCustomHabit = useCallback(
     (habit: Omit<CustomHabit, 'id' | 'sortOrder' | 'archived'>) => {
       if (isReadOnly) return;
-      let created: CustomHabit | null = null;
-      mutateMyData((prev) => {
-        created = {
-          ...habit,
-          id: makeUuid(),
-          userId: currentUserId,
-          sortOrder: prev.customHabits.length,
-          archived: false,
-        };
-        return { ...prev, customHabits: [...prev.customHabits, created] };
-      });
-      scheduleSync(`ch_add_${Date.now()}`, async () => {
+      const id = makeUuid();
+      const nextDs = mutateMyData((prev) => ({
+        ...prev,
+        customHabits: [
+          ...prev.customHabits,
+          { ...habit, id, userId: currentUserId, sortOrder: prev.customHabits.length, archived: false },
+        ],
+      }));
+      const created = nextDs.customHabits.find((h) => h.id === id);
+      scheduleSync(`ch_add_${id}`, async () => {
         if (supabase && created) {
           const { error } = await supabase.from('custom_habits').insert(customHabitToRow(currentUserId, created));
           if (error) throw error;
@@ -526,11 +526,11 @@ export function WorkspaceProvider({
   const addWeeklyTask = useCallback(
     (weekKey: string, text: string) => {
       if (isReadOnly || !text.trim()) return;
-      let created: WeeklyTask | null = null;
-      mutateMyData((prev) => {
+      const id = makeUuid();
+      const nextDs = mutateMyData((prev) => {
         const count = prev.weeklyTasks.filter((t) => t.weekKey === weekKey).length;
-        created = {
-          id: makeUuid(),
+        const created: WeeklyTask = {
+          id,
           userId: currentUserId,
           weekKey,
           text: text.trim(),
@@ -539,7 +539,8 @@ export function WorkspaceProvider({
         };
         return { ...prev, weeklyTasks: [...prev.weeklyTasks, created] };
       });
-      scheduleSync(`wt_add_${created!.id}`, async () => {
+      const created = nextDs.weeklyTasks.find((t) => t.id === id);
+      scheduleSync(`wt_add_${id}`, async () => {
         if (supabase && created) {
           const { error } = await supabase.from('weekly_tasks').insert(weeklyTaskToRow(currentUserId, created));
           if (error) throw error;
@@ -552,15 +553,11 @@ export function WorkspaceProvider({
   const toggleWeeklyTask = useCallback(
     (id: string) => {
       if (isReadOnly) return;
-      let updated: WeeklyTask | null = null;
-      mutateMyData((prev) => ({
+      const nextDs = mutateMyData((prev) => ({
         ...prev,
-        weeklyTasks: prev.weeklyTasks.map((t) => {
-          if (t.id !== id) return t;
-          updated = { ...t, done: !t.done };
-          return updated;
-        }),
+        weeklyTasks: prev.weeklyTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
       }));
+      const updated = nextDs.weeklyTasks.find((t) => t.id === id);
       scheduleSync(`wt_tog_${id}`, async () => {
         if (supabase && updated) {
           const { error } = await supabase.from('weekly_tasks').update({ done: updated.done }).eq('id', id);
@@ -614,16 +611,15 @@ export function WorkspaceProvider({
   const toggleSkill = useCallback(
     (id: string) => {
       if (isReadOnly) return;
-      let updated: Skill | null = null;
-      mutateMyData((prev) => ({
+      const nextDs = mutateMyData((prev) => ({
         ...prev,
         skills: prev.skills.map((s) => {
           if (s.id !== id) return s;
           const nextDone = !s.completed;
-          updated = { ...s, completed: nextDone, completedAt: nextDone ? todayDateStr() : null };
-          return updated;
+          return { ...s, completed: nextDone, completedAt: nextDone ? todayDateStr() : null };
         }),
       }));
+      const updated = nextDs.skills.find((s) => s.id === id);
       scheduleSync(`sk_${id}`, async () => {
         if (supabase && updated) {
           const { error } = await supabase.from('skills').upsert(skillToRow(currentUserId, updated));
@@ -677,26 +673,22 @@ export function WorkspaceProvider({
   const adjustBookPages = useCallback(
     (bookId: string, nextPages: number, readingDelta: number, dateStr: string) => {
       if (isReadOnly) return;
-      let updatedBook: Book | null = null;
-      let updatedLog: DailyLog | null = null;
-
-      mutateMyData((prev) => {
+      const nextDs = mutateMyData((prev) => {
         const nextBooks = prev.books.map((b) => {
           if (b.id !== bookId) return b;
           const clamped = Math.min(b.totalPages, Math.max(0, Math.round(nextPages)));
           const status: Book['status'] =
             clamped >= b.totalPages ? 'finished' : clamped > 0 ? 'reading' : b.status === 'finished' ? 'reading' : b.status;
-          updatedBook = {
+          return {
             ...b,
             currentPages: clamped,
             status,
             finishedAt: status === 'finished' ? (b.finishedAt ?? dateStr) : null,
           };
-          return updatedBook;
         });
 
         const curLog = prev.logsByDate[dateStr] ?? createBlankDayLog(dateStr);
-        updatedLog = {
+        const updatedLog: DailyLog = {
           ...curLog,
           readingPages: Math.max(0, (curLog.readingPages || 0) + readingDelta),
         };
@@ -707,6 +699,8 @@ export function WorkspaceProvider({
         };
       });
 
+      const updatedBook = nextDs.books.find((b) => b.id === bookId);
+      const updatedLog = nextDs.logsByDate[dateStr];
       scheduleSync(`bk_${bookId}`, async () => {
         if (supabase && updatedBook) {
           const { error } = await supabase.from('books').upsert(bookToRow(currentUserId, updatedBook));
@@ -882,8 +876,7 @@ export function WorkspaceProvider({
   const saveJournalEntry = useCallback(
     (dateStr: string, patch: Partial<JournalEntry>) => {
       if (isReadOnly) return;
-      let nextEntry: JournalEntry | null = null;
-      mutateMyData((prev) => {
+      const nextDs = mutateMyData((prev) => {
         const cur = prev.journalByDate[dateStr] ?? {
           entryDate: dateStr,
           mood: '',
@@ -893,12 +886,13 @@ export function WorkspaceProvider({
           threeGoodThings: [],
           freeText: '',
         };
-        nextEntry = { ...cur, ...patch, entryDate: dateStr };
+        const nextEntry: JournalEntry = { ...cur, ...patch, entryDate: dateStr };
         return {
           ...prev,
           journalByDate: { ...prev.journalByDate, [dateStr]: nextEntry },
         };
       });
+      const nextEntry = nextDs.journalByDate[dateStr];
       scheduleSync(`jr_${dateStr}`, async () => {
         if (supabase && nextEntry) {
           const { error } = await supabase
@@ -989,10 +983,8 @@ export function WorkspaceProvider({
   const toggleNoSpendDay = useCallback(
     (dateStr: string) => {
       if (isReadOnly) return;
-      let added = false;
-      mutateMyData((prev) => {
+      const nextDs = mutateMyData((prev) => {
         const exists = prev.noSpendDays.includes(dateStr);
-        added = !exists;
         return {
           ...prev,
           noSpendDays: exists
@@ -1000,6 +992,7 @@ export function WorkspaceProvider({
             : [...prev.noSpendDays, dateStr].sort(),
         };
       });
+      const added = nextDs.noSpendDays.includes(dateStr);
       scheduleSync(`nospend_${dateStr}`, async () => {
         if (!supabase) return;
         if (added) {
