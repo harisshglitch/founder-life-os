@@ -1,0 +1,443 @@
+import { createBlankDayLog } from './constants';
+import type {
+  Book,
+  BookStatus,
+  BucketListItem,
+  CalendarBlock,
+  CalendarCategory,
+  CustomHabit,
+  CustomHabitType,
+  DailyLog,
+  Goal,
+  GoalStatus,
+  GoalStep,
+  JournalEntry,
+  MoneyEntry,
+  MoneyEntryType,
+  Profile,
+  SavingsJar,
+  Skill,
+  Squad,
+  SquadMember,
+  SundayReset,
+  TaskItem,
+  ThemeId,
+  WeeklyTask,
+} from '../types/domain';
+
+type Row = Record<string, unknown>;
+
+const VALID_THEMES: ReadonlySet<string> = new Set(['meadow', 'blush', 'summit', 'plum-gold']);
+
+export function rowToProfile(r: Row): Profile {
+  const theme = typeof r.theme === 'string' && VALID_THEMES.has(r.theme) ? (r.theme as ThemeId) : 'meadow';
+  return {
+    userId: String(r.user_id),
+    displayName: typeof r.display_name === 'string' && r.display_name ? r.display_name : 'Founder',
+    username: typeof r.username === 'string' ? r.username : null,
+    avatarUrl: typeof r.avatar_url === 'string' ? r.avatar_url : null,
+    theme,
+    currency: typeof r.currency === 'string' && r.currency ? r.currency : '₹',
+    soundMuted: Boolean(r.sound_muted),
+    shareJournal: Boolean(r.share_journal),
+    shareMoney: Boolean(r.share_money),
+    createdAt: typeof r.created_at === 'string' ? r.created_at : undefined,
+    updatedAt: typeof r.updated_at === 'string' ? r.updated_at : undefined,
+  };
+}
+
+export function profileToRow(p: Profile): Row {
+  return {
+    user_id: p.userId,
+    display_name: p.displayName.trim() || 'Founder',
+    username: p.username,
+    avatar_url: p.avatarUrl,
+    theme: p.theme,
+    currency: p.currency,
+    sound_muted: p.soundMuted,
+    share_journal: p.shareJournal,
+    share_money: p.shareMoney,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToSquad(r: Row): Squad {
+  return {
+    id: String(r.id),
+    code: String(r.code),
+    ownerId: String(r.owner_id),
+    createdAt: typeof r.created_at === 'string' ? r.created_at : undefined,
+  };
+}
+
+export function rowToSquadMember(r: Row): SquadMember {
+  return {
+    squadId: String(r.squad_id),
+    userId: String(r.user_id),
+    role: r.role === 'owner' ? 'owner' : 'member',
+    joinedAt: typeof r.joined_at === 'string' ? r.joined_at : undefined,
+  };
+}
+
+export function rowToDailyLog(r: Row): DailyLog {
+  const logDate = String(r.log_date);
+  return {
+    ...createBlankDayLog(logDate),
+    id: typeof r.id === 'string' ? r.id : undefined,
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    logDate,
+    waterL: Number(r.water_l) || 0,
+    nutritionDone: Boolean(r.nutrition_done),
+    nutritionNote: typeof r.nutrition_note === 'string' ? r.nutrition_note : '',
+    gymDone: Boolean(r.gym_done),
+    gymSplit: typeof r.gym_split === 'string' ? r.gym_split : '',
+    gymNote: typeof r.gym_note === 'string' ? r.gym_note : '',
+    sleepHours: Number(r.sleep_hours) || 0,
+    readingPages: Number(r.reading_pages) || 0,
+    collegeMin: Number(r.college_min) || 0,
+    collegeNote: typeof r.college_note === 'string' ? r.college_note : '',
+    extraMin: Number(r.extra_min) || 0,
+    extraSkillId: typeof r.extra_skill_id === 'string' ? r.extra_skill_id : null,
+    extraNote: typeof r.extra_note === 'string' ? r.extra_note : '',
+    meditationMin: Number(r.meditation_min) || 0,
+    phoneMin: Number(r.phone_min) || 0,
+    phoneLogged: Boolean(r.phone_logged),
+    dayRating: Number(r.day_rating) || 0,
+    mood: typeof r.mood === 'string' ? r.mood : '',
+    dayNote: typeof r.day_note === 'string' ? r.day_note : '',
+    tasks: Array.isArray(r.tasks) ? (r.tasks as TaskItem[]) : [],
+    customHabitValues:
+      r.custom_habit_values && typeof r.custom_habit_values === 'object'
+        ? (r.custom_habit_values as Record<string, number>)
+        : {},
+    updatedAt: typeof r.updated_at === 'string' ? r.updated_at : undefined,
+  };
+}
+
+export function dailyLogToRow(userId: string, log: DailyLog): Row {
+  return {
+    user_id: userId,
+    log_date: log.logDate,
+    water_l: Number(log.waterL) || 0,
+    nutrition_done: Boolean(log.nutritionDone),
+    nutrition_note: log.nutritionNote || '',
+    gym_done: Boolean(log.gymDone),
+    gym_split: log.gymSplit || '',
+    gym_note: log.gymNote || '',
+    sleep_hours: Math.min(24, Math.max(0, Number(log.sleepHours) || 0)),
+    reading_pages: Math.max(0, Math.round(Number(log.readingPages) || 0)),
+    college_min: Math.max(0, Math.round(Number(log.collegeMin) || 0)),
+    college_note: log.collegeNote || '',
+    extra_min: Math.max(0, Math.round(Number(log.extraMin) || 0)),
+    extra_skill_id: log.extraSkillId || null,
+    extra_note: log.extraNote || '',
+    meditation_min: Math.max(0, Math.round(Number(log.meditationMin) || 0)),
+    phone_min: Math.max(0, Math.round(Number(log.phoneMin) || 0)),
+    phone_logged: Boolean(log.phoneLogged),
+    day_rating: Math.min(5, Math.max(0, Math.round(Number(log.dayRating) || 0))),
+    mood: log.mood || '',
+    day_note: log.dayNote || '',
+    tasks: log.tasks || [],
+    custom_habit_values: log.customHabitValues || {},
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToCustomHabit(r: Row): CustomHabit {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    name: String(r.name),
+    habitType: (r.habit_type === 'counter' ? 'counter' : 'check') as CustomHabitType,
+    unit: typeof r.unit === 'string' ? r.unit : '',
+    target: Math.max(1, Number(r.target) || 1),
+    sortOrder: Number(r.sort_order) || 0,
+    archived: Boolean(r.archived),
+  };
+}
+
+export function customHabitToRow(userId: string, h: CustomHabit): Row {
+  return {
+    id: h.id,
+    user_id: userId,
+    name: h.name,
+    habit_type: h.habitType,
+    unit: h.unit,
+    target: Math.max(1, Math.round(h.target)),
+    sort_order: h.sortOrder,
+    archived: h.archived,
+  };
+}
+
+export function rowToWeeklyTask(r: Row): WeeklyTask {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    weekKey: String(r.week_key),
+    text: String(r.text),
+    done: Boolean(r.done),
+    sortOrder: Number(r.sort_order) || 0,
+  };
+}
+
+export function weeklyTaskToRow(userId: string, t: WeeklyTask): Row {
+  return {
+    id: t.id,
+    user_id: userId,
+    week_key: t.weekKey,
+    text: t.text,
+    done: t.done,
+    sort_order: t.sortOrder,
+  };
+}
+
+export function rowToSkill(r: Row): Skill {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    name: String(r.name),
+    category: typeof r.category === 'string' ? r.category : 'Core',
+    targetDate: typeof r.target_date === 'string' ? r.target_date : null,
+    notes: typeof r.notes === 'string' ? r.notes : '',
+    completed: Boolean(r.completed),
+    completedAt: typeof r.completed_at === 'string' ? r.completed_at : null,
+    createdAt: typeof r.created_at === 'string' ? r.created_at : undefined,
+    updatedAt: typeof r.updated_at === 'string' ? r.updated_at : undefined,
+  };
+}
+
+export function skillToRow(userId: string, s: Skill): Row {
+  return {
+    id: s.id,
+    user_id: userId,
+    name: s.name,
+    category: s.category,
+    target_date: s.targetDate || null,
+    notes: s.notes || '',
+    completed: s.completed,
+    completed_at: s.completedAt || null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToBook(r: Row): Book {
+  const status = (r.status === 'want' || r.status === 'finished' ? r.status : 'reading') as BookStatus;
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    title: String(r.title),
+    author: typeof r.author === 'string' ? r.author : '',
+    totalPages: Math.max(1, Number(r.total_pages) || 100),
+    currentPages: Math.max(0, Number(r.current_pages) || 0),
+    status,
+    spineIdx: Math.max(0, Math.min(5, Number(r.spine_idx) || 0)),
+    rating: Math.max(0, Math.min(5, Number(r.rating) || 0)),
+    takeaway: typeof r.takeaway === 'string' ? r.takeaway : '',
+    finishedAt: typeof r.finished_at === 'string' ? r.finished_at : null,
+  };
+}
+
+export function bookToRow(userId: string, b: Book): Row {
+  return {
+    id: b.id,
+    user_id: userId,
+    title: b.title,
+    author: b.author || '',
+    total_pages: Math.max(1, Math.round(b.totalPages)),
+    current_pages: Math.max(0, Math.round(b.currentPages)),
+    status: b.status,
+    spine_idx: Math.max(0, Math.min(5, Math.round(b.spineIdx))),
+    rating: Math.max(0, Math.min(5, Math.round(b.rating))),
+    takeaway: b.takeaway || '',
+    finished_at: b.finishedAt || null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToCalendarBlock(r: Row): CalendarBlock {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    blockDate: String(r.block_date),
+    startMin: Number(r.start_min) || 0,
+    endMin: Number(r.end_min) || 60,
+    title: String(r.title),
+    category: (typeof r.category === 'string' ? r.category : 'deep_work') as CalendarCategory,
+    done: Boolean(r.done),
+    notes: typeof r.notes === 'string' ? r.notes : '',
+  };
+}
+
+export function calendarBlockToRow(userId: string, b: CalendarBlock): Row {
+  return {
+    id: b.id,
+    user_id: userId,
+    block_date: b.blockDate,
+    start_min: Math.round(b.startMin),
+    end_min: Math.round(b.endMin),
+    title: b.title,
+    category: b.category,
+    done: b.done,
+    notes: b.notes || '',
+  };
+}
+
+export function rowToGoal(r: Row): Goal {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    year: Number(r.year) || new Date().getFullYear(),
+    quarter: (Math.min(4, Math.max(1, Number(r.quarter) || 1)) as 1 | 2 | 3 | 4),
+    title: String(r.title),
+    category: typeof r.category === 'string' ? r.category : 'Personal',
+    status: (r.status === 'completed' || r.status === 'paused' ? r.status : 'active') as GoalStatus,
+    progressPct: Math.min(100, Math.max(0, Number(r.progress_pct) || 0)),
+    nextSteps: Array.isArray(r.next_steps) ? (r.next_steps as GoalStep[]) : [],
+    notes: typeof r.notes === 'string' ? r.notes : '',
+  };
+}
+
+export function goalToRow(userId: string, g: Goal): Row {
+  return {
+    id: g.id,
+    user_id: userId,
+    year: g.year,
+    quarter: g.quarter,
+    title: g.title,
+    category: g.category,
+    status: g.status,
+    progress_pct: Math.min(100, Math.max(0, Math.round(g.progressPct))),
+    next_steps: g.nextSteps || [],
+    notes: g.notes || '',
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToBucketItem(r: Row): BucketListItem {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    year: Number(r.year) || new Date().getFullYear(),
+    position: Math.max(1, Number(r.position) || 1),
+    title: String(r.title),
+    completed: Boolean(r.completed),
+    completedAt: typeof r.completed_at === 'string' ? r.completed_at : null,
+    memoryNote: typeof r.memory_note === 'string' ? r.memory_note : '',
+  };
+}
+
+export function bucketItemToRow(userId: string, item: BucketListItem): Row {
+  return {
+    id: item.id,
+    user_id: userId,
+    year: item.year,
+    position: item.position,
+    title: item.title,
+    completed: item.completed,
+    completed_at: item.completedAt || null,
+    memory_note: item.memoryNote || '',
+  };
+}
+
+export function rowToSundayReset(r: Row): SundayReset {
+  return {
+    id: typeof r.id === 'string' ? r.id : undefined,
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    weekKey: String(r.week_key),
+    wins: typeof r.wins === 'string' ? r.wins : '',
+    slipped: typeof r.slipped === 'string' ? r.slipped : '',
+    adjustments: typeof r.adjustments === 'string' ? r.adjustments : '',
+    topPriorities: Array.isArray(r.top_priorities) ? (r.top_priorities as string[]) : [],
+    completedAt: typeof r.completed_at === 'string' ? r.completed_at : null,
+    updatedAt: typeof r.updated_at === 'string' ? r.updated_at : undefined,
+  };
+}
+
+export function sundayResetToRow(userId: string, sr: SundayReset): Row {
+  return {
+    user_id: userId,
+    week_key: sr.weekKey,
+    wins: sr.wins || '',
+    slipped: sr.slipped || '',
+    adjustments: sr.adjustments || '',
+    top_priorities: sr.topPriorities || [],
+    completed_at: sr.completedAt,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToJournal(r: Row): JournalEntry {
+  return {
+    id: typeof r.id === 'string' ? r.id : undefined,
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    entryDate: String(r.entry_date),
+    mood: typeof r.mood === 'string' ? r.mood : '',
+    needle: typeof r.needle === 'string' ? r.needle : '',
+    lesson: typeof r.lesson === 'string' ? r.lesson : '',
+    priority: typeof r.priority === 'string' ? r.priority : '',
+    threeGoodThings: Array.isArray(r.three_good_things) ? (r.three_good_things as string[]) : [],
+    freeText: typeof r.free_text === 'string' ? r.free_text : '',
+    updatedAt: typeof r.updated_at === 'string' ? r.updated_at : undefined,
+  };
+}
+
+export function journalToRow(userId: string, j: JournalEntry): Row {
+  return {
+    user_id: userId,
+    entry_date: j.entryDate,
+    mood: j.mood || '',
+    needle: j.needle || '',
+    lesson: j.lesson || '',
+    priority: j.priority || '',
+    three_good_things: j.threeGoodThings || [],
+    free_text: j.freeText || '',
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function rowToMoneyEntry(r: Row): MoneyEntry {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    entryDate: String(r.entry_date),
+    entryType: (r.entry_type === 'income' ? 'income' : 'expense') as MoneyEntryType,
+    amount: Number(r.amount) || 0,
+    category: typeof r.category === 'string' ? r.category : 'Other',
+    note: typeof r.note === 'string' ? r.note : '',
+  };
+}
+
+export function moneyEntryToRow(userId: string, m: MoneyEntry): Row {
+  return {
+    id: m.id,
+    user_id: userId,
+    entry_date: m.entryDate,
+    entry_type: m.entryType,
+    amount: Number(m.amount) || 0,
+    category: m.category || 'Other',
+    note: m.note || '',
+  };
+}
+
+export function rowToSavingsJar(r: Row): SavingsJar {
+  return {
+    id: String(r.id),
+    userId: typeof r.user_id === 'string' ? r.user_id : undefined,
+    name: String(r.name),
+    targetAmount: Math.max(1, Number(r.target_amount) || 100),
+    currentAmount: Math.max(0, Number(r.current_amount) || 0),
+    color: typeof r.color === 'string' ? r.color : '#4da87a',
+  };
+}
+
+export function savingsJarToRow(userId: string, j: SavingsJar): Row {
+  return {
+    id: j.id,
+    user_id: userId,
+    name: j.name,
+    target_amount: Math.max(1, Number(j.targetAmount) || 100),
+    current_amount: Math.max(0, Number(j.currentAmount) || 0),
+    color: j.color || '#4da87a',
+    updated_at: new Date().toISOString(),
+  };
+}
