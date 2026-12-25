@@ -41,7 +41,7 @@ import {
   weeklyTaskToRow,
 } from '../lib/dbMappers';
 import { idbRead, idbWrite } from '../lib/idbCache';
-import { makeUuid, type NormalizedImportData } from '../lib/backup';
+import { deterministicUuid, makeUuid, type NormalizedImportData } from '../lib/backup';
 import { supabase } from '../lib/supabase';
 import type {
   Book,
@@ -95,7 +95,7 @@ export interface WorkspaceContextValue {
   toggleSkill: (id: string) => void;
   deleteSkill: (id: string) => void;
   upsertBook: (book: Omit<Book, 'id'> & { id?: string }) => void;
-  adjustBookPages: (bookId: string, nextPages: number, readingDelta: number, dateStr: string) => void;
+  adjustBookPages: (bookId: string, requestedDelta: number, dateStr: string) => { actualDelta: number; newlyFinished: boolean };
   deleteBook: (id: string) => void;
   upsertCalendarBlock: (block: Omit<CalendarBlock, 'id'> & { id?: string }) => void;
   deleteCalendarBlock: (id: string) => void;
@@ -186,6 +186,9 @@ export function WorkspaceProvider({
   const pendingFlushersRef = useRef<Map<string, { timer: ReturnType<typeof setTimeout>; fn: () => Promise<void> }>>(
     new Map()
   );
+  const failedSyncsRef = useRef<Map<string, () => Promise<void>>>(new Map());
+  const mutationSeqRef = useRef(0);
+  const cloudHydratedRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const datasetsRef = useRef(datasetsByUser);
   datasetsRef.current = datasetsByUser;
@@ -205,7 +208,7 @@ export function WorkspaceProvider({
     [currentUserId]
   );
 
-  // Schedule debounced Supabase writes + flush on page hide
+  // Schedule debounced Supabase writes + retry queue on failure
   const scheduleSync = useCallback(
     (key: string, fn: () => Promise<void>) => {
       if (disableCloudSync || !supabase) {
@@ -213,16 +216,18 @@ export function WorkspaceProvider({
         return;
       }
       setSyncStatus('Syncing...');
+      failedSyncsRef.current.delete(key);
       const existing = pendingFlushersRef.current.get(key);
       if (existing) clearTimeout(existing.timer);
       const timer = setTimeout(async () => {
         pendingFlushersRef.current.delete(key);
         try {
           await fn();
-          if (pendingFlushersRef.current.size === 0) {
+          if (pendingFlushersRef.current.size === 0 && failedSyncsRef.current.size === 0) {
             setSyncStatus('Cloud Synced');
           }
         } catch {
+          failedSyncsRef.current.set(key, fn);
           setSyncStatus('Offline Cached');
         }
       }, 600);
@@ -231,30 +236,55 @@ export function WorkspaceProvider({
     [disableCloudSync]
   );
 
+  const retryFailedSyncs = useCallback(async () => {
+    if (disableCloudSync || !supabase || failedSyncsRef.current.size === 0) return;
+    const entries = Array.from(failedSyncsRef.current.entries());
+    setSyncStatus('Syncing...');
+    for (const [key, fn] of entries) {
+      try {
+        await fn();
+        failedSyncsRef.current.delete(key);
+      } catch {
+        // Keep in queue for next reconnect
+      }
+    }
+    if (pendingFlushersRef.current.size === 0 && failedSyncsRef.current.size === 0) {
+      setSyncStatus('Cloud Synced');
+    } else if (failedSyncsRef.current.size > 0) {
+      setSyncStatus('Offline Cached');
+    }
+  }, [disableCloudSync]);
+
   const flushPendingNow = useCallback(() => {
     pendingFlushersRef.current.forEach((entry, key) => {
       clearTimeout(entry.timer);
       pendingFlushersRef.current.delete(key);
-      void entry.fn();
+      void entry.fn().catch(() => {
+        failedSyncsRef.current.set(key, entry.fn);
+      });
     });
   }, []);
 
   useEffect(() => {
     const onHide = () => flushPendingNow();
+    const onOnline = () => void retryFailedSyncs();
     window.addEventListener('pagehide', onHide);
+    window.addEventListener('online', onOnline);
     const onVis = () => {
       if (document.visibilityState === 'hidden') flushPendingNow();
     };
     document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [flushPendingNow]);
+  }, [flushPendingNow, retryFailedSyncs]);
 
   // Helper to update my dataset & mirror to IndexedDB
   const mutateMyData = useCallback(
     (updater: (prev: UserDataset) => UserDataset): UserDataset => {
+      mutationSeqRef.current += 1;
       const current = datasetsRef.current[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);
       const next = updater(current);
       datasetsRef.current = { ...datasetsRef.current, [currentUserId]: next };
@@ -265,48 +295,71 @@ export function WorkspaceProvider({
     [currentUserId, initialDisplayName]
   );
 
-  // Hydrate everything from Supabase (RLS automatically returns self + squadmates' permitted rows)
+  // Hydrate everything from Supabase with pagination + strict error checking + race guard
   const refreshAll = useCallback(async () => {
     if (disableCloudSync || !supabase) {
       setLoadingData(false);
       return;
     }
 
+    await retryFailedSyncs();
+    const sb = supabase;
+    const seqAtStart = mutationSeqRef.current;
+
+    const fetchAllRows = async (
+      table: string,
+      orderCol?: string,
+      ascending = true
+    ): Promise<Record<string, unknown>[]> => {
+      const PAGE = 1000;
+      const out: Record<string, unknown>[] = [];
+      for (let from = 0; ; from += PAGE) {
+        let q = sb.from(table).select('*');
+        if (orderCol) q = q.order(orderCol, { ascending });
+        const { data, error } = await q.range(from, from + PAGE - 1);
+        if (error) throw error;
+        const rows = (data ?? []) as Record<string, unknown>[];
+        out.push(...rows);
+        if (rows.length < PAGE) break;
+      }
+      return out;
+    };
+
     try {
       const [
-        profilesRes,
-        squadsRes,
-        membersRes,
-        logsRes,
-        customRes,
-        weeklyRes,
-        skillsRes,
-        booksRes,
-        calRes,
-        goalsRes,
-        bucketRes,
-        resetRes,
-        journalRes,
-        moneyRes,
-        jarsRes,
-        noSpendRes,
+        profilesRows,
+        squadsRows,
+        membersRows,
+        logsRows,
+        customRows,
+        weeklyRows,
+        skillsRows,
+        booksRows,
+        calRows,
+        goalsRows,
+        bucketRows,
+        resetRows,
+        journalRows,
+        moneyRows,
+        jarsRows,
+        noSpendRows,
       ] = await Promise.all([
-        supabase.from('profiles').select('*'),
-        supabase.from('squads').select('*'),
-        supabase.from('squad_members').select('*'),
-        supabase.from('daily_logs').select('*'),
-        supabase.from('custom_habits').select('*').order('sort_order', { ascending: true }),
-        supabase.from('weekly_tasks').select('*').order('sort_order', { ascending: true }),
-        supabase.from('skills').select('*').order('created_at', { ascending: false }),
-        supabase.from('books').select('*').order('created_at', { ascending: false }),
-        supabase.from('calendar_blocks').select('*').order('start_min', { ascending: true }),
-        supabase.from('goals').select('*').order('quarter', { ascending: true }),
-        supabase.from('bucket_list_items').select('*').order('position', { ascending: true }),
-        supabase.from('sunday_resets').select('*'),
-        supabase.from('journal_entries').select('*'),
-        supabase.from('money_entries').select('*').order('entry_date', { ascending: false }),
-        supabase.from('savings_jars').select('*').order('created_at', { ascending: true }),
-        supabase.from('money_no_spend_days').select('*'),
+        fetchAllRows('profiles'),
+        fetchAllRows('squads'),
+        fetchAllRows('squad_members'),
+        fetchAllRows('daily_logs'),
+        fetchAllRows('custom_habits', 'sort_order', true),
+        fetchAllRows('weekly_tasks', 'sort_order', true),
+        fetchAllRows('skills', 'created_at', false),
+        fetchAllRows('books', 'created_at', false),
+        fetchAllRows('calendar_blocks', 'start_min', true),
+        fetchAllRows('goals', 'quarter', true),
+        fetchAllRows('bucket_list_items', 'position', true),
+        fetchAllRows('sunday_resets'),
+        fetchAllRows('journal_entries'),
+        fetchAllRows('money_entries', 'entry_date', false),
+        fetchAllRows('savings_jars', 'created_at', true),
+        fetchAllRows('money_no_spend_days'),
       ]);
 
       const nextMap: Record<string, UserDataset> = {};
@@ -316,86 +369,98 @@ export function WorkspaceProvider({
       };
       ensure(currentUserId);
 
-      for (const row of profilesRes.data ?? []) {
+      for (const row of profilesRows) {
         const p = rowToProfile(row);
         ensure(p.userId).profile = p;
       }
-      for (const row of logsRes.data ?? []) {
+      for (const row of logsRows) {
         const log = rowToDailyLog(row);
         if (log.userId) ensure(log.userId).logsByDate[log.logDate] = log;
       }
-      for (const row of customRes.data ?? []) {
+      for (const row of customRows) {
         const item = rowToCustomHabit(row);
         if (item.userId) ensure(item.userId).customHabits.push(item);
       }
-      for (const row of weeklyRes.data ?? []) {
+      for (const row of weeklyRows) {
         const item = rowToWeeklyTask(row);
         if (item.userId) ensure(item.userId).weeklyTasks.push(item);
       }
-      for (const row of skillsRes.data ?? []) {
+      for (const row of skillsRows) {
         const item = rowToSkill(row);
         if (item.userId) ensure(item.userId).skills.push(item);
       }
-      for (const row of booksRes.data ?? []) {
+      for (const row of booksRows) {
         const item = rowToBook(row);
         if (item.userId) ensure(item.userId).books.push(item);
       }
-      for (const row of calRes.data ?? []) {
+      for (const row of calRows) {
         const item = rowToCalendarBlock(row);
         if (item.userId) ensure(item.userId).calendarBlocks.push(item);
       }
-      for (const row of goalsRes.data ?? []) {
+      for (const row of goalsRows) {
         const item = rowToGoal(row);
         if (item.userId) ensure(item.userId).goals.push(item);
       }
-      for (const row of bucketRes.data ?? []) {
+      for (const row of bucketRows) {
         const item = rowToBucketItem(row);
         if (item.userId) ensure(item.userId).bucketListItems.push(item);
       }
-      for (const row of resetRes.data ?? []) {
+      for (const row of resetRows) {
         const item = rowToSundayReset(row);
         if (item.userId) ensure(item.userId).sundayResets[item.weekKey] = item;
       }
-      for (const row of journalRes.data ?? []) {
+      for (const row of journalRows) {
         const item = rowToJournal(row);
         if (item.userId) ensure(item.userId).journalByDate[item.entryDate] = item;
       }
-      for (const row of moneyRes.data ?? []) {
+      for (const row of moneyRows) {
         const item = rowToMoneyEntry(row);
         if (item.userId) ensure(item.userId).moneyEntries.push(item);
       }
-      for (const row of jarsRes.data ?? []) {
+      for (const row of jarsRows) {
         const item = rowToSavingsJar(row);
         if (item.userId) ensure(item.userId).savingsJars.push(item);
       }
-      for (const row of noSpendRes.data ?? []) {
+      for (const row of noSpendRows) {
         const uid = String(row.user_id);
         const dt = String(row.log_date);
         ensure(uid).noSpendDays.push(dt);
       }
 
-      // Ensure my own profile exists in DB if auth trigger missed anything
-      if (!(profilesRes.data ?? []).some((r) => String(r.user_id) === currentUserId)) {
-        await supabase.from('profiles').upsert(profileToRow(nextMap[currentUserId].profile));
+      if (!profilesRows.some((r) => String(r.user_id) === currentUserId)) {
+        const { error: upErr } = await sb.from('profiles').upsert(profileToRow(nextMap[currentUserId].profile));
+        if (upErr) throw upErr;
       }
 
-      const activeSquad = squadsRes.data && squadsRes.data.length > 0 ? rowToSquad(squadsRes.data[0]) : null;
-      const members = (membersRes.data ?? []).map(rowToSquadMember);
+      // Guard against overwriting in-flight local edits (Finding #2)
+      const hasLocalEdits =
+        mutationSeqRef.current !== seqAtStart ||
+        pendingFlushersRef.current.size > 0 ||
+        failedSyncsRef.current.size > 0;
+      if (hasLocalEdits && datasetsRef.current[currentUserId]) {
+        nextMap[currentUserId] = datasetsRef.current[currentUserId];
+      }
 
+      const activeSquad = squadsRows.length > 0 ? rowToSquad(squadsRows[0]) : null;
+      const members = membersRows.map(rowToSquadMember);
+
+      cloudHydratedRef.current = true;
       setSquad(activeSquad);
       setSquadMembers(members);
+      datasetsRef.current = nextMap;
       setDatasetsByUser(nextMap);
-      void idbWrite(`dataset_${currentUserId}`, nextMap[currentUserId]);
-      setSyncStatus('Cloud Synced');
+      if (!hasLocalEdits) {
+        void idbWrite(`dataset_${currentUserId}`, nextMap[currentUserId]);
+        setSyncStatus('Cloud Synced');
+      }
 
-      // Reset read-only view if viewing someone no longer in our squad
       setViewingUserIdState((cur) => (nextMap[cur] ? cur : currentUserId));
     } catch {
       setSyncStatus('Offline Cached');
     } finally {
       setLoadingData(false);
     }
-  }, [currentUserId, disableCloudSync, initialDisplayName]);
+  }, [currentUserId, disableCloudSync, initialDisplayName, retryFailedSyncs]);
 
   // Initial cache read + cloud hydrate + Realtime live squad sync
   useEffect(() => {
@@ -403,7 +468,14 @@ export function WorkspaceProvider({
     let active = true;
 
     idbRead<UserDataset>(`dataset_${currentUserId}`).then((cached) => {
-      if (active && cached && cached.profile?.userId === currentUserId) {
+      if (
+        active &&
+        !cloudHydratedRef.current &&
+        mutationSeqRef.current === 0 &&
+        cached &&
+        cached.profile?.userId === currentUserId
+      ) {
+        datasetsRef.current = { ...datasetsRef.current, [currentUserId]: cached };
         setDatasetsByUser((prev) => ({ ...prev, [currentUserId]: cached }));
       }
     });
@@ -671,12 +743,21 @@ export function WorkspaceProvider({
   );
 
   const adjustBookPages = useCallback(
-    (bookId: string, nextPages: number, readingDelta: number, dateStr: string) => {
-      if (isReadOnly) return;
+    (bookId: string, requestedDelta: number, dateStr: string): { actualDelta: number; newlyFinished: boolean } => {
+      if (isReadOnly || requestedDelta === 0) return { actualDelta: 0, newlyFinished: false };
+      let computedDelta = 0;
+      let computedNewlyFinished = false;
+
       const nextDs = mutateMyData((prev) => {
+        const target = prev.books.find((b) => b.id === bookId);
+        if (!target) return prev;
+        const clamped = Math.min(target.totalPages, Math.max(0, Math.round(target.currentPages + requestedDelta)));
+        computedDelta = clamped - target.currentPages;
+        computedNewlyFinished = target.currentPages < target.totalPages && clamped >= target.totalPages;
+        if (computedDelta === 0) return prev;
+
         const nextBooks = prev.books.map((b) => {
           if (b.id !== bookId) return b;
-          const clamped = Math.min(b.totalPages, Math.max(0, Math.round(nextPages)));
           const status: Book['status'] =
             clamped >= b.totalPages ? 'finished' : clamped > 0 ? 'reading' : b.status === 'finished' ? 'reading' : b.status;
           return {
@@ -690,7 +771,7 @@ export function WorkspaceProvider({
         const curLog = prev.logsByDate[dateStr] ?? createBlankDayLog(dateStr);
         const updatedLog: DailyLog = {
           ...curLog,
-          readingPages: Math.max(0, (curLog.readingPages || 0) + readingDelta),
+          readingPages: Math.max(0, (curLog.readingPages || 0) + computedDelta),
         };
         return {
           ...prev,
@@ -699,15 +780,15 @@ export function WorkspaceProvider({
         };
       });
 
-      const updatedBook = nextDs.books.find((b) => b.id === bookId);
-      const updatedLog = nextDs.logsByDate[dateStr];
-      scheduleSync(`bk_${bookId}`, async () => {
-        if (supabase && updatedBook) {
-          const { error } = await supabase.from('books').upsert(bookToRow(currentUserId, updatedBook));
-          if (error) throw error;
-        }
-      });
-      if (readingDelta !== 0) {
+      if (computedDelta !== 0) {
+        const updatedBook = nextDs.books.find((b) => b.id === bookId);
+        const updatedLog = nextDs.logsByDate[dateStr];
+        scheduleSync(`bk_${bookId}`, async () => {
+          if (supabase && updatedBook) {
+            const { error } = await supabase.from('books').upsert(bookToRow(currentUserId, updatedBook));
+            if (error) throw error;
+          }
+        });
         scheduleSync(`log_${dateStr}`, async () => {
           if (supabase && updatedLog) {
             const { error } = await supabase
@@ -717,6 +798,7 @@ export function WorkspaceProvider({
           }
         });
       }
+      return { actualDelta: computedDelta, newlyFinished: computedNewlyFinished };
     },
     [currentUserId, isReadOnly, mutateMyData, scheduleSync]
   );
@@ -1045,105 +1127,225 @@ export function WorkspaceProvider({
   }, [currentUserId, refreshAll, showToast]);
 
   const importBackupData = useCallback(
-    async (data: NormalizedImportData): Promise<{ ok: boolean; error?: string }> => {
-      mutateMyData((prev) => ({
-        ...prev,
-        logsByDate: { ...prev.logsByDate, ...data.logsByDate },
-        skills: [...data.skills, ...prev.skills.filter((s) => !data.skills.some((ns) => ns.id === s.id))],
-        books: [...data.books, ...prev.books.filter((b) => !data.books.some((nb) => nb.id === b.id))],
-        customHabits: [
-          ...prev.customHabits.filter((c) => !data.customHabits.some((nc) => nc.id === c.id)),
-          ...data.customHabits,
-        ],
-        weeklyTasks: [
-          ...prev.weeklyTasks.filter((w) => !data.weeklyTasks.some((nw) => nw.id === w.id)),
-          ...data.weeklyTasks,
-        ],
-        calendarBlocks: [
-          ...prev.calendarBlocks.filter((c) => !data.calendarBlocks.some((nc) => nc.id === c.id)),
-          ...data.calendarBlocks,
-        ],
-        goals: [...prev.goals.filter((g) => !data.goals.some((ng) => ng.id === g.id)), ...data.goals],
-        bucketListItems: [
-          ...prev.bucketListItems.filter((b) => !data.bucketListItems.some((nb) => nb.id === b.id)),
-          ...data.bucketListItems,
-        ],
-        sundayResets: { ...prev.sundayResets, ...data.sundayResets },
-        journalByDate: { ...prev.journalByDate, ...data.journalByDate },
-        moneyEntries: [
-          ...data.moneyEntries,
-          ...prev.moneyEntries.filter((m) => !data.moneyEntries.some((nm) => nm.id === m.id)),
-        ],
-        savingsJars: [
-          ...prev.savingsJars.filter((j) => !data.savingsJars.some((nj) => nj.id === j.id)),
-          ...data.savingsJars,
-        ],
-        noSpendDays: Array.from(new Set([...prev.noSpendDays, ...data.noSpendDays])).sort(),
+    async (rawData: NormalizedImportData): Promise<{ ok: boolean; error?: string }> => {
+      if (isReadOnly) return { ok: false, error: 'Cannot import while viewing a squadmate.' };
+
+      // Cancel pending debounced writes so stale pre-import edits cannot overwrite imported rows
+      pendingFlushersRef.current.forEach((entry) => clearTimeout(entry.timer));
+      pendingFlushersRef.current.clear();
+
+      // Re-key foreign UUIDs deterministically per user so cross-account imports never collide under RLS
+      // while repeated imports of the same legacy v3 backup remain idempotent.
+      const ownedDs = datasetsRef.current[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);
+      const isSameAccount = Boolean(rawData.sourceUserId && rawData.sourceUserId === currentUserId);
+      const ownedSkillIds = new Set(ownedDs.skills.map((s) => s.id));
+      const ownedHabitIds = new Set(ownedDs.customHabits.map((c) => c.id));
+      const ownedBookIds = new Set(ownedDs.books.map((b) => b.id));
+      const ownedWtIds = new Set(ownedDs.weeklyTasks.map((w) => w.id));
+      const ownedCalIds = new Set(ownedDs.calendarBlocks.map((c) => c.id));
+      const ownedGoalIds = new Set(ownedDs.goals.map((g) => g.id));
+      const ownedMoneyIds = new Set(ownedDs.moneyEntries.map((m) => m.id));
+      const ownedJarIds = new Set(ownedDs.savingsJars.map((j) => j.id));
+      const ownedBucketByYearPos = new Map(ownedDs.bucketListItems.map((b) => [`${b.year}:${b.position}`, b.id]));
+
+      const resolveId = (kind: string, rawId: string, ownedSet: Set<string>): string => {
+        if (isSameAccount || ownedSet.has(rawId)) return rawId;
+        return deterministicUuid(`import:${currentUserId}:${kind}`, rawId);
+      };
+
+      const skillRemap = new Map<string, string>();
+      const skills = rawData.skills.map((s) => {
+        const id = resolveId('skill', s.id, ownedSkillIds);
+        skillRemap.set(s.id, id);
+        return { ...s, id, userId: currentUserId };
+      });
+      const habitRemap = new Map<string, string>();
+      const customHabits = rawData.customHabits.map((c) => {
+        const id = resolveId('habit', c.id, ownedHabitIds);
+        habitRemap.set(c.id, id);
+        return { ...c, id, userId: currentUserId };
+      });
+      const books = rawData.books.map((b) => ({
+        ...b,
+        id: resolveId('book', b.id, ownedBookIds),
+        userId: currentUserId,
       }));
+      const weeklyTasks = rawData.weeklyTasks.map((w) => ({
+        ...w,
+        id: resolveId('weekly', w.id, ownedWtIds),
+        userId: currentUserId,
+      }));
+      const calendarBlocks = rawData.calendarBlocks.map((c) => ({
+        ...c,
+        id: resolveId('cal', c.id, ownedCalIds),
+        userId: currentUserId,
+      }));
+      const goals = rawData.goals.map((g) => ({
+        ...g,
+        id: resolveId('goal', g.id, ownedGoalIds),
+        userId: currentUserId,
+      }));
+      const moneyEntries = rawData.moneyEntries.map((m) => ({
+        ...m,
+        id: resolveId('money', m.id, ownedMoneyIds),
+        userId: currentUserId,
+      }));
+      const savingsJars = rawData.savingsJars.map((j) => ({
+        ...j,
+        id: resolveId('jar', j.id, ownedJarIds),
+        userId: currentUserId,
+      }));
+      const bucketListItems = rawData.bucketListItems.map((b) => {
+        const key = `${b.year}:${b.position}`;
+        const existingId = ownedBucketByYearPos.get(key);
+        const id = existingId ?? (isSameAccount ? b.id : deterministicUuid(`import:${currentUserId}:bucket`, `${key}:${b.id}`));
+        return { ...b, id, userId: currentUserId };
+      });
+      const logsByDate: Record<string, DailyLog> = {};
+      for (const [d, log] of Object.entries(rawData.logsByDate)) {
+        const remappedCustom: Record<string, number> = {};
+        for (const [k, v] of Object.entries(log.customHabitValues || {})) {
+          remappedCustom[habitRemap.get(k) ?? k] = v;
+        }
+        logsByDate[d] = {
+          ...log,
+          userId: currentUserId,
+          extraSkillId: log.extraSkillId ? (skillRemap.get(log.extraSkillId) ?? null) : null,
+          customHabitValues: remappedCustom,
+        };
+      }
+      const data: NormalizedImportData = {
+        ...rawData,
+        logsByDate,
+        skills,
+        customHabits,
+        books,
+        weeklyTasks,
+        calendarBlocks,
+        goals,
+        bucketListItems,
+        moneyEntries,
+        savingsJars,
+      };
+
+      mutateMyData((prev) => {
+        const mergedBucketMap = new Map<string, BucketListItem>();
+        prev.bucketListItems.forEach((b) => mergedBucketMap.set(`${b.year}:${b.position}`, b));
+        data.bucketListItems.forEach((b) => mergedBucketMap.set(`${b.year}:${b.position}`, b));
+
+        return {
+          ...prev,
+          logsByDate: { ...prev.logsByDate, ...data.logsByDate },
+          skills: [...data.skills, ...prev.skills.filter((s) => !data.skills.some((ns) => ns.id === s.id))],
+          books: [...data.books, ...prev.books.filter((b) => !data.books.some((nb) => nb.id === b.id))],
+          customHabits: [
+            ...prev.customHabits.filter((c) => !data.customHabits.some((nc) => nc.id === c.id)),
+            ...data.customHabits,
+          ],
+          weeklyTasks: [
+            ...prev.weeklyTasks.filter((w) => !data.weeklyTasks.some((nw) => nw.id === w.id)),
+            ...data.weeklyTasks,
+          ],
+          calendarBlocks: [
+            ...prev.calendarBlocks.filter((c) => !data.calendarBlocks.some((nc) => nc.id === c.id)),
+            ...data.calendarBlocks,
+          ],
+          goals: [...prev.goals.filter((g) => !data.goals.some((ng) => ng.id === g.id)), ...data.goals],
+          bucketListItems: Array.from(mergedBucketMap.values()).sort((a, b) => a.position - b.position),
+          sundayResets: { ...prev.sundayResets, ...data.sundayResets },
+          journalByDate: { ...prev.journalByDate, ...data.journalByDate },
+          moneyEntries: [
+            ...data.moneyEntries,
+            ...prev.moneyEntries.filter((m) => !data.moneyEntries.some((nm) => nm.id === m.id)),
+          ],
+          savingsJars: [
+            ...prev.savingsJars.filter((j) => !data.savingsJars.some((nj) => nj.id === j.id)),
+            ...data.savingsJars,
+          ],
+          noSpendDays: Array.from(new Set([...prev.noSpendDays, ...data.noSpendDays])).sort(),
+        };
+      });
 
       if (supabase && !disableCloudSync) {
         setSyncStatus('Syncing...');
         try {
+          const check = (res: { error: { message: string } | null }) => {
+            if (res.error) throw new Error(res.error.message);
+          };
           if (data.skills.length) {
-            await supabase.from('skills').upsert(data.skills.map((s) => skillToRow(currentUserId, s)));
+            check(await supabase.from('skills').upsert(data.skills.map((s) => skillToRow(currentUserId, s))));
           }
           const logRows = Object.values(data.logsByDate).map((l) => dailyLogToRow(currentUserId, l));
           if (logRows.length) {
-            await supabase.from('daily_logs').upsert(logRows, { onConflict: 'user_id,log_date' });
+            check(await supabase.from('daily_logs').upsert(logRows, { onConflict: 'user_id,log_date' }));
           }
           if (data.customHabits.length) {
-            await supabase
-              .from('custom_habits')
-              .upsert(data.customHabits.map((c) => customHabitToRow(currentUserId, c)));
+            check(
+              await supabase
+                .from('custom_habits')
+                .upsert(data.customHabits.map((c) => customHabitToRow(currentUserId, c)))
+            );
           }
           if (data.weeklyTasks.length) {
-            await supabase
-              .from('weekly_tasks')
-              .upsert(data.weeklyTasks.map((w) => weeklyTaskToRow(currentUserId, w)));
+            check(
+              await supabase
+                .from('weekly_tasks')
+                .upsert(data.weeklyTasks.map((w) => weeklyTaskToRow(currentUserId, w)))
+            );
           }
           if (data.books.length) {
-            await supabase.from('books').upsert(data.books.map((b) => bookToRow(currentUserId, b)));
+            check(await supabase.from('books').upsert(data.books.map((b) => bookToRow(currentUserId, b))));
           }
           if (data.calendarBlocks.length) {
-            await supabase
-              .from('calendar_blocks')
-              .upsert(data.calendarBlocks.map((c) => calendarBlockToRow(currentUserId, c)));
+            check(
+              await supabase
+                .from('calendar_blocks')
+                .upsert(data.calendarBlocks.map((c) => calendarBlockToRow(currentUserId, c)))
+            );
           }
           if (data.goals.length) {
-            await supabase.from('goals').upsert(data.goals.map((g) => goalToRow(currentUserId, g)));
+            check(await supabase.from('goals').upsert(data.goals.map((g) => goalToRow(currentUserId, g))));
           }
           if (data.bucketListItems.length) {
-            await supabase
-              .from('bucket_list_items')
-              .upsert(data.bucketListItems.map((b) => bucketItemToRow(currentUserId, b)), {
-                onConflict: 'user_id,year,position',
-              });
+            check(
+              await supabase
+                .from('bucket_list_items')
+                .upsert(data.bucketListItems.map((b) => bucketItemToRow(currentUserId, b)), {
+                  onConflict: 'user_id,year,position',
+                })
+            );
           }
           const resetRows = Object.values(data.sundayResets).map((r) => sundayResetToRow(currentUserId, r));
           if (resetRows.length) {
-            await supabase.from('sunday_resets').upsert(resetRows, { onConflict: 'user_id,week_key' });
+            check(await supabase.from('sunday_resets').upsert(resetRows, { onConflict: 'user_id,week_key' }));
           }
           const jRows = Object.values(data.journalByDate).map((j) => journalToRow(currentUserId, j));
           if (jRows.length) {
-            await supabase.from('journal_entries').upsert(jRows, { onConflict: 'user_id,entry_date' });
+            check(await supabase.from('journal_entries').upsert(jRows, { onConflict: 'user_id,entry_date' }));
           }
           if (data.moneyEntries.length) {
-            await supabase
-              .from('money_entries')
-              .upsert(data.moneyEntries.map((m) => moneyEntryToRow(currentUserId, m)));
+            check(
+              await supabase
+                .from('money_entries')
+                .upsert(data.moneyEntries.map((m) => moneyEntryToRow(currentUserId, m)))
+            );
           }
           if (data.savingsJars.length) {
-            await supabase
-              .from('savings_jars')
-              .upsert(data.savingsJars.map((j) => savingsJarToRow(currentUserId, j)));
+            check(
+              await supabase
+                .from('savings_jars')
+                .upsert(data.savingsJars.map((j) => savingsJarToRow(currentUserId, j)))
+            );
           }
           if (data.noSpendDays.length) {
-            await supabase
-              .from('money_no_spend_days')
-              .upsert(
-                data.noSpendDays.map((d) => ({ user_id: currentUserId, log_date: d })),
-                { onConflict: 'user_id,log_date' }
-              );
+            check(
+              await supabase
+                .from('money_no_spend_days')
+                .upsert(
+                  data.noSpendDays.map((d) => ({ user_id: currentUserId, log_date: d })),
+                  { onConflict: 'user_id,log_date' }
+                )
+            );
           }
           setSyncStatus('Cloud Synced');
         } catch (err) {
@@ -1154,7 +1356,7 @@ export function WorkspaceProvider({
       showToast('Backup restored and synced.');
       return { ok: true };
     },
-    [currentUserId, disableCloudSync, mutateMyData, showToast]
+    [currentUserId, disableCloudSync, initialDisplayName, isReadOnly, mutateMyData, showToast]
   );
 
   const myData = datasetsByUser[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);

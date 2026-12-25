@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Download, ShieldCheck, Upload } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SurfaceCard } from '../../components/SurfaceCard';
@@ -10,9 +10,16 @@ import { todayDateStr } from '../../lib/dates';
 export function SettingsView() {
   const { myProfile, myData, syncStatus, updateProfile, importBackupData, showToast } = useWorkspace();
   const [nameDraft, setNameDraft] = useState(myProfile.displayName);
+  const [nameDirty, setNameDirty] = useState(false);
   const [pendingImport, setPendingImport] = useState<Extract<ParsedBackupResult, { ok: true }> | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!nameDirty) {
+      setNameDraft(myProfile.displayName);
+    }
+  }, [myProfile.displayName, nameDirty]);
 
   const handleExport = () => {
     const payload = exportV4Backup(myData);
@@ -157,8 +164,12 @@ export function SettingsView() {
             </label>
             <input
               value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
+              onChange={(e) => {
+                setNameDirty(true);
+                setNameDraft(e.target.value);
+              }}
               onBlur={() => {
+                setNameDirty(false);
                 if (nameDraft.trim() && nameDraft.trim() !== myProfile.displayName) {
                   updateProfile({ displayName: nameDraft.trim() });
                   showToast('Display name saved.');
@@ -249,9 +260,12 @@ export function SettingsView() {
         title={pendingImport ? `Import v${pendingImport.sourceVersion} backup?` : 'Import backup'}
         description="Matching dates will be updated with imported records; all non-overlapping dates remain preserved."
         confirmLabel="Import & Sync"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (pendingImport) {
-            void importBackupData(pendingImport.data);
+            const res = await importBackupData(pendingImport.data);
+            if (!res.ok) {
+              setImportError(res.error || 'Backup restore failed.');
+            }
           }
         }}
         onClose={() => setPendingImport(null)}

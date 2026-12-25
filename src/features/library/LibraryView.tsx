@@ -4,9 +4,7 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { BOOK_SPINES } from '../../lib/constants';
-import { getDayLogSafe } from '../../lib/scoring';
 import type { Book, BookStatus } from '../../types/domain';
-import { applyBookPageDelta } from './libraryDelta';
 
 const SHELVES: Array<{ status: BookStatus; label: string }> = [
   { status: 'reading', label: 'Currently Reading' },
@@ -39,7 +37,6 @@ export function LibraryView() {
   const books = activeData.books;
   const selectedBook: Book | null =
     books.find((b) => b.id === selectedBookId) ?? books[0] ?? null;
-  const todayLog = getDayLogSafe(activeData.logsByDate, selectedDate);
 
   const handleAddBook = (e: FormEvent) => {
     e.preventDefault();
@@ -62,11 +59,11 @@ export function LibraryView() {
   };
 
   const applyDelta = (book: Book, delta: number) => {
-    if (isReadOnly) return;
-    const res = applyBookPageDelta(book.currentPages, book.totalPages, delta, todayLog.readingPages);
-    if (res.actualDelta === 0) return;
-    adjustBookPages(book.id, res.nextBookPages, res.actualDelta, selectedDate);
-    playChime(res.newlyFinished ? 'celebrate' : 'tick', myProfile.soundMuted);
+    if (isReadOnly || delta === 0) return;
+    const res = adjustBookPages(book.id, delta, selectedDate);
+    if (res.actualDelta !== 0) {
+      playChime(res.newlyFinished ? 'celebrate' : 'tick', myProfile.soundMuted);
+    }
   };
 
   return (

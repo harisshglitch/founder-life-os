@@ -42,11 +42,12 @@ function resolveSafePath(urlPathname) {
   if (normalized.includes('..')) return null;
   const rel = normalized.replace(/^\/+/, '');
   const full = path.resolve(DIST_DIR, rel);
-  if (!full.startsWith(DIST_DIR)) return null;
+  if (full !== DIST_DIR && !full.startsWith(DIST_DIR + path.sep)) return null;
   return full;
 }
 
-const server = http.createServer((req, res) => {
+export function createAppServer() {
+  return http.createServer((req, res) => {
   sendSecurityHeaders(res);
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -55,7 +56,14 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  let reqUrl;
+  try {
+    reqUrl = new URL(req.url || '/', 'http://localhost');
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
 
   if (reqUrl.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -109,9 +117,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  fs.createReadStream(filePath).pipe(res);
-});
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Founder Life OS server listening on http://0.0.0.0:${PORT}`);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = createAppServer();
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Founder Life OS server listening on http://0.0.0.0:${PORT}`);
+  });
+}

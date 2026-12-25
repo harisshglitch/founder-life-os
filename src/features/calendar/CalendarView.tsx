@@ -32,6 +32,7 @@ export function CalendarView() {
 
   const weekDates = useMemo(() => getWeekDatesMonSun(selectedDate), [selectedDate]);
   const [blockDate, setBlockDate] = useState(selectedDate);
+  const effectiveBlockDate = weekDates.includes(blockDate) ? blockDate : weekDates[0];
   const [title, setTitle] = useState('');
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('10:30');
@@ -53,7 +54,7 @@ export function CalendarView() {
       return;
     }
     upsertCalendarBlock({
-      blockDate: blockDate || selectedDate,
+      blockDate: effectiveBlockDate,
       startMin,
       endMin,
       title: title.trim(),
@@ -130,7 +131,7 @@ export function CalendarView() {
               </label>
               <select
                 aria-label="Block day"
-                value={weekDates.includes(blockDate) ? blockDate : weekDates[0]}
+                value={effectiveBlockDate}
                 onChange={(e) => setBlockDate(e.target.value)}
                 className="w-full px-2.5 py-2 rounded-xl border text-xs outline-none"
                 style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -9,6 +9,7 @@ import { computeWeeklyAnalytics, formatMinsToHm } from '../../lib/scoring';
 export function SundayResetView() {
   const {
     activeData,
+    viewingUserId,
     myProfile,
     selectedDate,
     isReadOnly,
@@ -27,6 +28,15 @@ export function SundayResetView() {
   const [p1, setP1] = useState(existing?.topPriorities?.[0] ?? '');
   const [p2, setP2] = useState(existing?.topPriorities?.[1] ?? '');
   const [p3, setP3] = useState(existing?.topPriorities?.[2] ?? '');
+
+  useEffect(() => {
+    setWins(existing?.wins ?? '');
+    setSlipped(existing?.slipped ?? '');
+    setAdjustments(existing?.adjustments ?? '');
+    setP1(existing?.topPriorities?.[0] ?? '');
+    setP2(existing?.topPriorities?.[1] ?? '');
+    setP3(existing?.topPriorities?.[2] ?? '');
+  }, [viewingUserId, weekKey, existing?.updatedAt, existing?.wins, existing?.slipped, existing?.adjustments, existing?.topPriorities]);
 
   const weekly = useMemo(
     () => computeWeeklyAnalytics(activeData.logsByDate, selectedDate),

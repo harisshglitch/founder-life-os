@@ -238,13 +238,14 @@ export function rowToBook(r: Row): Book {
 }
 
 export function bookToRow(userId: string, b: Book): Row {
+  const totalPages = Math.max(1, Math.round(b.totalPages));
   return {
     id: b.id,
     user_id: userId,
     title: b.title,
     author: b.author || '',
-    total_pages: Math.max(1, Math.round(b.totalPages)),
-    current_pages: Math.max(0, Math.round(b.currentPages)),
+    total_pages: totalPages,
+    current_pages: Math.min(totalPages, Math.max(0, Math.round(b.currentPages))),
     status: b.status,
     spine_idx: Math.max(0, Math.min(5, Math.round(b.spineIdx))),
     rating: Math.max(0, Math.min(5, Math.round(b.rating))),
