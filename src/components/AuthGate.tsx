@@ -9,6 +9,7 @@ interface AuthGateProps {
   onEmailSignIn: (email: string, password: string) => Promise<boolean>;
   onEmailSignUp: (displayName: string, email: string, password: string) => Promise<boolean>;
   onClearMessages: () => void;
+  onEnterLocalPreview?: () => void;
 }
 
 export function AuthGate({
@@ -18,6 +19,7 @@ export function AuthGate({
   onEmailSignIn,
   onEmailSignUp,
   onClearMessages,
+  onEnterLocalPreview,
 }: AuthGateProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [displayName, setDisplayName] = useState('');
@@ -307,6 +309,19 @@ export function AuthGate({
         <p className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
           Multi-year cloud memory synced to your account · Read-only squad access enforced by Postgres RLS
         </p>
+
+        {onEnterLocalPreview && (
+          <div className="pt-2 border-t text-center" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={onEnterLocalPreview}
+              className="text-xs font-semibold hover:underline"
+              style={{ color: 'var(--accent)' }}
+            >
+              Preview workspace locally (no account)
+            </button>
+          </div>
+        )}
       </SurfaceCard>
     </div>
   );

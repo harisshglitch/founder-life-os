@@ -1,0 +1,275 @@
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Download, ShieldCheck, Upload } from 'lucide-react';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SurfaceCard } from '../../components/SurfaceCard';
+import { useWorkspace } from '../../context/WorkspaceContext';
+import { exportV4Backup, parseBackupJson, type ParsedBackupResult } from '../../lib/backup';
+import { CURRENCIES, THEMES_META } from '../../lib/constants';
+import { todayDateStr } from '../../lib/dates';
+
+export function SettingsView() {
+  const { myProfile, myData, syncStatus, updateProfile, importBackupData, showToast } = useWorkspace();
+  const [nameDraft, setNameDraft] = useState(myProfile.displayName);
+  const [pendingImport, setPendingImport] = useState<Extract<ParsedBackupResult, { ok: true }> | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = () => {
+    const payload = exportV4Backup(myData);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `founder-life-os-${(myProfile.displayName || 'backup').toLowerCase().replace(/\s+/g, '-')}-${todayDateStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Full v4 JSON backup downloaded.');
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setImportError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = parseBackupJson(String(reader.result || ''));
+      if (!res.ok) {
+        setImportError(res.error);
+      } else {
+        setPendingImport(res);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div className="space-y-5 max-w-4xl">
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
+          Personalize, Privacy &amp; Durability
+        </p>
+        <h1 className="font-editorial text-3xl font-semibold">Settings &amp; Backup</h1>
+      </div>
+
+      {/* 4 Visual Themes */}
+      <SurfaceCard className="p-5 space-y-3">
+        <div>
+          <h2 className="font-editorial text-xl font-semibold">How it looks</h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Each friend picks their own visual world—your theme stays personal to your account.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {THEMES_META.map((t) => {
+            const active = myProfile.theme === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => updateProfile({ theme: t.id })}
+                className="p-4 rounded-2xl border-2 text-left space-y-2.5 transition"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                }}
+              >
+                <div className="flex items-center gap-1.5">
+                  {t.swatches.map((hex) => (
+                    <span
+                      key={hex}
+                      className="w-5 h-5 rounded-full border"
+                      style={{ background: hex, borderColor: 'rgba(128,128,128,0.28)' }}
+                    />
+                  ))}
+                </div>
+                <div>
+                  <p className="font-editorial text-lg font-semibold">{t.name}</p>
+                  <p className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {t.tagline}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </SurfaceCard>
+
+      {/* Squad Privacy Switches (Postgres RLS) */}
+      <SurfaceCard className="p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5" style={{ color: 'var(--success)' }} />
+          <div>
+            <h2 className="font-editorial text-xl font-semibold">Squad Privacy Controls</h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Habits, Skills, Progress, Library, Calendar, Goals, and Sunday Reset are shared read-only with your 2 squadmates. Journal and Money default to private and are enforced by Postgres Row-Level Security.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <label
+            className="flex items-center justify-between gap-4 p-3.5 rounded-xl border cursor-pointer"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div>
+              <p className="text-xs font-bold">Share Journal read-only with squad</p>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                When off, Postgres blocks squadmates from reading any Journal entry.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={myProfile.shareJournal}
+              onChange={(e) => updateProfile({ shareJournal: e.target.checked })}
+              className="w-4 h-4"
+            />
+          </label>
+
+          <label
+            className="flex items-center justify-between gap-4 p-3.5 rounded-xl border cursor-pointer"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div>
+              <p className="text-xs font-bold">Share Money read-only with squad</p>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Controls squad visibility for spending entries, savings jars, and no-spend days.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={myProfile.shareMoney}
+              onChange={(e) => updateProfile({ shareMoney: e.target.checked })}
+              className="w-4 h-4"
+            />
+          </label>
+        </div>
+      </SurfaceCard>
+
+      {/* Profile & Preferences */}
+      <SurfaceCard className="p-5 space-y-4">
+        <h2 className="font-editorial text-xl font-semibold">Profile &amp; Preferences</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>
+              Display Name
+            </label>
+            <input
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={() => {
+                if (nameDraft.trim() && nameDraft.trim() !== myProfile.displayName) {
+                  updateProfile({ displayName: nameDraft.trim() });
+                  showToast('Display name saved.');
+                }
+              }}
+              className="w-full px-3.5 py-2 rounded-xl border text-xs outline-none"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>
+              Currency Symbol
+            </label>
+            <select
+              value={myProfile.currency}
+              onChange={(e) => updateProfile({ currency: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <label
+            className="flex items-center justify-between px-3.5 py-2 rounded-xl border cursor-pointer"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <span className="text-xs font-semibold">Mute completion chimes</span>
+            <input
+              type="checkbox"
+              checked={myProfile.soundMuted}
+              onChange={(e) => updateProfile({ soundMuted: e.target.checked })}
+            />
+          </label>
+        </div>
+      </SurfaceCard>
+
+      {/* Multi-Year Backup & Gemini v3 Migration */}
+      <SurfaceCard className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-editorial text-xl font-semibold">Backup &amp; Gemini v3 Migration</h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Sync state: <strong>{syncStatus}</strong> · Export full JSON anytime or restore a v4 or Gemini v3 backup file.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+          >
+            <Download className="w-3.5 h-3.5" /> Download Full Backup (.json)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <Upload className="w-3.5 h-3.5" /> Restore v4 or Gemini v3 Backup
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        </div>
+
+        {importError && (
+          <p role="alert" className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>
+            {importError}
+          </p>
+        )}
+      </SurfaceCard>
+
+      <ConfirmDialog
+        open={Boolean(pendingImport)}
+        title={pendingImport ? `Import v${pendingImport.sourceVersion} backup?` : 'Import backup'}
+        description="Matching dates will be updated with imported records; all non-overlapping dates remain preserved."
+        confirmLabel="Import & Sync"
+        onConfirm={() => {
+          if (pendingImport) {
+            void importBackupData(pendingImport.data);
+          }
+        }}
+        onClose={() => setPendingImport(null)}
+      >
+        {pendingImport && (
+          <div
+            className="p-3 rounded-xl text-xs grid grid-cols-2 gap-1.5 tabular-nums"
+            style={{ background: 'var(--bg-elevated)' }}
+          >
+            <span>Daily Logs: {pendingImport.summary.dailyLogs}</span>
+            <span>Skills: {pendingImport.summary.skills}</span>
+            <span>Books: {pendingImport.summary.books}</span>
+            <span>Journal Entries: {pendingImport.summary.journalEntries}</span>
+            <span>Weekly Tasks: {pendingImport.summary.weeklyTasks}</span>
+            <span>Goals / Stamps: {pendingImport.summary.goals + pendingImport.summary.bucketListItems}</span>
+          </div>
+        )}
+      </ConfirmDialog>
+    </div>
+  );
+}
