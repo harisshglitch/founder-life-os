@@ -20,7 +20,7 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import { LivingHeroBanner, type HeroPillarSummary } from '../../components/LivingHeroBanner';
+import { LivingHeroBanner } from '../../components/LivingHeroBanner';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { WeekStrip } from '../../components/WeekStrip';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -200,25 +200,6 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
   const medMet = isCoreHabitMet(log, 'meditation');
   const phoneMet = isCoreHabitMet(log, 'phone');
   const phoneExceeded = log.phoneLogged && log.phoneMin > THRESHOLDS.phoneMaxMin;
-
-  // Live 4-pillar hero summary driving the 4 translucent 3D frosted glass tiles
-  const heroPillars: HeroPillarSummary[] = useMemo(() => {
-    const bodyDone = Number(waterMet) + Number(log.gymDone) + Number(log.nutritionDone) + Number(sleepMet);
-    const studyDone = Number(collegeMet) + Number(readingMet) + Number(extraMet);
-    const mindDone = Number(medMet) + Number(phoneMet);
-    const tasksDone = log.tasks.filter((t) => t.done).length;
-    return [
-      { label: 'Body', done: bodyDone, total: 4, lit: bodyDone >= 3 },
-      { label: 'Study', done: studyDone, total: 3, lit: studyDone >= 2 },
-      { label: 'Mind', done: mindDone, total: 2, lit: mindDone >= 1 },
-      {
-        label: 'Tasks',
-        done: tasksDone,
-        total: log.tasks.length,
-        lit: log.tasks.length > 0 && tasksDone === log.tasks.length,
-      },
-    ];
-  }, [waterMet, log.gymDone, log.nutritionDone, sleepMet, collegeMet, readingMet, extraMet, medMet, phoneMet, log.tasks]);
 
   const skills = activeData.skills;
 
@@ -486,7 +467,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
 
   return (
     <div className="space-y-5">
-      {/* 3-COLUMN ARCHITECTURAL HERO WITH FLOATING 3D GLASS DECK */}
+      {/* SERENE PAINTED PANORAMIC HERO BANNER */}
       <LivingHeroBanner
         displayName={activeProfile.displayName}
         selectedDate={selectedDate}
@@ -494,9 +475,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         todayEval={todayEval}
         dayOverDayDelta={dayDelta}
         isReadOnly={isReadOnly}
-        pillars={heroPillars}
         onOpenCheckIn={onOpenCheckIn}
-        onQuickAddPriority={addTaskText}
       />
 
       {/* 7-DAY HORIZONTAL WEEK STRIP (MON..SUN) */}
