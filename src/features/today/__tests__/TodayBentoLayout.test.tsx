@@ -3,8 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset } from '../../../context/WorkspaceContext';
 import { TodayView } from '../TodayView';
 
-describe('TodayView calm pastel 3x3 grid and single-drawer discipline', () => {
-  it('renders 9 pastel tiles with zero default inputs, flips data-met="true" on 1-tap, and keeps at most 1 adjust drawer open', () => {
+describe('TodayView calm pastel 3x3 grid, 3D tilt feedback, and 1-tap undo', () => {
+  it('renders 9 pastel tiles with zero default inputs, flips data-met on 1-tap with undo, and keeps at most 1 adjust drawer open', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -24,10 +24,19 @@ describe('TodayView calm pastel 3x3 grid and single-drawer discipline', () => {
     expect(grid.querySelectorAll('input')).toHaveLength(0);
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
 
-    // 1-tap Gym workout -> Gym tile (index 1) flips data-met="true"
+    // Whole-card 1-tap Gym workout -> Gym tile (index 1) flips data-met="true" and offers 1-tap Undo
     const gymTile = grid.children[1];
     expect(gymTile.getAttribute('data-met')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: /^Log Gym workout$/i }));
+    expect(gymTile.getAttribute('data-met')).toBe('true');
+
+    // 1-tap Undo reverts Gym workout back to unmet cleanly
+    const undoBtn = screen.getByRole('button', { name: /Undo/i });
+    fireEvent.click(undoBtn);
+    expect(gymTile.getAttribute('data-met')).toBe('false');
+
+    // Re-mark Gym by clicking the tile body itself (effortless whole-card tap)
+    fireEvent.click(gymTile);
     expect(gymTile.getAttribute('data-met')).toBe('true');
 
     // Singular "1 Liter" formatting at exactly 1.0 L

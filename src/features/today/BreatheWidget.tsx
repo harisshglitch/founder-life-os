@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 
 interface BreatheWidgetProps {
   disabled: boolean;
@@ -69,7 +70,9 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
 
   return (
     <article
-      className="surface-card bento-tile rounded-[24px] p-5 flex flex-col justify-between gap-3"
+      onPointerMove={(e) => applyCardTilt3D(e, 4.5)}
+      onPointerLeave={resetCardTilt3D}
+      className="surface-card bento-tile card-3d rounded-[24px] p-5 flex flex-col justify-between gap-3"
       style={{ backgroundColor: 'var(--breathe-card-bg)' }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -96,22 +99,26 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
         </div>
       </div>
 
-      {/* Concentric Calming Ripples (SoftHour 00:08 Inspired) */}
-      <div className="py-1 flex items-center justify-center relative">
+      {/* 3D Volumetric Breathing Sphere (SoftHour Inspired) */}
+      <div className="py-1 flex items-center justify-center relative z-10 depth-3d-mid">
         <div
-          className="w-[104px] h-[104px] rounded-full flex items-center justify-center"
+          className="w-[106px] h-[106px] rounded-full flex items-center justify-center"
           style={{
-            background: 'var(--accent-soft)',
-            transform: expanded ? 'scale(1.12)' : 'scale(0.95)',
-            transition: 'transform 1.4s var(--ease-smooth)',
+            background: 'radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 24%, transparent), var(--accent-soft) 70%)',
+            transform: expanded ? 'scale(1.14)' : 'scale(0.95)',
+            boxShadow: expanded
+              ? '0 14px 28px color-mix(in srgb, var(--accent) 26%, transparent)'
+              : '0 6px 14px color-mix(in srgb, var(--accent) 12%, transparent)',
+            transition: 'transform 1.4s var(--ease-smooth), box-shadow 1.4s var(--ease-smooth)',
           }}
         >
           <div
             className="w-[78px] h-[78px] rounded-full flex flex-col items-center justify-center border"
             style={{
-              background: 'var(--bg-surface)',
+              background:
+                'radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--accent) 18%, var(--bg-surface)) 0%, var(--bg-surface) 64%, var(--bg-elevated) 100%)',
               borderColor: 'var(--accent)',
-              boxShadow: '0 4px 16px var(--accent-soft)',
+              boxShadow: 'inset 0 2px 4px var(--tile-inset-highlight, rgba(255,255,255,0.4)), 0 6px 18px var(--accent-soft)',
             }}
           >
             <span className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>

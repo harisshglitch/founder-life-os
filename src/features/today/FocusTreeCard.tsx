@@ -1,3 +1,5 @@
+import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
+
 interface FocusTreeCardProps {
   avgCorePct7d: number;
 }
@@ -24,7 +26,9 @@ export function FocusTreeCard({ avgCorePct7d }: FocusTreeCardProps) {
 
   return (
     <article
-      className="surface-card bento-tile rounded-[24px] p-5 flex flex-col justify-between gap-2"
+      onPointerMove={(e) => applyCardTilt3D(e, 4.5)}
+      onPointerLeave={resetCardTilt3D}
+      className="surface-card bento-tile card-3d rounded-[24px] p-5 flex flex-col justify-between gap-2"
       style={{ backgroundColor: 'var(--forest-card-bg)' }}
     >
       <div className="flex items-start justify-between gap-2">

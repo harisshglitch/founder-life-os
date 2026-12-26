@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   BookMarked,
   Brain,
@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Trash2,
+  Undo2,
   Utensils,
   X,
 } from 'lucide-react';
@@ -31,7 +32,8 @@ import {
   getDayLogSafe,
   isCoreHabitMet,
 } from '../../lib/scoring';
-import type { CoreHabitId } from '../../types/domain';
+import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
+import type { CoreHabitId, DailyLog } from '../../types/domain';
 import { BreatheWidget } from './BreatheWidget';
 import { FocusTreeCard } from './FocusTreeCard';
 import { MoodRatingCard } from './MoodRatingCard';
@@ -42,6 +44,12 @@ interface TodayViewProps {
   onOpenCheckIn: () => void;
   onOpenSkills: () => void;
   onOpenLibrary: () => void;
+}
+
+interface QuickTapResult {
+  chipLabel: string;
+  undoPatch: Partial<DailyLog>;
+  crossedGoal: boolean;
 }
 
 interface PastelHabitDescriptor {
@@ -56,8 +64,17 @@ interface PastelHabitDescriptor {
   bgVar: string;
   inkVar: string;
   icon: typeof Droplets;
-  onQuickTap: () => void;
+  onQuickTap: () => QuickTapResult;
 }
+
+const SPARKLE_VECTORS: Array<{ x: number; y: number; color: string }> = [
+  { x: 22, y: -18, color: '#5cb88a' },
+  { x: -22, y: -14, color: '#f3b74d' },
+  { x: 26, y: 8, color: '#6cb2e0' },
+  { x: -20, y: 16, color: '#e086a0' },
+  { x: 6, y: -26, color: '#b48ee0' },
+  { x: -6, y: 22, color: '#5cb88a' },
+];
 
 export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayViewProps) {
   const {
@@ -76,7 +93,31 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
 
   // At most ONE inline adjust drawer open at a time (calm-consumer-ui-design)
   const [editingHabit, setEditingHabit] = useState<CoreHabitId | null>(null);
+  const [tileBurst, setTileBurst] = useState<{
+    id: CoreHabitId;
+    key: number;
+    label: string;
+    celebrated: boolean;
+  } | null>(null);
+  const [lastUndo, setLastUndo] = useState<{
+    label: string;
+    dateStr: string;
+    patch: Partial<DailyLog>;
+  } | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const [newTaskText, setNewTaskText] = useState('');
+
+  useEffect(() => {
+    setLastUndo(null);
+  }, [selectedDate]);
+
+  useEffect(() => {
+    return () => {
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customForm, setCustomForm] = useState({
     name: '',
@@ -133,11 +174,12 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-water-ink)',
       icon: Droplets,
       onQuickTap: () => {
-        const nextL = Number((log.waterL + 0.5).toFixed(1));
+        const prev = log.waterL;
+        const nextL = Number((prev + 0.5).toFixed(1));
         updateDayLog(selectedDate, { waterL: nextL });
-        if (nextL >= THRESHOLDS.waterL && log.waterL < THRESHOLDS.waterL) {
-          playChime('tick', myProfile.soundMuted);
-        }
+        const crossedGoal = nextL >= THRESHOLDS.waterL && prev < THRESHOLDS.waterL;
+        if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+        return { chipLabel: '+0.5L', undoPatch: { waterL: prev }, crossedGoal };
       },
     },
     {
@@ -152,9 +194,11 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-gym-ink)',
       icon: Dumbbell,
       onQuickTap: () => {
-        const next = !log.gymDone;
+        const prev = log.gymDone;
+        const next = !prev;
         updateDayLog(selectedDate, { gymDone: next });
         if (next) playChime('tick', myProfile.soundMuted);
+        return { chipLabel: next ? 'Done' : 'Unmarked', undoPatch: { gymDone: prev }, crossedGoal: next };
       },
     },
     {
@@ -169,9 +213,11 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-nutrition-ink)',
       icon: Utensils,
       onQuickTap: () => {
-        const next = !log.nutritionDone;
+        const prev = log.nutritionDone;
+        const next = !prev;
         updateDayLog(selectedDate, { nutritionDone: next });
         if (next) playChime('tick', myProfile.soundMuted);
+        return { chipLabel: next ? 'Done' : 'Unmarked', undoPatch: { nutritionDone: prev }, crossedGoal: next };
       },
     },
     {
@@ -186,11 +232,12 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-sleep-ink)',
       icon: Moon,
       onQuickTap: () => {
-        const next = Math.min(24, log.sleepHours + 0.5);
+        const prev = log.sleepHours;
+        const next = Math.min(24, prev + 0.5);
         updateDayLog(selectedDate, { sleepHours: next });
-        if (next >= THRESHOLDS.sleepHours && log.sleepHours < THRESHOLDS.sleepHours) {
-          playChime('tick', myProfile.soundMuted);
-        }
+        const crossedGoal = next >= THRESHOLDS.sleepHours && prev < THRESHOLDS.sleepHours;
+        if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+        return { chipLabel: '+0.5h', undoPatch: { sleepHours: prev }, crossedGoal };
       },
     },
     {
@@ -205,11 +252,12 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-college-ink)',
       icon: GraduationCap,
       onQuickTap: () => {
-        const next = log.collegeMin + 15;
+        const prev = log.collegeMin;
+        const next = prev + 15;
         updateDayLog(selectedDate, { collegeMin: next });
-        if (next >= THRESHOLDS.collegeMin && log.collegeMin < THRESHOLDS.collegeMin) {
-          playChime('tick', myProfile.soundMuted);
-        }
+        const crossedGoal = next >= THRESHOLDS.collegeMin && prev < THRESHOLDS.collegeMin;
+        if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+        return { chipLabel: '+15m', undoPatch: { collegeMin: prev }, crossedGoal };
       },
     },
     {
@@ -224,11 +272,12 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-extra-ink)',
       icon: Cpu,
       onQuickTap: () => {
-        const next = log.extraMin + 15;
+        const prev = log.extraMin;
+        const next = prev + 15;
         updateDayLog(selectedDate, { extraMin: next });
-        if (next >= THRESHOLDS.extraMin && log.extraMin < THRESHOLDS.extraMin) {
-          playChime('tick', myProfile.soundMuted);
-        }
+        const crossedGoal = next >= THRESHOLDS.extraMin && prev < THRESHOLDS.extraMin;
+        if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+        return { chipLabel: '+15m', undoPatch: { extraMin: prev }, crossedGoal };
       },
     },
     {
@@ -243,11 +292,12 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-reading-ink)',
       icon: BookMarked,
       onQuickTap: () => {
-        const next = log.readingPages + 5;
+        const prev = log.readingPages;
+        const next = prev + 5;
         updateDayLog(selectedDate, { readingPages: next });
-        if (next >= THRESHOLDS.readingPages && log.readingPages < THRESHOLDS.readingPages) {
-          playChime('tick', myProfile.soundMuted);
-        }
+        const crossedGoal = next >= THRESHOLDS.readingPages && prev < THRESHOLDS.readingPages;
+        if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+        return { chipLabel: '+5 pg', undoPatch: { readingPages: prev }, crossedGoal };
       },
     },
     {
@@ -262,11 +312,12 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-meditate-ink)',
       icon: Brain,
       onQuickTap: () => {
-        const next = log.meditationMin + 5;
+        const prev = log.meditationMin;
+        const next = prev + 5;
         updateDayLog(selectedDate, { meditationMin: next });
-        if (next >= THRESHOLDS.meditationMin && log.meditationMin < THRESHOLDS.meditationMin) {
-          playChime('tick', myProfile.soundMuted);
-        }
+        const crossedGoal = next >= THRESHOLDS.meditationMin && prev < THRESHOLDS.meditationMin;
+        if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+        return { chipLabel: '+5m', undoPatch: { meditationMin: prev }, crossedGoal };
       },
     },
     {
@@ -286,17 +337,56 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
       inkVar: 'var(--tile-phone-ink)',
       icon: Smartphone,
       onQuickTap: () => {
-        if (!log.phoneLogged) {
+        const prevLogged = log.phoneLogged;
+        const prevMin = log.phoneMin;
+        if (!prevLogged) {
           updateDayLog(selectedDate, { phoneLogged: true, phoneMin: 0 });
           playChime('tick', myProfile.soundMuted);
-        } else {
-          const next = log.phoneMin + 15;
-          updateDayLog(selectedDate, { phoneLogged: true, phoneMin: next });
-          if (next > THRESHOLDS.phoneMaxMin) playChime('warn', myProfile.soundMuted);
+          return {
+            chipLabel: '≤1h confirmed',
+            undoPatch: { phoneLogged: false, phoneMin: prevMin },
+            crossedGoal: true,
+          };
         }
+        const next = prevMin + 15;
+        updateDayLog(selectedDate, { phoneLogged: true, phoneMin: next });
+        if (next > THRESHOLDS.phoneMaxMin) playChime('warn', myProfile.soundMuted);
+        return {
+          chipLabel: '+15m',
+          undoPatch: { phoneLogged: prevLogged, phoneMin: prevMin },
+          crossedGoal: false,
+        };
       },
     },
   ];
+
+  const triggerQuickTap = (tile: PastelHabitDescriptor) => {
+    if (isReadOnly) return;
+    const res = tile.onQuickTap();
+    setTileBurst({
+      id: tile.id,
+      key: Date.now() + Math.random(),
+      label: res.chipLabel,
+      celebrated: res.crossedGoal,
+    });
+    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => setTileBurst(null), 920);
+
+    setLastUndo({
+      label: `${tile.title} · ${res.chipLabel}`,
+      dateStr: selectedDate,
+      patch: res.undoPatch,
+    });
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = window.setTimeout(() => setLastUndo(null), 6000);
+  };
+
+  const handleUndoLast = () => {
+    if (!lastUndo || isReadOnly) return;
+    updateDayLog(lastUndo.dateStr, lastUndo.patch);
+    setLastUndo(null);
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+  };
 
   const handleAddTask = (e: FormEvent) => {
     e.preventDefault();
@@ -344,16 +434,40 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
         <div className="lg:col-span-8 space-y-5">
           {/* HABITS PASTEL WATERCOLOR GRID — ZERO UGLY INPUT CLUTTER */}
           <section className="space-y-3">
-            <div className="flex items-baseline justify-between gap-2 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
                 <h2 className="font-editorial text-2xl font-semibold leading-tight">Habits</h2>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                   {todayEval.metCount} of {todayEval.totalCore} done · Tap any card to log, or tap sliders to fine-tune
                 </p>
               </div>
-              <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--accent)' }}>
-                {todayEval.corePct}%
-              </span>
+              <div className="flex items-center gap-2">
+                {lastUndo && lastUndo.dateStr === selectedDate && !isReadOnly && (
+                  <div
+                    role="status"
+                    className="drawer-reveal flex items-center gap-2 px-3 py-1 rounded-full border text-[11px]"
+                    style={{
+                      background: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <span className="max-w-[160px] truncate">{lastUndo.label}</span>
+                    <button
+                      type="button"
+                      onClick={handleUndoLast}
+                      className="tactile-btn font-semibold inline-flex items-center gap-1 hover:underline"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      <Undo2 className="w-3 h-3" />
+                      Undo
+                    </button>
+                  </div>
+                )}
+                <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--accent)' }}>
+                  {todayEval.corePct}%
+                </span>
+              </div>
             </div>
 
             <div
@@ -363,6 +477,7 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
               {habitTiles.map((tile, idx) => {
                 const Icon = tile.icon;
                 const isOpen = editingHabit === tile.id;
+                const activeBurst = tileBurst?.id === tile.id ? tileBurst : null;
                 const tileStyle = {
                   '--tile-bg': tile.bgVar,
                   '--tile-ink': tile.inkVar,
@@ -375,34 +490,82 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                     data-met={String(tile.met)}
                     data-selected={String(isOpen)}
                     style={tileStyle}
-                    className="pastel-habit-tile p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-h-[146px]"
+                    onPointerMove={(e) => applyCardTilt3D(e, 6.5)}
+                    onPointerLeave={resetCardTilt3D}
+                    onClick={() => {
+                      if (!isReadOnly) triggerQuickTap(tile);
+                    }}
+                    className={`pastel-habit-tile p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-h-[146px] ${
+                      isReadOnly ? '' : 'cursor-pointer select-none'
+                    } ${activeBurst?.celebrated ? 'tile-celebrate' : ''}`}
                   >
-                    {/* Top Row: Soft Icon Medallion + Status Check Ring */}
-                    <div className="flex items-start justify-between gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={tile.onQuickTap}
-                        aria-label={`Quick log ${tile.title}`}
-                        className="tactile-btn w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 disabled:opacity-65"
+                    {/* Floating 3D Reward Chip on Tap */}
+                    {activeBurst && (
+                      <span
+                        key={activeBurst.key}
+                        aria-hidden="true"
+                        className="float-reward-chip"
                         style={{
-                          background: 'rgba(255, 255, 255, 0.72)',
+                          background: tile.warn
+                            ? 'var(--danger)'
+                            : activeBurst.celebrated
+                              ? 'var(--success)'
+                              : tile.inkVar,
+                          color: '#ffffff',
+                        }}
+                      >
+                        {activeBurst.label}
+                      </span>
+                    )}
+
+                    {/* Radial Sparkle Burst when Habit Crosses Daily Target */}
+                    {activeBurst?.celebrated && (
+                      <span key={`sp-${activeBurst.key}`} aria-hidden="true" className="sparkle-burst">
+                        {SPARKLE_VECTORS.map((v, sIdx) => (
+                          <span
+                            key={sIdx}
+                            className="sparkle-dot"
+                            style={
+                              {
+                                '--sx': `${v.x}px`,
+                                '--sy': `${v.y}px`,
+                                background: v.color,
+                              } as CSSProperties
+                            }
+                          />
+                        ))}
+                      </span>
+                    )}
+
+                    {/* Top Row: Floating 3D Icon Medallion + Sliders & 3D Coin Check */}
+                    <div className="flex items-start justify-between gap-1.5 relative z-10">
+                      <div
+                        className="depth-3d-mid w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm border"
+                        style={{
+                          background: 'var(--tile-badge-bg)',
+                          borderColor: `color-mix(in srgb, ${tile.inkVar} 20%, transparent)`,
                           color: tile.inkVar,
                         }}
                       >
                         <Icon className="w-5 h-5" />
-                      </button>
+                      </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 depth-3d-mid">
                         <button
                           type="button"
                           aria-label={`Adjust ${tile.title}`}
                           aria-expanded={isOpen}
                           aria-controls={isOpen ? 'habit-inline-editor' : undefined}
-                          onClick={() => setEditingHabit((cur) => (cur === tile.id ? null : tile.id))}
-                          className="tactile-btn w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingHabit((cur) => (cur === tile.id ? null : tile.id));
+                          }}
+                          className="tactile-btn w-9 h-9 rounded-full flex items-center justify-center opacity-80 hover:opacity-100 border"
                           style={{
-                            background: isOpen ? 'var(--accent)' : 'rgba(255, 255, 255, 0.5)',
+                            background: isOpen ? 'var(--accent)' : 'var(--tile-ctrl-bg)',
+                            borderColor: isOpen
+                              ? 'var(--accent)'
+                              : `color-mix(in srgb, ${tile.inkVar} 22%, transparent)`,
                             color: isOpen ? 'var(--accent-ink)' : tile.inkVar,
                           }}
                           title={`Fine-tune ${tile.title}`}
@@ -413,7 +576,10 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                         <button
                           type="button"
                           disabled={isReadOnly}
-                          onClick={tile.onQuickTap}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerQuickTap(tile);
+                          }}
                           aria-label={`Log ${tile.title}`}
                           className={`tactile-btn w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-65 ${tile.met ? 'met-pop' : ''}`}
                           style={
@@ -422,8 +588,8 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                               : tile.met
                                 ? { background: 'var(--success)', color: '#ffffff' }
                                 : {
-                                    background: 'rgba(255, 255, 255, 0.55)',
-                                    border: `1.5px solid color-mix(in srgb, ${tile.inkVar} 32%, transparent)`,
+                                    background: 'var(--tile-ctrl-bg)',
+                                    border: `1.5px solid color-mix(in srgb, ${tile.inkVar} 42%, transparent)`,
                                     color: tile.inkVar,
                                   }
                           }
@@ -433,13 +599,8 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                       </div>
                     </div>
 
-                    {/* Middle: Crisp Title + Calm Single Status Line (Clickable for 1-Tap Logging) */}
-                    <button
-                      type="button"
-                      disabled={isReadOnly}
-                      onClick={tile.onQuickTap}
-                      className="text-left min-h-[44px] flex flex-col justify-center space-y-0.5 disabled:opacity-80"
-                    >
+                    {/* Middle: Crisp Title + Calm Single Status Line */}
+                    <div className="text-left min-h-[44px] flex flex-col justify-center space-y-0.5 relative z-10">
                       <p className="text-[14px] font-semibold leading-snug">{tile.title}</p>
                       <p
                         className="text-[11px] font-medium tabular-nums truncate"
@@ -447,13 +608,13 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                       >
                         {tile.valueLabel}
                       </p>
-                    </button>
+                    </div>
 
                     {/* Bottom: Minimal Progress Bar + Quiet Rule */}
-                    <div className="space-y-1">
+                    <div className="space-y-1 relative z-10">
                       <div
                         className="w-full h-1.5 rounded-full overflow-hidden"
-                        style={{ background: 'rgba(255, 255, 255, 0.55)' }}
+                        style={{ background: 'var(--tile-track-bg)' }}
                       >
                         <div
                           className="h-full rounded-full"

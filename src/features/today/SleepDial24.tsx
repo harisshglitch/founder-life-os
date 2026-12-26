@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Check, Minus, Plus } from 'lucide-react';
 import { THRESHOLDS } from '../../lib/constants';
+import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 
 interface SleepDial24Props {
   hours: number;
@@ -82,6 +83,10 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
 
   return (
     <article
+      onPointerMove={(e) => {
+        if (!dragging.current) applyCardTilt3D(e, 4.5);
+      }}
+      onPointerLeave={resetCardTilt3D}
       className="sleep-night-card p-5 flex flex-col justify-between gap-3"
       data-met={String(met)}
     >
@@ -153,9 +158,11 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
           {/* 6h Minimum Dot */}
           <circle cx={minX} cy={minY} r="3.5" fill="#7ce0b2" stroke="#151b2e" strokeWidth="1.5" />
 
-          {/* Glowing Moon Handle */}
-          <circle cx={mx} cy={my} r="10" fill="#f7f4e4" stroke="#182038" strokeWidth="2.2" />
-          <circle cx={mx + 3} cy={my - 2} r="7.5" fill="#182038" opacity="0.22" />
+          {/* Luminous 3D Glowing Moon Handle */}
+          <circle cx={mx} cy={my} r="15" fill={met ? '#7ce0b2' : '#c6d1ff'} opacity="0.16" />
+          <circle cx={mx} cy={my} r="10" fill="#fbf7e8" stroke="#182038" strokeWidth="2.2" />
+          <circle cx={mx - 2.5} cy={my - 2.5} r="3" fill="#ffffff" opacity="0.7" />
+          <circle cx={mx + 3} cy={my - 2} r="7.5" fill="#182038" opacity="0.2" />
 
           <text
             x={cx}
