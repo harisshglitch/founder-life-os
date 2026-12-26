@@ -167,7 +167,7 @@ export function SquadView({ onViewToday }: SquadViewProps) {
             item.trendDelta.pct > 0 ? `+${item.trendDelta.pct}%` : `${item.trendDelta.pct}%`;
 
           return (
-            <SurfaceCard key={item.userId} className="p-5 flex flex-col justify-between gap-4">
+            <SurfaceCard key={item.userId} bento tileIndex={slotIdx} className="p-4 flex flex-col justify-between gap-3">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>

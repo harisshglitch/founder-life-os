@@ -158,9 +158,15 @@ export function GoalsView() {
           <p style={{ color: 'var(--text-muted)' }}>No quarterly goals set for {year} yet.</p>
         </SurfaceCard>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {yearGoals.map((g) => (
-            <SurfaceCard key={g.id} className="p-5 space-y-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {yearGoals.map((g, idx) => (
+            <SurfaceCard
+              key={g.id}
+              bento
+              met={g.progressPct >= 100}
+              tileIndex={idx}
+              className="p-4 space-y-3"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span

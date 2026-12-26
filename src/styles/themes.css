@@ -1,4 +1,4 @@
-/* Founder Life OS — 4 Switchable Visual Worlds */
+/* Founder Life OS — 4 Switchable Visual Worlds + Modern Bento Motion System */
 
 :root,
 html[data-theme='meadow'] {
@@ -8,7 +8,7 @@ html[data-theme='meadow'] {
     radial-gradient(circle at 88% 12%, rgba(154, 198, 232, 0.24), transparent 44%);
   --bg-surface: #fffdf7;
   --bg-elevated: #f1ece0;
-  --bg-sidebar: rgba(255, 253, 247, 0.88);
+  --bg-sidebar: rgba(255, 253, 247, 0.9);
   --border-subtle: rgba(44, 67, 54, 0.12);
   --border-strong: rgba(44, 67, 54, 0.24);
   --text-primary: #1f2e25;
@@ -17,14 +17,30 @@ html[data-theme='meadow'] {
   --accent-soft: rgba(61, 117, 84, 0.12);
   --accent-ink: #ffffff;
   --success: #2f855a;
+  --success-soft: rgba(47, 133, 90, 0.13);
   --warning: #b7791f;
   --danger: #c53030;
-  --shadow-card: 0 10px 28px rgba(34, 52, 41, 0.06), 0 1px 2px rgba(34, 52, 41, 0.05);
+  --shadow-card: 0 8px 22px rgba(34, 52, 41, 0.06), 0 1px 2px rgba(34, 52, 41, 0.05);
+  --shadow-card-hover: 0 14px 32px rgba(34, 52, 41, 0.11), 0 2px 6px rgba(34, 52, 41, 0.06);
+  --spotlight: rgba(61, 117, 84, 0.08);
   --surface-pattern: none;
   --scrollbar-thumb: rgba(61, 117, 84, 0.35);
   --scrollbar-track: transparent;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017,
+    1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
+    1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
+    0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+  );
   accent-color: #3d7554;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 }
 
 html[data-theme='blush'] {
@@ -43,10 +59,13 @@ html[data-theme='blush'] {
   --accent-soft: rgba(142, 59, 86, 0.11);
   --accent-ink: #fffaf8;
   --success: #387a5b;
+  --success-soft: rgba(56, 122, 91, 0.13);
   --warning: #b8732a;
   --danger: #bf3b48;
-  --shadow-card: 0 8px 24px rgba(102, 46, 65, 0.07), 0 1px 0 rgba(142, 59, 86, 0.08);
-  --surface-pattern: radial-gradient(rgba(142, 59, 86, 0.08) 1px, transparent 1px);
+  --shadow-card: 0 8px 22px rgba(102, 46, 65, 0.07), 0 1px 0 rgba(142, 59, 86, 0.08);
+  --shadow-card-hover: 0 14px 30px rgba(102, 46, 65, 0.12), 0 2px 4px rgba(142, 59, 86, 0.09);
+  --spotlight: rgba(142, 59, 86, 0.07);
+  --surface-pattern: radial-gradient(rgba(142, 59, 86, 0.07) 1px, transparent 1px);
   --scrollbar-thumb: rgba(142, 59, 86, 0.32);
   --scrollbar-track: transparent;
   accent-color: #8e3b56;
@@ -69,9 +88,12 @@ html[data-theme='summit'] {
   --accent-soft: rgba(230, 157, 69, 0.16);
   --accent-ink: #101826;
   --success: #67c598;
+  --success-soft: rgba(103, 197, 152, 0.15);
   --warning: #eeb259;
   --danger: #eb7373;
-  --shadow-card: 0 16px 38px rgba(4, 8, 16, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 14px 34px rgba(4, 8, 16, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card-hover: 0 20px 44px rgba(4, 8, 16, 0.58), inset 0 1px 0 rgba(230, 157, 69, 0.22);
+  --spotlight: rgba(230, 157, 69, 0.11);
   --surface-pattern: none;
   --scrollbar-thumb: rgba(230, 157, 69, 0.35);
   --scrollbar-track: transparent;
@@ -95,9 +117,12 @@ html[data-theme='plum-gold'] {
   --accent-soft: rgba(230, 211, 179, 0.15);
   --accent-ink: #1a1118;
   --success: #7cc49e;
+  --success-soft: rgba(124, 196, 158, 0.15);
   --warning: #e5a95c;
   --danger: #df7a7a;
-  --shadow-card: 0 18px 42px rgba(8, 4, 8, 0.48), inset 0 1px 1px rgba(255, 245, 230, 0.16);
+  --shadow-card: 0 16px 38px rgba(8, 4, 8, 0.48), inset 0 1px 1px rgba(255, 245, 230, 0.16);
+  --shadow-card-hover: 0 22px 48px rgba(8, 4, 8, 0.62), inset 0 1px 1px rgba(230, 211, 179, 0.28);
+  --spotlight: rgba(230, 211, 179, 0.11);
   --surface-pattern: none;
   --scrollbar-thumb: rgba(230, 211, 179, 0.3);
   --scrollbar-track: transparent;
@@ -128,13 +153,50 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Container-query-aware tactile Bento Card */
 .surface-card {
+  position: relative;
+  container-type: inline-size;
   background-color: var(--bg-surface);
   background-image: var(--surface-pattern);
   background-size: 18px 18px;
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(16px);
+  transition:
+    border-color 0.25s var(--ease-smooth),
+    box-shadow 0.25s var(--ease-smooth);
+}
+
+.surface-card::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spotlight),
+    transparent 65%
+  );
+  transition: opacity 0.28s var(--ease-smooth);
+}
+
+.surface-card:hover::before {
+  opacity: 1;
+}
+
+.surface-card:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-strong);
+}
+
+.surface-card[data-met='true'] {
+  border-color: color-mix(in srgb, var(--success) 52%, transparent);
+  box-shadow:
+    var(--shadow-card),
+    inset 0 0 0 1px color-mix(in srgb, var(--success) 20%, transparent);
 }
 
 .surface-elevated {
@@ -142,7 +204,153 @@ body {
   border: 1px solid var(--border-subtle);
 }
 
-/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+/* Tactile button spring feedback (compositor-only) */
+.tactile-btn {
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+/* Motion opted in cleanly via prefers-reduced-motion: no-preference */
+@media (prefers-reduced-motion: no-preference) {
+  .surface-card {
+    transition:
+      translate 0.34s var(--ease-smooth),
+      border-color 0.25s var(--ease-smooth),
+      box-shadow 0.25s var(--ease-smooth);
+    animation: bentoReveal 0.42s var(--ease-smooth) backwards;
+    animation-delay: calc(min(var(--tile-i, 0), 8) * 35ms);
+  }
+
+  .bento-tile:hover {
+    translate: 0 -2px;
+  }
+
+  .tactile-btn {
+    transition:
+      scale 0.38s var(--ease-spring),
+      background-color 0.18s ease,
+      color 0.18s ease,
+      border-color 0.18s ease,
+      opacity 0.18s ease;
+  }
+
+  .tactile-btn:active:not(:disabled) {
+    scale: 0.94;
+  }
+
+  .met-pop {
+    animation: springPop 0.55s var(--ease-spring);
+  }
+
+  .water-wave-track {
+    animation: waterWaveSlide 4.5s linear infinite;
+  }
+
+  .hero-float {
+    animation: floatGentle 7s ease-in-out infinite;
+  }
+
+  .hero-twinkle {
+    animation: twinkleSoft 3.8s ease-in-out infinite;
+  }
+
+  .flower-bloom {
+    transform-box: fill-box;
+    transform-origin: bottom center;
+    animation: springPop 0.65s var(--ease-spring);
+  }
+
+  .canopy-sway {
+    transform-box: fill-box;
+    transform-origin: bottom center;
+    animation: swayGentle 5.5s ease-in-out infinite;
+  }
+
+  ::view-transition-old(root) {
+    animation: vtFadeOut 0.16s var(--ease-smooth) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: vtFadeIn 0.24s var(--ease-smooth) both;
+  }
+}
+
+@keyframes bentoReveal {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes springPop {
+  0% {
+    scale: 0.76;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes waterWaveSlide {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -50% 0;
+  }
+}
+
+@keyframes floatGentle {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 6px -5px;
+  }
+}
+
+@keyframes twinkleSoft {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes swayGentle {
+  0%,
+  100% {
+    rotate: -1.2deg;
+  }
+  50% {
+    rotate: 1.2deg;
+  }
+}
+
+@keyframes vtFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vtFadeIn {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Native <dialog> modal scroll containment & @starting-style reveal */
 dialog.app-dialog {
   padding: 0;
   border: none;
@@ -152,6 +360,18 @@ dialog.app-dialog {
   margin: auto;
   color: var(--text-primary);
   overflow: visible;
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.22s var(--ease-smooth),
+    scale 0.34s var(--ease-spring);
+}
+
+@starting-style {
+  dialog.app-dialog[open] {
+    opacity: 0;
+    scale: 0.94;
+  }
 }
 
 dialog.app-dialog[open] {

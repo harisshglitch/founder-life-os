@@ -48,8 +48,8 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
   return (
     <div className="space-y-4">
       {/* 4 Summary Rings */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <SurfaceCard className="p-5 flex items-center justify-between gap-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <SurfaceCard bento tileIndex={0} className="p-4 flex items-center justify-between gap-2.5">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
               Today Core
@@ -59,10 +59,10 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
               {todayEval.metCount}/{todayEval.totalCore} met
             </p>
           </div>
-          <ProgressRing pct={todayEval.corePct} size={66} />
+          <ProgressRing pct={todayEval.corePct} size={60} />
         </SurfaceCard>
 
-        <SurfaceCard className="p-5 flex items-center justify-between gap-3">
+        <SurfaceCard bento tileIndex={1} className="p-4 flex items-center justify-between gap-2.5">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
               7D Volume vs Last Wk
@@ -86,12 +86,12 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
           </div>
           <ProgressRing
             pct={weekly.avgCorePct}
-            size={66}
+            size={60}
             color={weekly.wowDelta.status === 'down' ? 'var(--danger)' : 'var(--success)'}
           />
         </SurfaceCard>
 
-        <SurfaceCard className="p-5 flex items-center justify-between gap-3">
+        <SurfaceCard bento tileIndex={2} className="p-4 flex items-center justify-between gap-2.5">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
               {MONTH_NAMES[matrixMonth]}
@@ -101,10 +101,10 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
               Monthly average
             </p>
           </div>
-          <ProgressRing pct={monthStats.monthAvg} size={66} color="#449e93" />
+          <ProgressRing pct={monthStats.monthAvg} size={60} color="#449e93" />
         </SurfaceCard>
 
-        <SurfaceCard className="p-5 flex items-center justify-between gap-3">
+        <SurfaceCard bento tileIndex={3} className="p-4 flex items-center justify-between gap-2.5">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
               Skills Mastery
@@ -114,7 +114,7 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
               {masteredCount}/{activeData.skills.length} mastered
             </p>
           </div>
-          <ProgressRing pct={skillsPct} size={66} color="#d9a43d" />
+          <ProgressRing pct={skillsPct} size={60} color="#d9a43d" />
         </SurfaceCard>
       </div>
 

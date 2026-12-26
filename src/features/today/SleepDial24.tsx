@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Moon } from 'lucide-react';
+import { useCallback, useEffect, useRef } from 'react';
+import { Check, Moon } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { THRESHOLDS } from '../../lib/constants';
 
@@ -17,7 +17,7 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
 
   const cx = 90;
   const cy = 90;
-  const r = 68;
+  const r = 64;
 
   const angleRad = -Math.PI / 2 + (safeH / 24) * Math.PI * 2;
   const mx = cx + r * Math.cos(angleRad);
@@ -27,18 +27,21 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
   const minX = cx + r * Math.cos(minAngle);
   const minY = cy + r * Math.sin(minAngle);
 
-  const updateFromPoint = (clientX: number, clientY: number) => {
-    if (disabled || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = ((clientX - rect.left) / rect.width) * 180;
-    const y = ((clientY - rect.top) / rect.height) * 180;
-    let theta = Math.atan2(y - cy, x - cx) + Math.PI / 2;
-    if (theta < 0) theta += Math.PI * 2;
-    const rawH = (theta / (Math.PI * 2)) * 24;
-    const snapped = Math.round(rawH * 2) / 2;
-    onChange(Math.min(24, Math.max(0, snapped)));
-  };
+  const updateFromPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      if (disabled || !svgRef.current) return;
+      const rect = svgRef.current.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = ((clientX - rect.left) / rect.width) * 180;
+      const y = ((clientY - rect.top) / rect.height) * 180;
+      let theta = Math.atan2(y - cy, x - cx) + Math.PI / 2;
+      if (theta < 0) theta += Math.PI * 2;
+      const rawH = (theta / (Math.PI * 2)) * 24;
+      const snapped = Math.round(rawH * 2) / 2;
+      onChange(Math.min(24, Math.max(0, snapped)));
+    },
+    [disabled, onChange]
+  );
 
   useEffect(() => {
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -59,7 +62,7 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
       window.removeEventListener('touchmove', onMove);
       window.removeEventListener('touchend', onUp);
     };
-  });
+  }, [updateFromPoint]);
 
   const largeArc = safeH > 12 ? 1 : 0;
   const arcPath =
@@ -70,26 +73,37 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
         : `M ${cx} ${cy - r} A ${r} ${r} 0 ${largeArc} 1 ${mx} ${my}`;
 
   return (
-    <SurfaceCard className="p-5 flex flex-col justify-between gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Moon className="w-4 h-4 shrink-0" style={{ color: '#8f72d4' }} />
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
-              Sleep (24h Dial)
+    <SurfaceCard
+      bento
+      met={met}
+      tileIndex={1}
+      className="p-3.5 flex flex-col justify-between gap-1.5 min-h-[192px]"
+    >
+      <div className="flex items-start justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: 'rgba(143, 114, 212, 0.14)', color: '#8f72d4' }}
+          >
+            <Moon className="w-3.5 h-3.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] truncate" style={{ color: 'var(--accent)' }}>
+              Sleep
             </p>
-            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
               Min 6.0 hours
             </p>
           </div>
         </div>
         <span
-          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+          className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-0.5 shrink-0 ${met ? 'met-pop' : ''}`}
           style={{
-            background: met ? 'rgba(47, 133, 90, 0.16)' : 'var(--bg-elevated)',
+            background: met ? 'var(--success-soft)' : 'var(--bg-elevated)',
             color: met ? 'var(--success)' : 'var(--text-muted)',
           }}
         >
+          {met && <Check className="w-2.5 h-2.5" />}
           {met ? 'Met' : 'Min 6h'}
         </span>
       </div>
@@ -98,7 +112,7 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
         <svg
           ref={svgRef}
           viewBox="0 0 180 180"
-          className={`w-[146px] h-[146px] select-none ${disabled ? '' : 'cursor-pointer'}`}
+          className={`w-[98px] h-[98px] select-none ${disabled ? '' : 'cursor-pointer'}`}
           onMouseDown={(e) => {
             if (disabled) return;
             dragging.current = true;
@@ -111,10 +125,10 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
           }}
         >
           <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="10" />
-          <text x={cx} y={14} textAnchor="middle" fontSize="8" fill="var(--text-muted)">0h</text>
-          <text x={170} y={cy + 3} textAnchor="middle" fontSize="8" fill="var(--success)" fontWeight="700">6h</text>
-          <text x={cx} y={174} textAnchor="middle" fontSize="8" fill="var(--text-muted)">12h</text>
-          <text x={10} y={cy + 3} textAnchor="middle" fontSize="8" fill="var(--text-muted)">18h</text>
+          <text x={cx} y={12} textAnchor="middle" fontSize="9" fill="var(--text-muted)">0h</text>
+          <text x={170} y={cy + 3} textAnchor="middle" fontSize="9" fill="var(--success)" fontWeight="700">6h</text>
+          <text x={cx} y={176} textAnchor="middle" fontSize="9" fill="var(--text-muted)">12h</text>
+          <text x={10} y={cy + 3} textAnchor="middle" fontSize="9" fill="var(--text-muted)">18h</text>
 
           {arcPath && (
             <path
@@ -125,13 +139,13 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
               strokeLinecap="round"
             />
           )}
-          <circle cx={minX} cy={minY} r="4" fill="var(--success)" stroke="var(--bg-surface)" strokeWidth="1.5" />
-          <circle cx={mx} cy={my} r="8.5" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="2.5" />
+          <circle cx={minX} cy={minY} r="3.5" fill="var(--success)" stroke="var(--bg-surface)" strokeWidth="1.5" />
+          <circle cx={mx} cy={my} r="7.5" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="2.5" />
           <text
             x={cx}
-            y={cy + 3}
+            y={cy + 4}
             textAnchor="middle"
-            fontSize="23"
+            fontSize="26"
             fontWeight="700"
             fill="var(--text-primary)"
             className="font-editorial tabular-nums"
@@ -140,23 +154,23 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
           </text>
           <text
             x={cx}
-            y={cy + 18}
+            y={cy + 20}
             textAnchor="middle"
-            fontSize="8"
+            fontSize="8.5"
             fill={met ? 'var(--success)' : 'var(--warning)'}
             fontWeight="700"
           >
-            {met ? 'MIN 6H MET' : 'DRAG MOON'}
+            {met ? '6H MET' : 'DRAG'}
           </text>
         </svg>
       </div>
 
       {!disabled && (
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onChange(Math.max(0, safeH - 0.5))}
-            className="px-2.5 py-1 rounded-lg text-xs font-bold"
+            className="tactile-btn px-2 py-1.5 rounded-lg text-[11px] font-bold"
             style={{ background: 'var(--bg-elevated)' }}
           >
             -0.5h
@@ -169,13 +183,13 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
             max="24"
             value={safeH}
             onChange={(e) => onChange(Math.min(24, Math.max(0, Number(e.target.value) || 0)))}
-            className="w-16 text-center py-1 rounded-lg border text-xs font-bold tabular-nums outline-none"
+            className="flex-1 min-w-0 text-center py-1.5 rounded-lg border text-xs font-bold tabular-nums outline-none"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           />
           <button
             type="button"
             onClick={() => onChange(Math.min(24, safeH + 0.5))}
-            className="px-2.5 py-1 rounded-lg text-xs font-bold"
+            className="tactile-btn px-2 py-1.5 rounded-lg text-[11px] font-bold"
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
             +0.5h

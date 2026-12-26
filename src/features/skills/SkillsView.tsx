@@ -152,11 +152,17 @@ export function SkillsView() {
           <p style={{ color: 'var(--text-muted)' }}>No skills in this filter yet.</p>
         </SurfaceCard>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {visible.map((sk) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {visible.map((sk, idx) => {
             const loggedMins = minsBySkill[sk.id] || 0;
             return (
-              <SurfaceCard key={sk.id} className="p-5 flex flex-col justify-between gap-3">
+              <SurfaceCard
+                key={sk.id}
+                bento
+                met={sk.completed}
+                tileIndex={idx}
+                className="p-4 flex flex-col justify-between gap-2.5"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <button
                     type="button"

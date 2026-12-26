@@ -11,7 +11,7 @@ type PatternId = 'box' | 'calm';
 
 const PATTERNS: Record<PatternId, { label: string; phases: Array<{ name: string; secs: number }> }> = {
   box: {
-    label: '4-4-4-4 Box',
+    label: 'Box',
     phases: [
       { name: 'Inhale', secs: 4 },
       { name: 'Hold', secs: 4 },
@@ -20,7 +20,7 @@ const PATTERNS: Record<PatternId, { label: string; phases: Array<{ name: string;
     ],
   },
   calm: {
-    label: '4-7-8 Calm',
+    label: '4-7-8',
     phases: [
       { name: 'Inhale', secs: 4 },
       { name: 'Hold', secs: 7 },
@@ -67,13 +67,14 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
   const ss = String(remaining % 60).padStart(2, '0');
   const expanded = running && (activePhase.name === 'Inhale' || activePhase.name === 'Hold');
+  const logMins = elapsedSec >= 60 ? Math.round(elapsedSec / 60) : targetMin;
 
   return (
-    <SurfaceCard className="p-5 space-y-3">
-      <div className="flex items-center justify-between gap-2">
+    <SurfaceCard bento tileIndex={11} className="p-3.5 flex flex-col justify-between gap-2">
+      <div className="flex items-center justify-between gap-1">
         <div className="flex items-center gap-1.5">
-          <Wind className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+          <Wind className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
             Breathe
           </p>
         </div>
@@ -86,7 +87,7 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
                 setPattern(pid);
                 setElapsedSec(0);
               }}
-              className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+              className="px-1.5 py-0.5 rounded-full text-[9px] font-bold"
               style={
                 pattern === pid
                   ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
@@ -99,67 +100,71 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
         </div>
       </div>
 
-      {/* Animated Circle */}
-      <div className="py-2 flex flex-col items-center gap-2">
+      {/* Compact Breathing Orb with Halo */}
+      <div className="py-1 flex flex-col items-center justify-center relative">
         <div
-          className="w-24 h-24 rounded-full flex flex-col items-center justify-center transition-transform duration-1000 border-2"
+          className="w-[74px] h-[74px] rounded-full flex flex-col items-center justify-center border-2"
           style={{
             background: 'var(--accent-soft)',
             borderColor: 'var(--accent)',
-            transform: expanded ? 'scale(1.12)' : 'scale(0.92)',
+            transform: expanded ? 'scale(1.1)' : 'scale(0.94)',
+            transition: 'transform 1.1s var(--ease-smooth)',
+            boxShadow: expanded ? '0 0 22px var(--accent-soft)' : 'none',
           }}
         >
-          <span className="text-xs font-bold">{running ? activePhase.name : 'Ready'}</span>
-          <span className="text-sm font-mono-num font-bold">{mm}:{ss}</span>
+          <span className="text-[10px] font-bold">{running ? activePhase.name : 'Ready'}</span>
+          <span className="text-xs font-mono-num font-bold">{mm}:{ss}</span>
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-1.5">
-        {[1, 5, 10].map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => {
-              setTargetMin(m);
-              setElapsedSec(0);
-              setRunning(false);
-            }}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold"
-            style={
-              targetMin === m
-                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                : { background: 'var(--bg-elevated)', color: 'var(--text-muted)' }
-            }
-          >
-            {m}m
-          </button>
-        ))}
-      </div>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-center gap-1">
+          {[1, 5, 10].map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setTargetMin(m);
+                setElapsedSec(0);
+                setRunning(false);
+              }}
+              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+              style={
+                targetMin === m
+                  ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
+                  : { background: 'var(--bg-elevated)', color: 'var(--text-muted)' }
+              }
+            >
+              {m}m
+            </button>
+          ))}
+        </div>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setRunning((r) => !r)}
-          className="flex-1 py-2 rounded-xl text-xs font-bold"
-          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-        >
-          {running ? 'Pause' : elapsedSec > 0 ? 'Resume' : 'Begin'}
-        </button>
-        {!disabled && (
+        <div className="flex gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              const logged = elapsedSec >= 60 ? Math.round(elapsedSec / 60) : targetMin;
-              onLogMinutes(logged);
-              setRunning(false);
-              setElapsedSec(0);
-            }}
-            className="px-3 py-2 rounded-xl text-xs font-semibold border"
-            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            onClick={() => setRunning((r) => !r)}
+            className="tactile-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold"
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
-            Log +{elapsedSec >= 60 ? Math.round(elapsedSec / 60) : targetMin}m to Meditation
+            {running ? 'Pause' : elapsedSec > 0 ? 'Resume' : 'Begin'}
           </button>
-        )}
+          {!disabled && (
+            <button
+              type="button"
+              aria-label={`Log +${logMins}m to Meditation`}
+              onClick={() => {
+                onLogMinutes(logMins);
+                setRunning(false);
+                setElapsedSec(0);
+              }}
+              className="tactile-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold border"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              +{logMins}m
+            </button>
+          )}
+        </div>
       </div>
     </SurfaceCard>
   );

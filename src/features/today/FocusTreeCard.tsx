@@ -25,24 +25,23 @@ export function FocusTreeCard({ avgCorePct7d }: FocusTreeCardProps) {
   ];
 
   return (
-    <SurfaceCard className="p-5 space-y-2">
-      <div className="flex items-center justify-between">
+    <SurfaceCard bento tileIndex={10} className="p-3.5 flex flex-col justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-1">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
             Focus Forest
           </p>
-          <p className="text-xs font-semibold">
-            Level {stage.level} · {stage.name}
+          <p className="text-[11px] font-semibold">
+            Lv.{stage.level} · {stage.name}
           </p>
         </div>
-        <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--success)' }}>
-          {avgCorePct7d}% 7d
+        <span className="text-[11px] font-bold tabular-nums" style={{ color: 'var(--success)' }}>
+          {avgCorePct7d}%
         </span>
       </div>
 
-      <svg viewBox="0 0 180 135" className="w-full max-w-[190px] mx-auto block" aria-hidden="true">
+      <svg viewBox="0 0 180 135" className="w-full max-w-[140px] mx-auto block" aria-hidden="true">
         <ellipse cx="90" cy="122" rx="56" ry="9" fill="var(--accent-soft)" />
-        {/* Trunk & branches */}
         <path
           d={
             stage.level === 1
@@ -54,22 +53,24 @@ export function FocusTreeCard({ avgCorePct7d }: FocusTreeCardProps) {
           strokeLinecap="round"
           fill="none"
         />
-        {leafCoords.slice(0, stage.leaves).map(([cx, cy], i) => (
-          <circle
-            key={i}
-            cx={cx}
-            cy={stage.level === 1 ? 98 : cy}
-            r={stage.level === 1 ? 8 : 14}
-            fill={i % 2 === 0 ? '#5b9e72' : '#79b88c'}
-            opacity="0.92"
-          />
-        ))}
-        {bloomCoords.slice(0, stage.blooms).map(([cx, cy], i) => (
-          <circle key={i} cx={cx} cy={cy} r="4" fill="#f3a6b2" />
-        ))}
+        <g className={stage.level >= 2 ? 'canopy-sway' : undefined}>
+          {leafCoords.slice(0, stage.leaves).map(([cx, cy], i) => (
+            <circle
+              key={i}
+              cx={cx}
+              cy={stage.level === 1 ? 98 : cy}
+              r={stage.level === 1 ? 8 : 14}
+              fill={i % 2 === 0 ? '#5b9e72' : '#79b88c'}
+              opacity="0.92"
+            />
+          ))}
+          {bloomCoords.slice(0, stage.blooms).map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="4" fill="#f3a6b2" />
+          ))}
+        </g>
       </svg>
 
-      <p className="text-[11px] text-center italic font-editorial" style={{ color: 'var(--text-muted)' }}>
+      <p className="text-[10px] text-center italic font-editorial" style={{ color: 'var(--text-muted)' }}>
         Consistency, not intensity.
       </p>
     </SurfaceCard>

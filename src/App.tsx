@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AppShell } from './components/AppShell';
 import { AuthGate } from './components/AuthGate';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -32,6 +33,21 @@ function AuthenticatedWorkspace({
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [checkInOpen, setCheckInOpen] = useState(false);
 
+  const handleSelectTab = useCallback((nextTab: NavTab) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof doc.startViewTransition === 'function' && !reduceMotion) {
+      doc.startViewTransition(() => {
+        flushSync(() => setActiveTab(nextTab));
+      });
+    } else {
+      setActiveTab(nextTab);
+    }
+  }, []);
+
   return (
     <WorkspaceProvider
       currentUserId={userId}
@@ -40,7 +56,7 @@ function AuthenticatedWorkspace({
     >
       <AppShell
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         onOpenCheckIn={() => setCheckInOpen(true)}
         onSignOut={onSignOut}
       >
@@ -66,8 +82,8 @@ function AuthenticatedWorkspace({
         {activeTab === 'today' && (
           <TodayView
             onOpenCheckIn={() => setCheckInOpen(true)}
-            onOpenSkills={() => setActiveTab('skills')}
-            onOpenLibrary={() => setActiveTab('library')}
+            onOpenSkills={() => handleSelectTab('skills')}
+            onOpenLibrary={() => handleSelectTab('library')}
           />
         )}
         {activeTab === 'calendar' && <CalendarView />}
@@ -79,7 +95,7 @@ function AuthenticatedWorkspace({
         {activeTab === 'library' && <LibraryView />}
         {activeTab === 'money' && <MoneyView />}
         {activeTab === 'journal' && <JournalView />}
-        {activeTab === 'squad' && <SquadView onViewToday={() => setActiveTab('today')} />}
+        {activeTab === 'squad' && <SquadView onViewToday={() => handleSelectTab('today')} />}
         {activeTab === 'settings' && <SettingsView />}
       </AppShell>
 
