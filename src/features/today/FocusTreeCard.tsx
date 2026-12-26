@@ -1,5 +1,3 @@
-import { SurfaceCard } from '../../components/SurfaceCard';
-
 interface FocusTreeCardProps {
   avgCorePct7d: number;
 }
@@ -25,23 +23,24 @@ export function FocusTreeCard({ avgCorePct7d }: FocusTreeCardProps) {
   ];
 
   return (
-    <SurfaceCard bento tileIndex={10} className="p-3.5 flex flex-col justify-between gap-1.5">
-      <div className="flex items-center justify-between gap-1">
+    <article
+      className="surface-card bento-tile rounded-[24px] p-5 flex flex-col justify-between gap-2"
+      style={{ backgroundColor: 'var(--forest-card-bg)' }}
+    >
+      <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
-            Focus Forest
-          </p>
-          <p className="text-[11px] font-semibold">
-            Lv.{stage.level} · {stage.name}
+          <h3 className="font-editorial text-lg font-semibold leading-tight">Focus Forest</h3>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            Level {stage.level} · {stage.name}
           </p>
         </div>
-        <span className="text-[11px] font-bold tabular-nums" style={{ color: 'var(--success)' }}>
-          {avgCorePct7d}%
+        <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--success)' }}>
+          {avgCorePct7d}% 7d
         </span>
       </div>
 
-      <svg viewBox="0 0 180 135" className="w-full max-w-[140px] mx-auto block" aria-hidden="true">
-        <ellipse cx="90" cy="122" rx="56" ry="9" fill="var(--accent-soft)" />
+      <svg viewBox="0 0 180 135" className="w-full max-w-[165px] mx-auto block" aria-hidden="true">
+        <ellipse cx="90" cy="122" rx="58" ry="10" fill="var(--accent-soft)" />
         <path
           d={
             stage.level === 1
@@ -70,9 +69,9 @@ export function FocusTreeCard({ avgCorePct7d }: FocusTreeCardProps) {
         </g>
       </svg>
 
-      <p className="text-[10px] text-center italic font-editorial" style={{ color: 'var(--text-muted)' }}>
+      <p className="text-xs text-center italic font-editorial" style={{ color: 'var(--text-muted)' }}>
         Consistency, not intensity.
       </p>
-    </SurfaceCard>
+    </article>
   );
 }

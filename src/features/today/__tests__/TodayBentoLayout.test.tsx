@@ -3,8 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset } from '../../../context/WorkspaceContext';
 import { TodayView } from '../TodayView';
 
-describe('TodayView 3x3 compact square bento grid and tactile met feedback', () => {
-  it('organizes all 9 core habits into a 3-column bento grid and marks met tiles with data-met="true"', () => {
+describe('TodayView calm pastel 3x3 grid and single-drawer discipline', () => {
+  it('renders 9 pastel tiles with zero default inputs, flips data-met="true" on 1-tap, and keeps at most 1 adjust drawer open', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -17,19 +17,36 @@ describe('TodayView 3x3 compact square bento grid and tactile met feedback', () 
     );
 
     const grid = screen.getByTestId('habits-bento-grid');
-    expect(grid.className).toContain('md:grid-cols-3');
+    expect(grid.className).toContain('sm:grid-cols-3');
     expect(grid.children).toHaveLength(9);
 
-    // Mark Gym Done -> Gym tile flips data-met="true"
-    const gymTile = grid.children[2];
+    // Zero raw input clutter inside the 9 pastel tiles by default
+    expect(grid.querySelectorAll('input')).toHaveLength(0);
+    expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
+
+    // 1-tap Gym workout -> Gym tile (index 1) flips data-met="true"
+    const gymTile = grid.children[1];
     expect(gymTile.getAttribute('data-met')).toBe('false');
-    fireEvent.click(screen.getByRole('button', { name: /mark gym done/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Log Gym workout$/i }));
     expect(gymTile.getAttribute('data-met')).toBe('true');
 
     // Singular "1 Liter" formatting at exactly 1.0 L
-    const waterPlus = screen.getByRole('button', { name: /\+0\.5L/i });
-    fireEvent.click(waterPlus);
-    fireEvent.click(waterPlus);
-    expect(screen.getByText('1 Liter')).toBeInTheDocument();
+    const waterPour = screen.getByRole('button', { name: /Pour \+0\.5L/i });
+    fireEvent.click(waterPour);
+    fireEvent.click(waterPour);
+    expect(screen.getByText(/1 Liter\b/)).toBeInTheDocument();
+
+    // At most ONE inline adjust drawer open at a time
+    fireEvent.click(screen.getByRole('button', { name: /Adjust Gym workout/i }));
+    expect(screen.getAllByTestId('habit-inline-editor')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: /Adjust Gym workout/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Adjust Reading books/i }));
+    expect(screen.getAllByTestId('habit-inline-editor')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: /Adjust Reading books/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Adjust Gym workout/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Close habit editor/i }));
+    expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
   });
 });

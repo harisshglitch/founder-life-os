@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Wind } from 'lucide-react';
-import { SurfaceCard } from '../../components/SurfaceCard';
 
 interface BreatheWidgetProps {
   disabled: boolean;
@@ -70,14 +68,12 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
   const logMins = elapsedSec >= 60 ? Math.round(elapsedSec / 60) : targetMin;
 
   return (
-    <SurfaceCard bento tileIndex={11} className="p-3.5 flex flex-col justify-between gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <div className="flex items-center gap-1.5">
-          <Wind className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
-            Breathe
-          </p>
-        </div>
+    <article
+      className="surface-card bento-tile rounded-[24px] p-5 flex flex-col justify-between gap-3"
+      style={{ backgroundColor: 'var(--breathe-card-bg)' }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-editorial text-lg font-semibold leading-tight">Breathe</h3>
         <div className="flex items-center gap-1 shrink-0">
           {(['box', 'calm'] as PatternId[]).map((pid) => (
             <button
@@ -87,11 +83,11 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
                 setPattern(pid);
                 setElapsedSec(0);
               }}
-              className="px-2 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap"
+              className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
               style={
                 pattern === pid
                   ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                  : { background: 'var(--bg-elevated)', color: 'var(--text-muted)' }
+                  : { background: 'var(--bg-surface)', color: 'var(--text-muted)' }
               }
             >
               {PATTERNS[pid].label}
@@ -100,25 +96,34 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
         </div>
       </div>
 
-      {/* Compact Breathing Orb with Halo */}
-      <div className="py-1 flex flex-col items-center justify-center relative">
+      {/* Concentric Calming Ripples (SoftHour 00:08 Inspired) */}
+      <div className="py-1 flex items-center justify-center relative">
         <div
-          className="w-[74px] h-[74px] rounded-full flex flex-col items-center justify-center border-2"
+          className="w-[104px] h-[104px] rounded-full flex items-center justify-center"
           style={{
             background: 'var(--accent-soft)',
-            borderColor: 'var(--accent)',
-            transform: expanded ? 'scale(1.1)' : 'scale(0.94)',
-            transition: 'transform 1.1s var(--ease-smooth)',
-            boxShadow: expanded ? '0 0 22px var(--accent-soft)' : 'none',
+            transform: expanded ? 'scale(1.12)' : 'scale(0.95)',
+            transition: 'transform 1.4s var(--ease-smooth)',
           }}
         >
-          <span className="text-[10px] font-bold">{running ? activePhase.name : 'Ready'}</span>
-          <span className="text-xs font-mono-num font-bold">{mm}:{ss}</span>
+          <div
+            className="w-[78px] h-[78px] rounded-full flex flex-col items-center justify-center border"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--accent)',
+              boxShadow: '0 4px 16px var(--accent-soft)',
+            }}
+          >
+            <span className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
+              {running ? activePhase.name : 'Ready'}
+            </span>
+            <span className="text-xs font-mono-num font-bold">{mm}:{ss}</span>
+          </div>
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-center gap-1">
+      <div className="space-y-2">
+        <div className="flex items-center justify-center gap-1.5">
           {[1, 5, 10].map((m) => (
             <button
               key={m}
@@ -128,11 +133,11 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
                 setElapsedSec(0);
                 setRunning(false);
               }}
-              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+              className="px-2.5 py-0.5 rounded-full text-[11px] font-medium"
               style={
                 targetMin === m
                   ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                  : { background: 'var(--bg-elevated)', color: 'var(--text-muted)' }
+                  : { background: 'var(--bg-surface)', color: 'var(--text-muted)' }
               }
             >
               {m}m
@@ -140,11 +145,11 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
           ))}
         </div>
 
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setRunning((r) => !r)}
-            className="tactile-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold"
+            className="tactile-btn flex-1 py-2 rounded-full text-xs font-semibold"
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
             {running ? 'Pause' : elapsedSec > 0 ? 'Resume' : 'Begin'}
@@ -158,14 +163,14 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
                 setRunning(false);
                 setElapsedSec(0);
               }}
-              className="tactile-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold border"
-              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              className="tactile-btn px-3 py-2 rounded-full text-xs font-medium border whitespace-nowrap"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
             >
-              +{logMins}m
+              +{logMins}m Meditate
             </button>
           )}
         </div>
       </div>
-    </SurfaceCard>
+    </article>
   );
 }

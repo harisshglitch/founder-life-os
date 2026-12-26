@@ -26,9 +26,9 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { shiftDateStr, todayDateStr } from '../lib/dates';
+import { formatHumanDate, shiftDateStr, todayDateStr } from '../lib/dates';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
-import type { NavTab } from '../types/domain';
+import type { NavTab, ThemeId } from '../types/domain';
 import { Toast } from './Toast';
 
 interface AppShellProps {
@@ -71,6 +71,13 @@ const NAV_GROUPS: Array<{
   },
 ];
 
+const QUICK_THEMES: Array<{ id: ThemeId; label: string; swatch: string }> = [
+  { id: 'meadow', label: 'Meadow', swatch: '#7bb582' },
+  { id: 'blush', label: 'Blush', swatch: '#c97e91' },
+  { id: 'summit', label: 'Summit', swatch: '#203252' },
+  { id: 'plum-gold', label: 'Plum & Gold', swatch: '#4a293f' },
+];
+
 export function AppShell({
   activeTab,
   onSelectTab,
@@ -96,12 +103,10 @@ export function AppShell({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Sync the user's chosen theme onto <html data-theme="...">
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', myProfile.theme || 'meadow');
   }, [myProfile.theme]);
 
-  // Build ordered 3-founder roster (Me first, then up to 2 peers)
   const orderedMembers = (() => {
     const others = squadMembers
       .map((m) => m.userId)
@@ -113,42 +118,47 @@ export function AppShell({
   const todayStr = todayDateStr();
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row max-w-[1620px] mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-6 gap-5">
+    <div className="min-h-screen w-full flex flex-col lg:flex-row">
       <Toast message={toast} />
 
-      {/* DESKTOP SIDEBAR */}
+      {/* SEAMLESS SOFTHOUR-STYLE DESKTOP LEFT RAIL */}
       <aside
-        className="hidden lg:flex flex-col justify-between w-[236px] shrink-0 rounded-[26px] border p-4 self-start sticky top-4 min-h-[calc(100vh-2rem)]"
+        className="hidden lg:flex flex-col justify-between w-[224px] shrink-0 border-r px-3.5 py-5 sticky top-0 h-screen overflow-y-auto custom-scroll"
         style={{
           background: 'var(--bg-sidebar)',
           borderColor: 'var(--border-subtle)',
-          boxShadow: 'var(--shadow-card)',
-          backdropFilter: 'blur(18px)',
         }}
       >
-        <div className="space-y-5">
+        <div className="space-y-6">
           {/* Identity */}
-          <div className="flex items-center gap-3 px-1">
+          <div className="flex items-center gap-2.5 px-2">
             <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow"
+              className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
               style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
             >
               {(myProfile.displayName || 'F')[0].toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold truncate">{myProfile.displayName}</p>
-              <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                Founder Life OS
+              <p className="text-sm font-semibold truncate">{myProfile.displayName}</p>
+              <p className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                {syncStatus === 'Cloud Synced' ? (
+                  <Cloud className="w-3 h-3 shrink-0" style={{ color: 'var(--success)' }} />
+                ) : syncStatus === 'Syncing...' ? (
+                  <RefreshCw className="w-3 h-3 shrink-0 animate-spin" style={{ color: 'var(--accent)' }} />
+                ) : (
+                  <HardDrive className="w-3 h-3 shrink-0" style={{ color: 'var(--warning)' }} />
+                )}
+                <span className="truncate">{syncStatus}</span>
               </p>
             </div>
           </div>
 
-          {/* Grouped Navigation */}
-          <nav className="space-y-4" aria-label="Primary navigation">
+          {/* Clean Borderless Nav Links */}
+          <nav className="space-y-5" aria-label="Primary navigation">
             {NAV_GROUPS.map((group) => (
-              <div key={group.title} className="space-y-1">
+              <div key={group.title} className="space-y-0.5">
                 <p
-                  className="px-3 text-[10px] font-bold uppercase tracking-[0.16em]"
+                  className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   {group.title}
@@ -160,14 +170,22 @@ export function AppShell({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectTab(item.id)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition"
+                      className="tactile-btn w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium"
                       style={
                         active
-                          ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                          : { color: 'var(--text-primary)' }
+                          ? {
+                              background: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
+                              fontWeight: 600,
+                              boxShadow: '0 2px 8px rgba(24, 36, 30, 0.05)',
+                            }
+                          : { color: 'var(--text-muted)' }
                       }
                     >
-                      <item.icon className="w-4 h-4 shrink-0" />
+                      <item.icon
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
+                      />
                       <span>{item.label}</span>
                     </button>
                   );
@@ -178,12 +196,12 @@ export function AppShell({
         </div>
 
         {/* BOTTOM SQUAD (N/3) + SETTINGS + SIGN OUT */}
-        <div className="pt-4 mt-4 border-t space-y-3" style={{ borderColor: 'var(--border-subtle)' }}>
-          <div className="flex items-center justify-between px-1">
+        <div className="pt-4 mt-5 border-t space-y-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex items-center justify-between px-2">
             <button
               type="button"
               onClick={() => onSelectTab('squad')}
-              className="text-[10px] font-bold uppercase tracking-[0.16em] flex items-center gap-1.5"
+              className="text-[10px] font-semibold uppercase tracking-[0.14em] flex items-center gap-1.5"
               style={{ color: activeTab === 'squad' ? 'var(--accent)' : 'var(--text-muted)' }}
             >
               <Users className="w-3.5 h-3.5" />
@@ -192,14 +210,14 @@ export function AppShell({
             <button
               type="button"
               onClick={() => onSelectTab('squad')}
-              className="text-[11px] font-semibold hover:underline"
+              className="text-[11px] font-medium hover:underline"
               style={{ color: 'var(--accent)' }}
             >
-              Hub
+              Curve
             </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             {[0, 1, 2].map((slotIdx) => {
               const uid = orderedMembers[slotIdx];
               if (!uid) {
@@ -208,7 +226,7 @@ export function AppShell({
                     key={`slot-${slotIdx}`}
                     type="button"
                     onClick={() => onSelectTab('squad')}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl border border-dashed text-xs transition hover:opacity-90"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-dashed text-xs transition hover:opacity-90"
                     style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -225,24 +243,20 @@ export function AppShell({
                   key={uid}
                   type="button"
                   onClick={() => setViewingUserId(uid)}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition border"
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs transition"
                   style={
                     selected
                       ? {
-                          background: 'var(--accent-soft)',
-                          borderColor: 'var(--accent)',
+                          background: 'var(--bg-surface)',
                           color: 'var(--text-primary)',
+                          boxShadow: '0 2px 6px rgba(24,36,30,0.05)',
                         }
-                      : {
-                          background: 'transparent',
-                          borderColor: 'transparent',
-                          color: 'var(--text-primary)',
-                        }
+                      : { color: 'var(--text-muted)' }
                   }
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0"
+                      className="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0"
                       style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                     >
                       {name[0].toUpperCase()}
@@ -266,11 +280,11 @@ export function AppShell({
                 setViewingUserId(currentUserId);
                 onSelectTab('settings');
               }}
-              className="flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="flex-1 py-2 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5"
               style={
                 activeTab === 'settings'
                   ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                  : { background: 'var(--bg-elevated)', color: 'var(--text-primary)' }
+                  : { background: 'var(--bg-surface)', color: 'var(--text-primary)' }
               }
             >
               <Settings className="w-3.5 h-3.5" />
@@ -281,8 +295,8 @@ export function AppShell({
               onClick={onSignOut}
               title="Log Out"
               aria-label="Log Out"
-              className="py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center"
-              style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
+              className="py-2 px-3 rounded-xl text-xs flex items-center justify-center"
+              style={{ background: 'var(--bg-surface)', color: 'var(--text-muted)' }}
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
@@ -290,43 +304,55 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA */}
-      <main className="flex-1 min-w-0 flex flex-col gap-4">
-        {/* TOP UTILITY BAR */}
-        <header className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Date Picker Pill */}
-          <div
-            className="flex items-center gap-1 rounded-full border px-2 py-1"
-            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
+      {/* MAIN AIRY CONTENT CANVAS */}
+      <main className="flex-1 min-w-0 max-w-[1280px] mx-auto w-full px-4 sm:px-7 py-4 pb-24 lg:pb-8 flex flex-col gap-5">
+        {/* MINIMAL 1-ROW HEADER (<= 48px) */}
+        <header className="flex items-center justify-between gap-3 min-h-[40px]">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDateStr(selectedDate, -1))}
               aria-label="Previous day"
-              className="p-1.5 rounded-full hover:opacity-80"
+              className="tactile-btn p-1.5 rounded-full hover:opacity-80"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <input
-              type="date"
-              aria-label="Selected date"
-              value={selectedDate}
-              onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-              className="bg-transparent text-xs font-semibold outline-none cursor-pointer"
-            />
+            <label
+              className="relative flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0 opacity-65" />
+              <span className="whitespace-nowrap">{formatHumanDate(selectedDate)}</span>
+              <input
+                type="date"
+                aria-label="Selected date"
+                value={selectedDate}
+                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {
+                    // Fallback to native browser date click behavior
+                  }
+                }}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+            </label>
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDateStr(selectedDate, 1))}
               aria-label="Next day"
-              className="p-1.5 rounded-full hover:opacity-80"
+              className="tactile-btn p-1.5 rounded-full hover:opacity-80"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
             {selectedDate !== todayStr && (
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayStr)}
-                className="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                className="tactile-btn px-2.5 py-1 rounded-full text-[11px] font-semibold"
                 style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
               >
                 Today
@@ -334,17 +360,39 @@ export function AppShell({
             )}
           </div>
 
-          {/* Right Controls */}
           <div className="flex items-center gap-2">
+            {/* Quick 4-World Theme Dots */}
+            <div
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+              aria-label="Switch visual theme"
+            >
+              {QUICK_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  title={`Theme: ${t.label}`}
+                  aria-label={`Theme ${t.label}`}
+                  onClick={() => updateProfile({ theme: t.id })}
+                  className="tactile-btn w-4 h-4 rounded-full"
+                  style={{
+                    background: t.swatch,
+                    outline: myProfile.theme === t.id ? '2px solid var(--accent)' : 'none',
+                    outlineOffset: '2px',
+                  }}
+                />
+              ))}
+            </div>
+
             {!isReadOnly && activeTab !== 'today' && (
               <button
                 type="button"
                 onClick={onOpenCheckIn}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                className="tactile-btn hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
                 style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                60s Check-In
+                Check-In
               </button>
             )}
 
@@ -352,25 +400,11 @@ export function AppShell({
               type="button"
               onClick={() => updateProfile({ soundMuted: !myProfile.soundMuted })}
               aria-label={myProfile.soundMuted ? 'Unmute chimes' : 'Mute chimes'}
-              className="p-2 rounded-full border"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              className="tactile-btn p-2 rounded-full"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
             >
-              {myProfile.soundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              {myProfile.soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
-
-            <div
-              className="px-3 py-1.5 rounded-full border text-[11px] font-semibold flex items-center gap-1.5"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-            >
-              {syncStatus === 'Cloud Synced' ? (
-                <Cloud className="w-3.5 h-3.5" style={{ color: 'var(--success)' }} />
-              ) : syncStatus === 'Syncing...' ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent)' }} />
-              ) : (
-                <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} />
-              )}
-              <span className="hidden sm:inline">{syncStatus}</span>
-            </div>
           </div>
         </header>
 
@@ -393,7 +427,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setViewingUserId(currentUserId)}
-              className="px-3.5 py-1 rounded-full text-xs font-bold"
+              className="tactile-btn px-3.5 py-1 rounded-full text-xs font-bold"
               style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
             >
               Back to Mine

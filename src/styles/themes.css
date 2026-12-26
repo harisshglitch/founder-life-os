@@ -1,31 +1,57 @@
-/* Founder Life OS — 4 Switchable Visual Worlds + Modern Bento Motion System */
+/* Founder Life OS — Calm Consumer Aesthetic (SoftHour Meadow, Blush Paper, Summit Alpine, Plum Luxury) */
 
 :root,
 html[data-theme='meadow'] {
   color-scheme: light;
-  --bg-canvas: #f4f1e8;
-  --bg-canvas-accent: radial-gradient(circle at 12% 8%, rgba(163, 206, 177, 0.28), transparent 46%),
-    radial-gradient(circle at 88% 12%, rgba(154, 198, 232, 0.24), transparent 44%);
-  --bg-surface: #fffdf7;
-  --bg-elevated: #f1ece0;
-  --bg-sidebar: rgba(255, 253, 247, 0.9);
-  --border-subtle: rgba(44, 67, 54, 0.12);
-  --border-strong: rgba(44, 67, 54, 0.24);
-  --text-primary: #1f2e25;
-  --text-muted: #5a6d61;
-  --accent: #3d7554;
-  --accent-soft: rgba(61, 117, 84, 0.12);
+  --bg-canvas: #f7f5ef;
+  --bg-canvas-accent: radial-gradient(circle at 18% 0%, rgba(188, 224, 240, 0.22), transparent 44%),
+    radial-gradient(circle at 86% 12%, rgba(196, 228, 202, 0.22), transparent 42%);
+  --bg-surface: #ffffff;
+  --bg-elevated: #f3f0e8;
+  --bg-sidebar: #f2efe7;
+  --border-subtle: rgba(34, 48, 39, 0.075);
+  --border-strong: rgba(34, 48, 39, 0.16);
+  --text-primary: #1f2b24;
+  --text-muted: #66756b;
+  --accent: #3f7a58;
+  --accent-soft: rgba(63, 122, 88, 0.11);
   --accent-ink: #ffffff;
+  --water-btn: #5ca4d6;
+  --water-btn-hover: #4a93c7;
   --success: #2f855a;
   --success-soft: rgba(47, 133, 90, 0.13);
-  --warning: #b7791f;
-  --danger: #c53030;
-  --shadow-card: 0 8px 22px rgba(34, 52, 41, 0.06), 0 1px 2px rgba(34, 52, 41, 0.05);
-  --shadow-card-hover: 0 14px 32px rgba(34, 52, 41, 0.11), 0 2px 6px rgba(34, 52, 41, 0.06);
-  --spotlight: rgba(61, 117, 84, 0.08);
+  --warning: #b87c24;
+  --danger: #c94747;
+  --shadow-card: 0 4px 20px rgba(28, 42, 34, 0.045), 0 1px 2px rgba(28, 42, 34, 0.03);
+  --shadow-card-hover: 0 12px 28px rgba(28, 42, 34, 0.085), 0 2px 6px rgba(28, 42, 34, 0.04);
+  --spotlight: rgba(63, 122, 88, 0.055);
   --surface-pattern: none;
-  --scrollbar-thumb: rgba(61, 117, 84, 0.35);
+  --scrollbar-thumb: rgba(63, 122, 88, 0.28);
   --scrollbar-track: transparent;
+
+  /* 9 SoftHour Pastel Watercolor Habit Washes */
+  --tile-water-bg: #e7f3fb;
+  --tile-water-ink: #276891;
+  --tile-gym-bg: #f9e9e7;
+  --tile-gym-ink: #a64a46;
+  --tile-nutrition-bg: #e6f4ea;
+  --tile-nutrition-ink: #2c7850;
+  --tile-sleep-bg: #eee9fa;
+  --tile-sleep-ink: #5d49a6;
+  --tile-college-bg: #e4f3f2;
+  --tile-college-ink: #28736e;
+  --tile-extra-bg: #fbf3dc;
+  --tile-extra-ink: #996a1c;
+  --tile-reading-bg: #fbede2;
+  --tile-reading-ink: #a65c2b;
+  --tile-meditate-bg: #f2e9f7;
+  --tile-meditate-ink: #794899;
+  --tile-phone-bg: #fae8ec;
+  --tile-phone-ink: #a63d58;
+
+  --forest-card-bg: #eef5ef;
+  --breathe-card-bg: #ebf4f2;
+
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: linear(
     0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017,
@@ -33,7 +59,7 @@ html[data-theme='meadow'] {
     1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
     0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
   );
-  accent-color: #3d7554;
+  accent-color: #3f7a58;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
@@ -45,87 +71,162 @@ html[data-theme='meadow'] {
 
 html[data-theme='blush'] {
   color-scheme: light;
-  --bg-canvas: #faf2f0;
-  --bg-canvas-accent: radial-gradient(circle at 14% 10%, rgba(226, 176, 186, 0.24), transparent 48%),
-    radial-gradient(circle at 90% 85%, rgba(235, 200, 180, 0.2), transparent 45%);
-  --bg-surface: #fffaf8;
-  --bg-elevated: #f5e8e6;
-  --bg-sidebar: rgba(255, 250, 248, 0.92);
-  --border-subtle: rgba(132, 62, 84, 0.14);
-  --border-strong: rgba(132, 62, 84, 0.28);
-  --text-primary: #331c24;
-  --text-muted: #765560;
-  --accent: #8e3b56;
-  --accent-soft: rgba(142, 59, 86, 0.11);
+  --bg-canvas: #faf3f1;
+  --bg-canvas-accent: radial-gradient(circle at 16% 6%, rgba(235, 190, 198, 0.25), transparent 46%),
+    radial-gradient(circle at 88% 88%, rgba(242, 210, 194, 0.22), transparent 44%);
+  --bg-surface: #fffcfa;
+  --bg-elevated: #f6ebe8;
+  --bg-sidebar: #f5eae7;
+  --border-subtle: rgba(138, 62, 86, 0.11);
+  --border-strong: rgba(138, 62, 86, 0.24);
+  --text-primary: #331e26;
+  --text-muted: #7a5c66;
+  --accent: #913f59;
+  --accent-soft: rgba(145, 63, 89, 0.11);
   --accent-ink: #fffaf8;
+  --water-btn: #7d5b74;
+  --water-btn-hover: #6a4a62;
   --success: #387a5b;
   --success-soft: rgba(56, 122, 91, 0.13);
   --warning: #b8732a;
   --danger: #bf3b48;
-  --shadow-card: 0 8px 22px rgba(102, 46, 65, 0.07), 0 1px 0 rgba(142, 59, 86, 0.08);
-  --shadow-card-hover: 0 14px 30px rgba(102, 46, 65, 0.12), 0 2px 4px rgba(142, 59, 86, 0.09);
-  --spotlight: rgba(142, 59, 86, 0.07);
-  --surface-pattern: radial-gradient(rgba(142, 59, 86, 0.07) 1px, transparent 1px);
-  --scrollbar-thumb: rgba(142, 59, 86, 0.32);
+  --shadow-card: 0 5px 20px rgba(102, 46, 65, 0.055), 0 1px 0 rgba(145, 63, 89, 0.06);
+  --shadow-card-hover: 0 12px 28px rgba(102, 46, 65, 0.1), 0 2px 5px rgba(145, 63, 89, 0.07);
+  --spotlight: rgba(145, 63, 89, 0.06);
+  --surface-pattern: radial-gradient(rgba(145, 63, 89, 0.065) 1px, transparent 1px);
+  --scrollbar-thumb: rgba(145, 63, 89, 0.3);
   --scrollbar-track: transparent;
-  accent-color: #8e3b56;
+
+  --tile-water-bg: #eef2f8;
+  --tile-water-ink: #475f85;
+  --tile-gym-bg: #f9e6ea;
+  --tile-gym-ink: #963f56;
+  --tile-nutrition-bg: #edf4ee;
+  --tile-nutrition-ink: #3c7353;
+  --tile-sleep-bg: #f1eaf8;
+  --tile-sleep-ink: #6a4c94;
+  --tile-college-bg: #ebf3f2;
+  --tile-college-ink: #376e6a;
+  --tile-extra-bg: #faf1e1;
+  --tile-extra-ink: #8f6327;
+  --tile-reading-bg: #faece5;
+  --tile-reading-ink: #995535;
+  --tile-meditate-bg: #f5eaf4;
+  --tile-meditate-ink: #7d487b;
+  --tile-phone-bg: #fae6e8;
+  --tile-phone-ink: #9c3d4b;
+
+  --forest-card-bg: #f2f4ee;
+  --breathe-card-bg: #f7eef0;
+
+  accent-color: #913f59;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html[data-theme='summit'] {
   color-scheme: dark;
-  --bg-canvas: #0e1623;
-  --bg-canvas-accent: radial-gradient(circle at 18% 12%, rgba(72, 118, 166, 0.22), transparent 48%),
-    radial-gradient(circle at 86% 24%, rgba(230, 157, 69, 0.12), transparent 44%);
-  --bg-surface: #162133;
-  --bg-elevated: #1e2d44;
-  --bg-sidebar: rgba(18, 28, 43, 0.88);
-  --border-subtle: rgba(186, 210, 238, 0.12);
-  --border-strong: rgba(230, 157, 69, 0.32);
-  --text-primary: #edf3fb;
-  --text-muted: #9eb0c8;
-  --accent: #e69d45;
-  --accent-soft: rgba(230, 157, 69, 0.16);
-  --accent-ink: #101826;
+  --bg-canvas: #121824;
+  --bg-canvas-accent: radial-gradient(circle at 18% 8%, rgba(72, 118, 166, 0.18), transparent 46%),
+    radial-gradient(circle at 86% 24%, rgba(235, 166, 78, 0.1), transparent 44%);
+  --bg-surface: #1a2233;
+  --bg-elevated: #222d42;
+  --bg-sidebar: #141c2a;
+  --border-subtle: rgba(186, 210, 238, 0.095);
+  --border-strong: rgba(235, 166, 78, 0.32);
+  --text-primary: #eef3fa;
+  --text-muted: #98abc4;
+  --accent: #eba64e;
+  --accent-soft: rgba(235, 166, 78, 0.15);
+  --accent-ink: #101622;
+  --water-btn: #4f94c9;
+  --water-btn-hover: #62a4d6;
   --success: #67c598;
   --success-soft: rgba(103, 197, 152, 0.15);
   --warning: #eeb259;
   --danger: #eb7373;
-  --shadow-card: 0 14px 34px rgba(4, 8, 16, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --shadow-card-hover: 0 20px 44px rgba(4, 8, 16, 0.58), inset 0 1px 0 rgba(230, 157, 69, 0.22);
-  --spotlight: rgba(230, 157, 69, 0.11);
+  --shadow-card: 0 10px 28px rgba(4, 8, 16, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card-hover: 0 16px 36px rgba(4, 8, 16, 0.52), inset 0 1px 0 rgba(235, 166, 78, 0.2);
+  --spotlight: rgba(235, 166, 78, 0.09);
   --surface-pattern: none;
-  --scrollbar-thumb: rgba(230, 157, 69, 0.35);
+  --scrollbar-thumb: rgba(235, 166, 78, 0.32);
   --scrollbar-track: transparent;
-  accent-color: #e69d45;
+
+  --tile-water-bg: rgba(79, 148, 201, 0.14);
+  --tile-water-ink: #8cc9f5;
+  --tile-gym-bg: rgba(224, 114, 108, 0.14);
+  --tile-gym-ink: #f2a09b;
+  --tile-nutrition-bg: rgba(94, 186, 138, 0.14);
+  --tile-nutrition-ink: #88dbb0;
+  --tile-sleep-bg: rgba(145, 126, 224, 0.15);
+  --tile-sleep-ink: #b9aaf5;
+  --tile-college-bg: rgba(74, 178, 170, 0.14);
+  --tile-college-ink: #8adbd5;
+  --tile-extra-bg: rgba(235, 176, 78, 0.14);
+  --tile-extra-ink: #f5ca7d;
+  --tile-reading-bg: rgba(226, 142, 88, 0.14);
+  --tile-reading-ink: #f5b68c;
+  --tile-meditate-bg: rgba(186, 126, 214, 0.14);
+  --tile-meditate-ink: #d8a9ed;
+  --tile-phone-bg: rgba(224, 104, 132, 0.14);
+  --tile-phone-ink: #f29ab0;
+
+  --forest-card-bg: #182529;
+  --breathe-card-bg: #17232c;
+
+  accent-color: #eba64e;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html[data-theme='plum-gold'] {
   color-scheme: dark;
-  --bg-canvas: #181016;
-  --bg-canvas-accent: radial-gradient(circle at 16% 12%, rgba(124, 61, 94, 0.28), transparent 48%),
-    radial-gradient(circle at 88% 28%, rgba(216, 190, 148, 0.15), transparent 46%);
-  --bg-surface: rgba(52, 36, 47, 0.72);
-  --bg-elevated: rgba(36, 23, 32, 0.84);
-  --bg-sidebar: rgba(38, 24, 34, 0.86);
-  --border-subtle: rgba(235, 212, 184, 0.16);
-  --border-strong: rgba(235, 212, 184, 0.34);
+  --bg-canvas: #171016;
+  --bg-canvas-accent: radial-gradient(circle at 16% 10%, rgba(124, 61, 94, 0.24), transparent 46%),
+    radial-gradient(circle at 88% 28%, rgba(216, 190, 148, 0.12), transparent 44%);
+  --bg-surface: #231821;
+  --bg-elevated: #2e202b;
+  --bg-sidebar: #1c131b;
+  --border-subtle: rgba(235, 212, 184, 0.12);
+  --border-strong: rgba(235, 212, 184, 0.28);
   --text-primary: #faf2e8;
-  --text-muted: #cbb8c1;
+  --text-muted: #c4b0ba;
   --accent: #e6d3b3;
-  --accent-soft: rgba(230, 211, 179, 0.15);
+  --accent-soft: rgba(230, 211, 179, 0.14);
   --accent-ink: #1a1118;
+  --water-btn: #6caad8;
+  --water-btn-hover: #82bce6;
   --success: #7cc49e;
   --success-soft: rgba(124, 196, 158, 0.15);
   --warning: #e5a95c;
   --danger: #df7a7a;
-  --shadow-card: 0 16px 38px rgba(8, 4, 8, 0.48), inset 0 1px 1px rgba(255, 245, 230, 0.16);
-  --shadow-card-hover: 0 22px 48px rgba(8, 4, 8, 0.62), inset 0 1px 1px rgba(230, 211, 179, 0.28);
-  --spotlight: rgba(230, 211, 179, 0.11);
+  --shadow-card: 0 12px 32px rgba(8, 4, 8, 0.44), inset 0 1px 0 rgba(255, 245, 230, 0.08);
+  --shadow-card-hover: 0 18px 40px rgba(8, 4, 8, 0.58), inset 0 1px 0 rgba(230, 211, 179, 0.22);
+  --spotlight: rgba(230, 211, 179, 0.09);
   --surface-pattern: none;
-  --scrollbar-thumb: rgba(230, 211, 179, 0.3);
+  --scrollbar-thumb: rgba(230, 211, 179, 0.28);
   --scrollbar-track: transparent;
+
+  --tile-water-bg: rgba(108, 170, 216, 0.14);
+  --tile-water-ink: #9ad0f5;
+  --tile-gym-bg: rgba(224, 126, 122, 0.14);
+  --tile-gym-ink: #f2aba8;
+  --tile-nutrition-bg: rgba(124, 196, 158, 0.14);
+  --tile-nutrition-ink: #9adbb9;
+  --tile-sleep-bg: rgba(168, 146, 224, 0.15);
+  --tile-sleep-ink: #cbb8f5;
+  --tile-college-bg: rgba(114, 190, 184, 0.14);
+  --tile-college-ink: #9cdbd6;
+  --tile-extra-bg: rgba(230, 196, 130, 0.14);
+  --tile-extra-ink: #f0d79e;
+  --tile-reading-bg: rgba(226, 162, 114, 0.14);
+  --tile-reading-ink: #f2c099;
+  --tile-meditate-bg: rgba(196, 142, 206, 0.14);
+  --tile-meditate-ink: #dfb4e8;
+  --tile-phone-bg: rgba(224, 122, 142, 0.14);
+  --tile-phone-ink: #f0a5b4;
+
+  --forest-card-bg: #201c22;
+  --breathe-card-bg: #221b25;
+
   accent-color: #e6d3b3;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
@@ -138,6 +239,7 @@ body {
   color: var(--text-primary);
   margin: 0;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-editorial {
@@ -153,16 +255,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Container-query-aware tactile Bento Card */
+/* Container-query-aware Soft Consumer Surface Card */
 .surface-card {
   position: relative;
   container-type: inline-size;
   background-color: var(--bg-surface);
   background-image: var(--surface-pattern);
-  background-size: 18px 18px;
+  background-size: 20px 20px;
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(16px);
   transition:
     border-color 0.25s var(--ease-smooth),
     box-shadow 0.25s var(--ease-smooth);
@@ -176,7 +277,7 @@ body {
   border-radius: inherit;
   opacity: 0;
   background: radial-gradient(
-    260px circle at var(--mx, 50%) var(--my, 50%),
+    280px circle at var(--mx, 50%) var(--my, 50%),
     var(--spotlight),
     transparent 65%
   );
@@ -189,14 +290,55 @@ body {
 
 .surface-card:hover {
   box-shadow: var(--shadow-card-hover);
-  border-color: var(--border-strong);
 }
 
 .surface-card[data-met='true'] {
-  border-color: color-mix(in srgb, var(--success) 52%, transparent);
+  border-color: color-mix(in srgb, var(--success) 44%, transparent);
   box-shadow:
     var(--shadow-card),
+    inset 0 0 0 1px color-mix(in srgb, var(--success) 16%, transparent);
+}
+
+/* SoftHour Pastel Habit Tile */
+.pastel-habit-tile {
+  position: relative;
+  container-type: inline-size;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--tile-ink, var(--accent)) 12%, transparent);
+  background: var(--tile-bg, var(--bg-surface));
+  color: var(--text-primary);
+  box-shadow: 0 3px 12px rgba(24, 36, 30, 0.035);
+  transition:
+    border-color 0.22s var(--ease-smooth),
+    box-shadow 0.22s var(--ease-smooth);
+}
+
+.pastel-habit-tile:hover {
+  border-color: color-mix(in srgb, var(--tile-ink, var(--accent)) 28%, transparent);
+  box-shadow: 0 10px 24px rgba(24, 36, 30, 0.075);
+}
+
+.pastel-habit-tile[data-met='true'] {
+  border-color: color-mix(in srgb, var(--success) 48%, transparent);
+  box-shadow:
+    0 6px 18px color-mix(in srgb, var(--success) 14%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--success) 20%, transparent);
+}
+
+.pastel-habit-tile[data-selected='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Always-cozy midnight starry card for Sleep (SoftHour signature) */
+.sleep-night-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #1d253d 0%, #13182a 62%, #191f35 100%);
+  border: 1px solid rgba(188, 206, 245, 0.14);
+  color: #f1f5ff;
+  box-shadow: 0 14px 32px rgba(10, 14, 28, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .surface-elevated {
@@ -213,18 +355,21 @@ body {
     opacity 0.18s ease;
 }
 
-/* Motion opted in cleanly via prefers-reduced-motion: no-preference */
+/* Opt-in smooth motion honoring prefers-reduced-motion */
 @media (prefers-reduced-motion: no-preference) {
-  .surface-card {
+  .surface-card,
+  .pastel-habit-tile,
+  .sleep-night-card {
     transition:
       translate 0.34s var(--ease-smooth),
       border-color 0.25s var(--ease-smooth),
       box-shadow 0.25s var(--ease-smooth);
-    animation: bentoReveal 0.42s var(--ease-smooth) backwards;
-    animation-delay: calc(min(var(--tile-i, 0), 8) * 35ms);
+    animation: bentoReveal 0.4s var(--ease-smooth) backwards;
+    animation-delay: calc(min(var(--tile-i, 0), 8) * 32ms);
   }
 
-  .bento-tile:hover {
+  .bento-tile:hover,
+  .pastel-habit-tile:hover {
     translate: 0 -2px;
   }
 
@@ -238,19 +383,27 @@ body {
   }
 
   .tactile-btn:active:not(:disabled) {
-    scale: 0.94;
+    scale: 0.95;
   }
 
   .met-pop {
     animation: springPop 0.55s var(--ease-spring);
   }
 
+  .drawer-reveal {
+    animation: drawerSlide 0.28s var(--ease-smooth) both;
+  }
+
   .water-wave-track {
-    animation: waterWaveSlide 4.5s linear infinite;
+    animation: waterWaveSlide 5s linear infinite;
   }
 
   .hero-float {
-    animation: floatGentle 7s ease-in-out infinite;
+    animation: floatGentle 7.5s ease-in-out infinite;
+  }
+
+  .cloud-drift {
+    animation: cloudDrift 28s ease-in-out infinite;
   }
 
   .hero-twinkle {
@@ -266,7 +419,7 @@ body {
   .canopy-sway {
     transform-box: fill-box;
     transform-origin: bottom center;
-    animation: swayGentle 5.5s ease-in-out infinite;
+    animation: swayGentle 6s ease-in-out infinite;
   }
 
   ::view-transition-old(root) {
@@ -281,7 +434,18 @@ body {
 @keyframes bentoReveal {
   from {
     opacity: 0;
-    translate: 0 10px;
+    translate: 0 9px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes drawerSlide {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
   }
   to {
     opacity: 1;
@@ -291,7 +455,7 @@ body {
 
 @keyframes springPop {
   0% {
-    scale: 0.76;
+    scale: 0.72;
   }
   100% {
     scale: 1;
@@ -313,14 +477,24 @@ body {
     translate: 0 0;
   }
   50% {
-    translate: 6px -5px;
+    translate: 7px -6px;
+  }
+}
+
+@keyframes cloudDrift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 18px 0;
   }
 }
 
 @keyframes twinkleSoft {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.3;
   }
   50% {
     opacity: 0.95;
@@ -330,10 +504,10 @@ body {
 @keyframes swayGentle {
   0%,
   100% {
-    rotate: -1.2deg;
+    rotate: -1.1deg;
   }
   50% {
-    rotate: 1.2deg;
+    rotate: 1.1deg;
   }
 }
 
@@ -383,7 +557,7 @@ dialog.app-dialog:modal {
 }
 
 dialog.app-dialog::backdrop {
-  background: rgba(10, 12, 18, 0.62);
+  background: rgba(10, 12, 18, 0.56);
   backdrop-filter: blur(6px);
   overflow: hidden;
   overscroll-behavior: contain;
