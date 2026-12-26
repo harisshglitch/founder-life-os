@@ -71,14 +71,14 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
 
   return (
     <SurfaceCard bento tileIndex={11} className="p-3.5 flex flex-col justify-between gap-2">
-      <div className="flex items-center justify-between gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex items-center gap-1.5">
-          <Wind className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+          <Wind className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
           <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
             Breathe
           </p>
         </div>
-        <div className="flex gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {(['box', 'calm'] as PatternId[]).map((pid) => (
             <button
               key={pid}
@@ -87,7 +87,7 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
                 setPattern(pid);
                 setElapsedSec(0);
               }}
-              className="px-1.5 py-0.5 rounded-full text-[9px] font-bold"
+              className="px-2 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap"
               style={
                 pattern === pid
                   ? { background: 'var(--accent)', color: 'var(--accent-ink)' }

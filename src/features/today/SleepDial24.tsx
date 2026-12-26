@@ -17,7 +17,7 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
 
   const cx = 90;
   const cy = 90;
-  const r = 64;
+  const r = 56;
 
   const angleRad = -Math.PI / 2 + (safeH / 24) * Math.PI * 2;
   const mx = cx + r * Math.cos(angleRad);
@@ -124,23 +124,23 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
             updateFromPoint(e.touches[0].clientX, e.touches[0].clientY);
           }}
         >
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="10" />
-          <text x={cx} y={12} textAnchor="middle" fontSize="9" fill="var(--text-muted)">0h</text>
-          <text x={170} y={cy + 3} textAnchor="middle" fontSize="9" fill="var(--success)" fontWeight="700">6h</text>
-          <text x={cx} y={176} textAnchor="middle" fontSize="9" fill="var(--text-muted)">12h</text>
-          <text x={10} y={cy + 3} textAnchor="middle" fontSize="9" fill="var(--text-muted)">18h</text>
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="9" />
+          <text x={cx} y={14} textAnchor="middle" fontSize="9.5" fill="var(--text-muted)">0h</text>
+          <text x={170} y={cy + 3} textAnchor="middle" fontSize="9.5" fill="var(--success)" fontWeight="700">6h</text>
+          <text x={cx} y={175} textAnchor="middle" fontSize="9.5" fill="var(--text-muted)">12h</text>
+          <text x={11} y={cy + 3} textAnchor="middle" fontSize="9.5" fill="var(--text-muted)">18h</text>
 
           {arcPath && (
             <path
               d={arcPath}
               fill="none"
               stroke={met ? 'var(--success)' : 'var(--accent)'}
-              strokeWidth="10"
+              strokeWidth="9"
               strokeLinecap="round"
             />
           )}
           <circle cx={minX} cy={minY} r="3.5" fill="var(--success)" stroke="var(--bg-surface)" strokeWidth="1.5" />
-          <circle cx={mx} cy={my} r="7.5" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="2.5" />
+          <circle cx={mx} cy={my} r="7" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="2.5" />
           <text
             x={cx}
             y={cy + 4}
