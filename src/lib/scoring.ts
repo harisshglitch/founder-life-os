@@ -426,3 +426,176 @@ export function computeYearInReview(
     monthlyAvgPcts,
   };
 }
+
+export type SquadComparisonRange = 7 | 14 | 30 | 90;
+
+export const FOUNDER_CURVE_COLORS = ['#2f855a', '#c05621', '#4c51bf'] as const;
+
+export interface FounderCurvePoint {
+  date: string;
+  corePct: number;
+  volumeScore: number;
+  metCount: number;
+}
+
+export interface FounderCurveSeries {
+  userId: string;
+  displayName: string;
+  color: string;
+  points: FounderCurvePoint[];
+  currentAvgCorePct: number;
+  prevAvgCorePct: number;
+  currentVolSum: number;
+  prevVolSum: number;
+  trendDelta: DeltaResult;
+  trendLabel: 'Improving' | 'Declining' | 'Steady';
+  todayEval: DayEvaluation;
+  strongStreak: number;
+  bestUpgradeHabit: { label: string; deltaPct: number } | null;
+  topSlipHabit: { label: string; deltaPct: number; pct: number } | null;
+  skillsMastered: number;
+  skillsTotal: number;
+  booksFinished: number;
+  booksTotal: number;
+  todayHabitValues: Record<CoreHabitId, { met: boolean; display: string }>;
+  weekHabitHits: Record<CoreHabitId, number>;
+}
+
+export interface SquadComparisonResult {
+  dates: string[];
+  days: SquadComparisonRange;
+  series: FounderCurveSeries[];
+}
+
+function formatHabitTodayValue(log: DailyLog, id: CoreHabitId): string {
+  switch (id) {
+    case 'water':
+      return log.waterL > 0 ? `${Number(log.waterL.toFixed(1))}L` : '--';
+    case 'nutrition':
+      return log.nutritionDone ? 'Done' : '--';
+    case 'gym':
+      return log.gymDone ? (log.gymSplit ? log.gymSplit : 'Done') : '--';
+    case 'sleep':
+      return log.sleepHours > 0 ? `${log.sleepHours}h` : '--';
+    case 'reading':
+      return log.readingPages > 0 ? `${log.readingPages} pg` : '--';
+    case 'college':
+      return log.collegeMin > 0 ? formatMinsToHm(log.collegeMin) : '--';
+    case 'extra':
+      return log.extraMin > 0 ? formatMinsToHm(log.extraMin) : '--';
+    case 'meditation':
+      return log.meditationMin > 0 ? `${log.meditationMin}m` : '--';
+    case 'phone':
+      return log.phoneLogged ? formatMinsToHm(log.phoneMin) : '--';
+  }
+}
+
+export function computeSquadComparison(
+  members: Array<{ userId: string; displayName: string; dataset: UserDataset }>,
+  selectedDate: string,
+  days: SquadComparisonRange = 7
+): SquadComparisonResult {
+  const dates = getLastNDates(selectedDate, days, 0);
+  const prevDates = getLastNDates(selectedDate, days, days);
+  const weekDates = getLastNDates(selectedDate, 7, 0);
+
+  const series: FounderCurveSeries[] = members.slice(0, 3).map((member, idx) => {
+    const logsByDate = member.dataset.logsByDate;
+    let currentCoreSum = 0;
+    let currentVolSum = 0;
+    const points: FounderCurvePoint[] = dates.map((date) => {
+      const ev = evaluateDay(getDayLogSafe(logsByDate, date));
+      currentCoreSum += ev.corePct;
+      currentVolSum += ev.volumeScore;
+      return {
+        date,
+        corePct: ev.corePct,
+        volumeScore: ev.volumeScore,
+        metCount: ev.metCount,
+      };
+    });
+
+    let prevCoreSum = 0;
+    let prevVolSum = 0;
+    for (const date of prevDates) {
+      const ev = evaluateDay(getDayLogSafe(logsByDate, date));
+      prevCoreSum += ev.corePct;
+      prevVolSum += ev.volumeScore;
+    }
+
+    const trendDelta = calcDeltaPct(currentVolSum, prevVolSum);
+    const trendLabel: 'Improving' | 'Declining' | 'Steady' =
+      trendDelta.status === 'up' ? 'Improving' : trendDelta.status === 'down' ? 'Declining' : 'Steady';
+
+    // Consecutive strong days (metCount >= 7) ending on selectedDate
+    let strongStreak = 0;
+    for (let offset = 0; offset < 365; offset++) {
+      const d = shiftDateStr(selectedDate, -offset);
+      if (evaluateDay(getDayLogSafe(logsByDate, d)).metCount >= 7) {
+        strongStreak += 1;
+      } else {
+        break;
+      }
+    }
+
+    const weekly = computeWeeklyAnalytics(logsByDate, selectedDate);
+    const improvingHabits = weekly.habitList
+      .filter((h) => h.delta.status === 'up' && h.thisHits > 0)
+      .sort((a, b) => b.delta.pct - a.delta.pct);
+    const bestUpgradeHabit = improvingHabits[0]
+      ? { label: improvingHabits[0].short, deltaPct: improvingHabits[0].delta.pct }
+      : null;
+
+    const decliningHabits = weekly.habitList
+      .filter((h) => h.delta.status === 'down')
+      .sort((a, b) => a.delta.pct - b.delta.pct);
+    const fallbackWeak = weekly.needsAttention[0];
+    const topSlipHabit = decliningHabits[0]
+      ? { label: decliningHabits[0].short, deltaPct: decliningHabits[0].delta.pct, pct: decliningHabits[0].pct }
+      : fallbackWeak
+        ? { label: fallbackWeak.short, deltaPct: fallbackWeak.delta.pct, pct: fallbackWeak.pct }
+        : null;
+
+    const todayLog = getDayLogSafe(logsByDate, selectedDate);
+    const todayEval = evaluateDay(todayLog);
+
+    const todayHabitValues = {} as Record<CoreHabitId, { met: boolean; display: string }>;
+    const weekHabitHits = {} as Record<CoreHabitId, number>;
+    for (const h of CORE_HABITS_META) {
+      todayHabitValues[h.id] = {
+        met: isCoreHabitMet(todayLog, h.id),
+        display: formatHabitTodayValue(todayLog, h.id),
+      };
+      let hits = 0;
+      for (const wd of weekDates) {
+        if (isCoreHabitMet(getDayLogSafe(logsByDate, wd), h.id)) hits += 1;
+      }
+      weekHabitHits[h.id] = hits;
+    }
+
+    return {
+      userId: member.userId,
+      displayName: member.displayName,
+      color: FOUNDER_CURVE_COLORS[idx % FOUNDER_CURVE_COLORS.length],
+      points,
+      currentAvgCorePct: Math.round(currentCoreSum / dates.length),
+      prevAvgCorePct: Math.round(prevCoreSum / prevDates.length),
+      currentVolSum: Number(currentVolSum.toFixed(1)),
+      prevVolSum: Number(prevVolSum.toFixed(1)),
+      trendDelta,
+      trendLabel,
+      todayEval,
+      strongStreak,
+      bestUpgradeHabit,
+      topSlipHabit,
+      skillsMastered: member.dataset.skills.filter((s) => s.completed).length,
+      skillsTotal: member.dataset.skills.length,
+      booksFinished: member.dataset.books.filter((b) => b.status === 'finished').length,
+      booksTotal: member.dataset.books.length,
+      todayHabitValues,
+      weekHabitHits,
+    };
+  });
+
+  return { dates, days, series };
+}

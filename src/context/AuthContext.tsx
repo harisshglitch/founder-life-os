@@ -8,18 +8,26 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase, SUPABASE_PROJECT_REF } from '../lib/supabase';
+import { normalizeAuthIdentifier } from '../lib/authIdentifiers';
+import {
+  isSupabaseConfigured,
+  supabase,
+  SUPABASE_ANON_KEY,
+  SUPABASE_PROJECT_REF,
+  SUPABASE_URL,
+} from '../lib/supabase';
 
 export interface AuthContextValue {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  googleEnabled: boolean;
   authError: string | null;
   authNotice: string | null;
   isConfigured: boolean;
   signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, password: string) => Promise<boolean>;
-  signUpWithEmail: (displayName: string, email: string, password: string) => Promise<boolean>;
+  signInWithCredentials: (identifier: string, password: string) => Promise<boolean>;
+  signUpWithCredentials: (displayName: string, identifier: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   clearMessages: () => void;
 }
@@ -33,19 +41,19 @@ export function mapAuthError(rawMessage: string): string {
     const dashUrl = SUPABASE_PROJECT_REF
       ? `https://supabase.com/dashboard/project/${SUPABASE_PROJECT_REF}/auth/providers`
       : 'Supabase Dashboard → Authentication → Providers';
-    return `Google Sign-In is wired but not enabled in Supabase yet. Paste your Google OAuth Client ID and Secret at ${dashUrl}, or use Email + Password below in the meantime.`;
+    return `Google Sign-In is not enabled in Supabase yet. Paste your Google OAuth Client ID and Secret at ${dashUrl}, or sign in with Username + Password above.`;
   }
   if (lower.includes('email_address_not_authorized')) {
-    return 'Email confirmation is still enabled in Supabase with built-in SMTP. Turn off "Confirm email" in Supabase Authentication → Providers → Email so any email works immediately.';
+    return 'Email confirmation is enabled in Supabase. Use Create Account with a username + password (auto-confirmed via server).';
   }
   if (lower.includes('email not confirmed')) {
-    return 'This account is waiting for email confirmation. Turn off "Confirm email" in Supabase Authentication → Providers → Email and try again.';
+    return 'This account is waiting for email confirmation. Create a new username + password account or disable Confirm email in Supabase.';
   }
   if (lower.includes('invalid login credentials')) {
-    return 'Incorrect email or password. Check your details or switch to Create Account.';
+    return 'Incorrect username/email or password. Check your details or switch to Create Account.';
   }
-  if (lower.includes('user already registered')) {
-    return 'An account with this email already exists. Switch to Sign In.';
+  if (lower.includes('user already registered') || lower.includes('already exists')) {
+    return 'An account with this username or email already exists. Switch to Sign In.';
   }
   return msg;
 }
@@ -53,6 +61,7 @@ export function mapAuthError(rawMessage: string): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
@@ -63,6 +72,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let mounted = true;
+
+    // Check public Supabase Auth settings so Google OAuth never redirects to a 400 JSON error page
+    if (SUPABASE_URL && SUPABASE_ANON_KEY && typeof fetch === 'function') {
+      fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: SUPABASE_ANON_KEY },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { external?: { google?: boolean } } | null) => {
+          if (mounted) {
+            setGoogleEnabled(Boolean(data?.external?.google));
+          }
+        })
+        .catch(() => {
+          if (mounted) setGoogleEnabled(false);
+        });
+    }
+
     supabase.auth
       .getSession()
       .then(({ data, error }) => {
@@ -98,6 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthError('Supabase environment variables are not configured.');
       return;
     }
+    if (!googleEnabled) {
+      setAuthError(mapAuthError('Unsupported provider: provider is not enabled'));
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -107,17 +137,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       setAuthError(mapAuthError(error.message));
     }
-  }, [clearMessages]);
+  }, [clearMessages, googleEnabled]);
 
-  const signInWithEmail = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
+  const signInWithCredentials = useCallback(
+    async (identifier: string, password: string): Promise<boolean> => {
       clearMessages();
       if (!supabase) {
         setAuthError('Supabase environment variables are not configured.');
         return false;
       }
+      const norm = normalizeAuthIdentifier(identifier);
+      if (!norm.ok) {
+        setAuthError(norm.error);
+        return false;
+      }
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: norm.email,
         password,
       });
       if (error) {
@@ -129,33 +164,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clearMessages]
   );
 
-  const signUpWithEmail = useCallback(
-    async (displayName: string, email: string, password: string): Promise<boolean> => {
+  const signUpWithCredentials = useCallback(
+    async (displayName: string, identifier: string, password: string): Promise<boolean> => {
       clearMessages();
-      if (!supabase) {
+      if (!supabase || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
         setAuthError('Supabase environment variables are not configured.');
         return false;
       }
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            display_name: displayName.trim() || 'Founder',
+      const norm = normalizeAuthIdentifier(identifier);
+      if (!norm.ok) {
+        setAuthError(norm.error);
+        return false;
+      }
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/functions/v1/register-founder`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_ANON_KEY,
           },
-        },
-      });
-      if (error) {
-        setAuthError(mapAuthError(error.message));
+          body: JSON.stringify({
+            displayName: displayName.trim(),
+            identifier: identifier.trim(),
+            password,
+          }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          email?: string;
+          error?: string;
+        };
+
+        if (!res.ok || !payload.ok) {
+          setAuthError(mapAuthError(payload.error || 'Could not create account. Please try again.'));
+          return false;
+        }
+
+        const loginEmail = payload.email || norm.email;
+        const { error: signInErr } = await supabase.auth.signInWithPassword({
+          email: loginEmail,
+          password,
+        });
+        if (signInErr) {
+          setAuthError(mapAuthError(signInErr.message));
+          return false;
+        }
+        return true;
+      } catch {
+        setAuthError('Network error while creating your account. Check your connection and try again.');
         return false;
       }
-      if (!data.session) {
-        setAuthNotice(
-          'Account created, waiting for email confirmation. Turn off "Confirm email" in Supabase Authentication → Providers → Email for instant login without SMTP.'
-        );
-        return false;
-      }
-      return true;
     },
     [clearMessages]
   );
@@ -172,23 +231,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       session,
       loading,
+      googleEnabled,
       authError,
       authNotice,
       isConfigured: isSupabaseConfigured,
       signInWithGoogle,
-      signInWithEmail,
-      signUpWithEmail,
+      signInWithCredentials,
+      signUpWithCredentials,
       signOut,
       clearMessages,
     }),
     [
       session,
       loading,
+      googleEnabled,
       authError,
       authNotice,
       signInWithGoogle,
-      signInWithEmail,
-      signUpWithEmail,
+      signInWithCredentials,
+      signUpWithCredentials,
       signOut,
       clearMessages,
     ]

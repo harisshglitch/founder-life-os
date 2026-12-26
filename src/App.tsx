@@ -50,7 +50,7 @@ function AuthenticatedWorkspace({
             style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
             <span style={{ color: 'var(--text-muted)' }}>
-              <strong>Local Preview Mode</strong> — Changes stay on this device. Sign in to enable Google/cloud memory and your 3-friend squad.
+              <strong>Local Preview Mode</strong> — Changes stay on this device. Sign in with Username + Password to enable cloud memory and your 3-friend squad.
             </span>
             <button
               type="button"
@@ -92,11 +92,12 @@ function AppRouter() {
   const {
     user,
     loading,
+    googleEnabled,
     authError,
     authNotice,
     signInWithGoogle,
-    signInWithEmail,
-    signUpWithEmail,
+    signInWithCredentials,
+    signUpWithCredentials,
     signOut,
     clearMessages,
   } = useAuth();
@@ -144,9 +145,10 @@ function AppRouter() {
     <AuthGate
       authError={authError}
       authNotice={authNotice}
+      googleEnabled={googleEnabled}
       onGoogleSignIn={signInWithGoogle}
-      onEmailSignIn={signInWithEmail}
-      onEmailSignUp={signUpWithEmail}
+      onCredentialsSignIn={signInWithCredentials}
+      onCredentialsSignUp={signUpWithCredentials}
       onClearMessages={clearMessages}
       onEnterLocalPreview={() => setLocalPreview(true)}
     />

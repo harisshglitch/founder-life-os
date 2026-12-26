@@ -47,6 +47,7 @@ const NAV_GROUPS: Array<{
     title: 'Daily',
     items: [
       { id: 'today', label: 'Today', icon: Sun },
+      { id: 'squad', label: '3-Founder Curve', icon: Users },
       { id: 'calendar', label: 'Calendar', icon: CalendarDays },
       { id: 'skills', label: 'Skills', icon: Cpu },
       { id: 'goals', label: 'Goals', icon: Target },
@@ -417,7 +418,7 @@ export function AppShell({
         {(
           [
             { id: 'today', label: 'Today', icon: Sun },
-            { id: 'calendar', label: 'Calendar', icon: Calendar },
+            { id: 'squad', label: 'Squad', icon: Users },
             { id: 'progress', label: 'Progress', icon: BarChart3 },
             { id: 'skills', label: 'Skills', icon: Cpu },
           ] as Array<{ id: NavTab; label: string; icon: typeof Sun }>
@@ -459,13 +460,13 @@ export function AppShell({
           <div className="grid grid-cols-3 gap-2">
             {(
               [
+                { id: 'calendar', label: 'Calendar', icon: Calendar },
                 { id: 'goals', label: 'Goals', icon: Target },
                 { id: 'library', label: 'Library', icon: BookMarked },
                 { id: 'money', label: 'Money', icon: Wallet },
                 { id: 'journal', label: 'Journal', icon: BookOpen },
                 { id: 'reset', label: 'Reset', icon: RefreshCw },
                 { id: 'review', label: 'Year', icon: Sparkles },
-                { id: 'squad', label: 'Squad', icon: Users },
                 { id: 'settings', label: 'Settings', icon: Settings },
               ] as Array<{ id: NavTab; label: string; icon: typeof Sun }>
             ).map((item) => (

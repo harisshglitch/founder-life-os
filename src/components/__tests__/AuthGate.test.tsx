@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { AuthGate } from '../AuthGate';
 
 describe('AuthGate', () => {
-  it('renders Google Sign-In button and Email/Password tabs with password validation', async () => {
+  it('supports Username + Password sign in and create account validation without requiring @', async () => {
     const onGoogle = vi.fn().mockResolvedValue(undefined);
     const onSignIn = vi.fn().mockResolvedValue(true);
     const onSignUp = vi.fn().mockResolvedValue(true);
@@ -12,13 +12,25 @@ describe('AuthGate', () => {
       <AuthGate
         authError={null}
         authNotice={null}
+        googleEnabled={true}
         onGoogleSignIn={onGoogle}
-        onEmailSignIn={onSignIn}
-        onEmailSignUp={onSignUp}
+        onCredentialsSignIn={onSignIn}
+        onCredentialsSignUp={onSignUp}
         onClearMessages={vi.fn()}
       />
     );
 
+    // Sign in with simple username (no @ needed)
+    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'harissh' } });
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'secret12' } });
+    const signInButtons = screen.getAllByRole('button', { name: /^sign in$/i });
+    const submitBtn = signInButtons.find((b) => b.getAttribute('type') === 'submit')!;
+    await act(async () => {
+      fireEvent.click(submitBtn);
+    });
+    expect(onSignIn).toHaveBeenCalledWith('harissh', 'secret12');
+
+    // Google button triggers OAuth when enabled
     const googleBtn = screen.getByRole('button', { name: /continue with google/i });
     await act(async () => {
       fireEvent.click(googleBtn);
@@ -28,7 +40,7 @@ describe('AuthGate', () => {
     // Switch to Create Account and test password mismatch validation
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: 'Harissh' } });
-    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'h@example.com' } });
+    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'harissh' } });
     fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'secret12' } });
     fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'different' } });
     fireEvent.click(screen.getByRole('button', { name: /create my workspace/i }));
@@ -37,17 +49,23 @@ describe('AuthGate', () => {
     expect(onSignUp).not.toHaveBeenCalled();
   });
 
-  it('surfaces provider guidance cleanly when authError is passed', () => {
+  it('prevents broken Google 400 redirects when googleEnabled is false and shows inline setup note', () => {
+    const onGoogle = vi.fn().mockResolvedValue(undefined);
+
     render(
       <AuthGate
-        authError="Google Sign-In is wired but not enabled in Supabase yet."
+        authError={null}
         authNotice={null}
-        onGoogleSignIn={vi.fn()}
-        onEmailSignIn={vi.fn()}
-        onEmailSignUp={vi.fn()}
+        googleEnabled={false}
+        onGoogleSignIn={onGoogle}
+        onCredentialsSignIn={vi.fn().mockResolvedValue(true)}
+        onCredentialsSignUp={vi.fn().mockResolvedValue(true)}
         onClearMessages={vi.fn()}
       />
     );
-    expect(screen.getByText(/google sign-in is wired/i)).toBeInTheDocument();
+
+    expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/google sign-in not configured yet/i)).toBeInTheDocument();
+    expect(onGoogle).not.toHaveBeenCalled();
   });
 });

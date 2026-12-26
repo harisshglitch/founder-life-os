@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, Info, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Info, Sparkles } from 'lucide-react';
+import { normalizeAuthIdentifier } from '../lib/authIdentifiers';
+import { SUPABASE_PROJECT_REF } from '../lib/supabase';
 import { SurfaceCard } from './SurfaceCard';
 
 interface AuthGateProps {
   authError: string | null;
   authNotice: string | null;
+  googleEnabled: boolean;
   onGoogleSignIn: () => Promise<void>;
-  onEmailSignIn: (email: string, password: string) => Promise<boolean>;
-  onEmailSignUp: (displayName: string, email: string, password: string) => Promise<boolean>;
+  onCredentialsSignIn: (identifier: string, password: string) => Promise<boolean>;
+  onCredentialsSignUp: (displayName: string, identifier: string, password: string) => Promise<boolean>;
   onClearMessages: () => void;
   onEnterLocalPreview?: () => void;
 }
@@ -15,15 +18,16 @@ interface AuthGateProps {
 export function AuthGate({
   authError,
   authNotice,
+  googleEnabled,
   onGoogleSignIn,
-  onEmailSignIn,
-  onEmailSignUp,
+  onCredentialsSignIn,
+  onCredentialsSignUp,
   onClearMessages,
   onEnterLocalPreview,
 }: AuthGateProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -36,8 +40,9 @@ export function AuthGate({
     setLocalError(null);
     onClearMessages();
 
-    if (!email.trim() || !email.includes('@')) {
-      setLocalError('Enter a valid email address.');
+    const norm = normalizeAuthIdentifier(identifier);
+    if (!norm.ok) {
+      setLocalError(norm.error);
       return;
     }
     if (password.length < 6) {
@@ -59,18 +64,22 @@ export function AuthGate({
     setBusy(true);
     try {
       if (mode === 'login') {
-        await onEmailSignIn(email, password);
+        await onCredentialsSignIn(identifier, password);
       } else {
-        await onEmailSignUp(displayName, email, password);
+        await onCredentialsSignUp(displayName, identifier, password);
       }
     } finally {
       setBusy(false);
     }
   };
 
+  const callbackUrl = SUPABASE_PROJECT_REF
+    ? `https://${SUPABASE_PROJECT_REF}.supabase.co/auth/v1/callback`
+    : 'https://<project-ref>.supabase.co/auth/v1/callback';
+
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4">
-      <SurfaceCard className="w-full max-w-md p-7 sm:p-9 space-y-6">
+      <SurfaceCard className="w-full max-w-md p-7 sm:p-9 space-y-5">
         <div className="flex items-center justify-between">
           <div
             className="w-11 h-11 rounded-2xl flex items-center justify-center shadow"
@@ -89,57 +98,9 @@ export function AuthGate({
         <div>
           <h1 className="font-editorial text-3xl font-semibold">Founder Life OS</h1>
           <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            Your personal daily habit tracker, skills roadmap, and life planner—with live read-only
-            visibility across your 3-friend squad.
+            Private 3-founder habit tracker and life planner. Create your Username + Password once—all
+            3 seats auto-link read-only with cloud memory across devices.
           </p>
-        </div>
-
-        {/* Primary Google Sign-In CTA */}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            setLocalError(null);
-            onClearMessages();
-            setBusy(true);
-            try {
-              await onGoogleSignIn();
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="w-full py-3 px-4 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2.5 transition hover:opacity-90 disabled:opacity-60"
-          style={{
-            background: 'var(--bg-elevated)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.4v3.09A12 12 0 0 0 12 24Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.39 14.32A7.22 7.22 0 0 1 5.01 12c0-.8.14-1.59.38-2.32V6.59H1.4A12 12 0 0 0 0 12c0 1.94.46 3.77 1.4 5.41l3.99-3.09Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.4 6.59l3.99 3.09A7.16 7.16 0 0 1 12 4.77Z"
-            />
-          </svg>
-          Continue with Google
-        </button>
-
-        <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-          <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
-          <span>or with email</span>
-          <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
         </div>
 
         {/* Sign In / Create Account Switcher */}
@@ -236,22 +197,27 @@ export function AuthGate({
 
           <div>
             <label
-              htmlFor="auth-email"
+              htmlFor="auth-identifier"
               className="block text-[11px] font-semibold mb-1"
               style={{ color: 'var(--text-muted)' }}
             >
-              Email
+              Username or Email
             </label>
             <input
-              id="auth-email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@gmail.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              id="auth-identifier"
+              type="text"
+              autoComplete="username"
+              placeholder="e.g. harissh or you@gmail.com"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />
+            {mode === 'signup' && (
+              <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                Pick a simple username (3–24 letters/numbers). Instant cloud login, no email link needed.
+              </p>
+            )}
           </div>
 
           <div>
@@ -306,8 +272,74 @@ export function AuthGate({
           </button>
         </form>
 
+        {/* Google Sign-In (only active when Supabase Google OAuth is configured — never triggers raw 400 JSON) */}
+        {googleEnabled ? (
+          <>
+            <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
+              <span>or</span>
+              <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setLocalError(null);
+                onClearMessages();
+                setBusy(true);
+                try {
+                  await onGoogleSignIn();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="w-full py-2.5 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2.5 transition hover:opacity-90 disabled:opacity-60"
+              style={{
+                background: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.4v3.09A12 12 0 0 0 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.39 14.32A7.22 7.22 0 0 1 5.01 12c0-.8.14-1.59.38-2.32V6.59H1.4A12 12 0 0 0 0 12c0 1.94.46 3.77 1.4 5.41l3.99-3.09Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.4 6.59l3.99 3.09A7.16 7.16 0 0 1 12 4.77Z"
+                />
+              </svg>
+              Continue with Google
+            </button>
+          </>
+        ) : (
+          <details
+            className="rounded-xl border px-3.5 py-2.5 text-[11px]"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+          >
+            <summary className="cursor-pointer font-semibold flex items-center justify-between list-none">
+              <span>Google Sign-In not configured yet (optional)</span>
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+            </summary>
+            <p className="mt-2 leading-relaxed">
+              Username + Password above already gives you full cloud memory. To enable Google login later, paste a Google Cloud OAuth Client ID and Secret into Supabase Authentication → Providers → Google using callback{' '}
+              <code className="text-[10px] break-all">{callbackUrl}</code>.
+            </p>
+          </details>
+        )}
+
         <p className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
-          Multi-year cloud memory synced to your account · Read-only squad access enforced by Postgres RLS
+          Multi-year cloud memory · 3-founder cap &amp; read-only squad isolation enforced by Postgres RLS
         </p>
 
         {onEnterLocalPreview && (
