@@ -15,6 +15,7 @@ export type NavTab =
   | 'today'
   | 'calendar'
   | 'skills'
+  | 'wellness'
   | 'goals'
   | 'progress'
   | 'reset'

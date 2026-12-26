@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Heart, Lock, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { HeroGlassSculpture } from '../../components/HeroGlassSculpture';
 import { PrivacyLockedCard } from '../../components/PrivacyLockedCard';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -103,9 +104,10 @@ export function MoneyView() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="space-y-5">
+      {/* Money Hero with Floating 3D Translucent Glass Coins (00:08-00:11) */}
+      <section className="surface-card rounded-[26px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
               Spending, Savings Jars &amp; No-Spend Days
@@ -118,40 +120,40 @@ export function MoneyView() {
               {activeProfile.shareMoney ? 'Shared Read-Only' : 'Private'}
             </span>
           </div>
-          <h1 className="font-editorial text-3xl font-semibold">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">
             {MONTH_NAMES[month0]} {year}
           </h1>
+          <div className="flex gap-2 pt-1">
+            <select
+              aria-label="Money month"
+              value={month0}
+              onChange={(e) => setMonth0(Number(e.target.value))}
+              className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              {MONTH_NAMES.map((m, i) => (
+                <option key={m} value={i}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Money year"
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-
-        <div className="flex gap-2">
-          <select
-            aria-label="Money month"
-            value={month0}
-            onChange={(e) => setMonth0(Number(e.target.value))}
-            className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
-            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            {MONTH_NAMES.map((m, i) => (
-              <option key={m} value={i}>
-                {m}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Money year"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
-            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+        <HeroGlassSculpture variant="coins" />
+      </section>
 
       {/* Summary Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

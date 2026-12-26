@@ -3,8 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset } from '../../../context/WorkspaceContext';
 import { TodayView } from '../TodayView';
 
-describe('TodayView calm pastel 3x3 grid, 3D tilt feedback, and 1-tap undo', () => {
-  it('renders 9 pastel tiles with zero default inputs, flips data-met on 1-tap with undo, and keeps at most 1 adjust drawer open', () => {
+describe('TodayView organized 2-column Cobalt OS workspace, 3D tilt feedback, and 1-tap undo', () => {
+  it('renders 9 tiles with zero default inputs, flips data-met on 1-tap with undo, keeps at most 1 adjust drawer open, and displays organized Check-in & Week strip', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -35,7 +35,7 @@ describe('TodayView calm pastel 3x3 grid, 3D tilt feedback, and 1-tap undo', () 
     fireEvent.click(undoBtn);
     expect(gymTile.getAttribute('data-met')).toBe('false');
 
-    // Re-mark Gym by clicking the tile body itself (effortless whole-card tap)
+    // Re-mark Gym by clicking the tile body itself
     fireEvent.click(gymTile);
     expect(gymTile.getAttribute('data-met')).toBe('true');
 
@@ -58,12 +58,12 @@ describe('TodayView calm pastel 3x3 grid, 3D tilt feedback, and 1-tap undo', () 
     fireEvent.click(screen.getByRole('button', { name: /Close habit editor/i }));
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
 
-    // SoftHour / Amber signature showcase elements present and interactive
+    // Organized Check-in panel, 7-night Sleep pillars, Week strip, Schedule, and This Week curve present
+    expect(screen.getByLabelText(/Week day selector/i)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Water droplets/i })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Energy rating 1 to 5/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Last 7 nights sleep/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/How's your energy\?/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Life balance/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Consistency, last 30 days/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Last 30 days consistency/i).children).toHaveLength(30);
-    expect(screen.getByRole('heading', { name: /^Library$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Schedule$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^This week$/i })).toBeInTheDocument();
   });
 });

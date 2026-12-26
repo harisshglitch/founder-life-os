@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Award, Check, Plus, Trash2 } from 'lucide-react';
+import { HeroGlassSculpture } from '../../components/HeroGlassSculpture';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
@@ -69,28 +70,33 @@ export function GoalsView() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      {/* Goals Hero with Floating 3D Ascending Glass Bars (00:21) */}
+      <section className="surface-card rounded-[26px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
             Where You&apos;re Headed
           </p>
-          <h1 className="font-editorial text-3xl font-semibold">Goals &amp; {yy} Things for {year}</h1>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">
+            Goals &amp; {yy} Things for {year}
+          </h1>
+          <div className="pt-1">
+            <select
+              aria-label="Goals year"
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="px-3.5 py-1.5 rounded-xl border text-xs font-bold outline-none"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <select
-          aria-label="Goals year"
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          className="px-3.5 py-2 rounded-xl border text-xs font-bold outline-none"
-          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-        >
-          {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-      </div>
+        <HeroGlassSculpture variant="bars" />
+      </section>
 
       {/* Quarter Filter & Add Form */}
       <div className="flex flex-wrap items-center justify-between gap-2">

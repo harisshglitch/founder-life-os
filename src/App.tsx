@@ -17,6 +17,7 @@ import { SkillsView } from './features/skills/SkillsView';
 import { SquadView } from './features/squad/SquadView';
 import { NightCheckInModal } from './features/today/NightCheckInModal';
 import { TodayView } from './features/today/TodayView';
+import { WellnessView } from './features/wellness/WellnessView';
 import type { NavTab } from './types/domain';
 
 function AuthenticatedWorkspace({
@@ -88,6 +89,7 @@ function AuthenticatedWorkspace({
         )}
         {activeTab === 'calendar' && <CalendarView />}
         {activeTab === 'skills' && <SkillsView />}
+        {activeTab === 'wellness' && <WellnessView />}
         {activeTab === 'goals' && <GoalsView />}
         {activeTab === 'progress' && <ProgressView />}
         {activeTab === 'reset' && <SundayResetView />}

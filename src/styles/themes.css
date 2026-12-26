@@ -1,4 +1,4 @@
-/* Founder Life OS — Calm Consumer Aesthetic (SoftHour Meadow, Blush Paper, Summit Alpine, Plum Luxury) */
+/* Founder Life OS — Calm Modern 3D Glass (Meadow, Blush Paper, Summit Alpine, Plum Luxury) */
 
 :root,
 html[data-theme='meadow'] {
@@ -56,6 +56,11 @@ html[data-theme='meadow'] {
   --tile-ctrl-bg: rgba(255, 255, 255, 0.58);
   --tile-track-bg: rgba(255, 255, 255, 0.58);
   --tile-inset-highlight: rgba(255, 255, 255, 0.72);
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(218, 238, 226, 0.48) 100%);
+  --glass-card-lit-bg: linear-gradient(155deg, rgba(72, 152, 106, 0.36) 0%, rgba(255, 255, 255, 0.68) 100%);
+  --glass-card-border: rgba(45, 98, 68, 0.24);
+  --glass-card-shadow: 0 14px 28px rgba(32, 64, 46, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.88);
+  --glass-stroke: rgba(45, 98, 68, 0.3);
 
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: linear(
@@ -127,6 +132,11 @@ html[data-theme='blush'] {
   --tile-ctrl-bg: rgba(255, 255, 255, 0.6);
   --tile-track-bg: rgba(255, 255, 255, 0.6);
   --tile-inset-highlight: rgba(255, 255, 255, 0.75);
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 252, 250, 0.8) 0%, rgba(240, 210, 216, 0.48) 100%);
+  --glass-card-lit-bg: linear-gradient(155deg, rgba(158, 70, 98, 0.32) 0%, rgba(255, 245, 243, 0.74) 100%);
+  --glass-card-border: rgba(145, 63, 89, 0.25);
+  --glass-card-shadow: 0 14px 28px rgba(102, 46, 65, 0.15), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  --glass-stroke: rgba(145, 63, 89, 0.32);
 
   accent-color: #913f59;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -185,6 +195,11 @@ html[data-theme='summit'] {
   --tile-ctrl-bg: rgba(255, 255, 255, 0.09);
   --tile-track-bg: rgba(255, 255, 255, 0.12);
   --tile-inset-highlight: rgba(255, 255, 255, 0.12);
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(160, 196, 238, 0.06) 100%);
+  --glass-card-lit-bg: linear-gradient(155deg, rgba(235, 166, 78, 0.42) 0%, rgba(235, 166, 78, 0.14) 100%);
+  --glass-card-border: rgba(210, 228, 250, 0.26);
+  --glass-card-shadow: 0 14px 30px rgba(4, 10, 22, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  --glass-stroke: rgba(235, 218, 196, 0.36);
 
   accent-color: #eba64e;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -243,6 +258,11 @@ html[data-theme='plum-gold'] {
   --tile-ctrl-bg: rgba(255, 255, 255, 0.09);
   --tile-track-bg: rgba(255, 255, 255, 0.12);
   --tile-inset-highlight: rgba(255, 255, 255, 0.12);
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 244, 232, 0.14) 0%, rgba(186, 134, 166, 0.06) 100%);
+  --glass-card-lit-bg: linear-gradient(155deg, rgba(230, 211, 179, 0.38) 0%, rgba(230, 211, 179, 0.12) 100%);
+  --glass-card-border: rgba(235, 212, 184, 0.26);
+  --glass-card-shadow: 0 14px 30px rgba(8, 4, 8, 0.46), inset 0 1px 1px rgba(255, 245, 230, 0.26);
+  --glass-stroke: rgba(235, 212, 184, 0.36);
 
   accent-color: #e6d3b3;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -260,7 +280,8 @@ body {
 }
 
 .font-editorial {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .font-mono-num {
@@ -285,6 +306,8 @@ body {
   background-color: var(--bg-surface);
   background-image: var(--surface-pattern);
   background-size: 20px 20px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
   translate: 0 0;
@@ -868,6 +891,55 @@ html[data-theme='plum-gold'] .card-3d::after,
   100% {
     opacity: 0;
     transform: translate(-18px, 34px) rotate(72deg);
+  }
+}
+
+/* Floating 3D Frosted Glass Sculptures (Cobalt OS Hero Deck, Lotus, Coins, Bars) */
+.glass-deck-card {
+  border-radius: 18px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition:
+    transform 0.42s var(--ease-spring),
+    box-shadow 0.3s var(--ease-smooth),
+    border-color 0.3s ease;
+}
+
+.hero-3d-stage:hover .glass-deck-card {
+  transform: translate3d(
+    calc(var(--card-shift, 0px) + var(--hx, 0) * var(--card-depth, 6px)),
+    calc(var(--card-lift, 0px) + var(--hy, 0) * -4px),
+    var(--card-z, 0px)
+  ) rotateY(calc(var(--card-rot, -18deg) + var(--hx, 0) * 6deg)) rotateZ(var(--card-tilt, 0deg));
+}
+
+.droplet-xp-pop {
+  pointer-events: none;
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 25;
+  animation: dropletXpRise 0.85s var(--ease-smooth) forwards;
+}
+
+@keyframes dropletXpRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.95);
   }
 }
 

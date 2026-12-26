@@ -1,16 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   BarChart3,
   BookMarked,
   BookOpen,
-  Calendar,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Cloud,
   Cpu,
   Eye,
   HardDrive,
+  Heart,
   LogOut,
   Menu,
   Plus,
@@ -26,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { formatHumanDate, shiftDateStr, todayDateStr } from '../lib/dates';
+import { getLastNDates } from '../lib/dates';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
 import type { NavTab, ThemeId } from '../types/domain';
 import { Toast } from './Toast';
@@ -39,36 +37,24 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_GROUPS: Array<{
-  title: string;
-  items: Array<{ id: NavTab; label: string; icon: typeof Sun }>;
+const TOP_NAV_ITEMS: Array<{
+  id: NavTab;
+  label: string;
+  matchTabs: NavTab[];
+  icon: typeof Sun;
 }> = [
+  { id: 'today', label: 'Today', matchTabs: ['today'], icon: Sun },
+  { id: 'skills', label: 'Work', matchTabs: ['skills'], icon: Cpu },
+  { id: 'calendar', label: 'Calendar', matchTabs: ['calendar'], icon: CalendarDays },
   {
-    title: 'Daily',
-    items: [
-      { id: 'today', label: 'Today', icon: Sun },
-      { id: 'squad', label: '3-Founder Curve', icon: Users },
-      { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-      { id: 'skills', label: 'Skills', icon: Cpu },
-      { id: 'goals', label: 'Goals', icon: Target },
-    ],
+    id: 'wellness',
+    label: 'Wellness',
+    matchTabs: ['wellness', 'library', 'journal', 'reset'],
+    icon: Heart,
   },
-  {
-    title: 'Reflect',
-    items: [
-      { id: 'progress', label: 'Progress', icon: BarChart3 },
-      { id: 'reset', label: 'Sunday Reset', icon: RefreshCw },
-      { id: 'review', label: 'Year-in-Review', icon: Sparkles },
-    ],
-  },
-  {
-    title: 'Life',
-    items: [
-      { id: 'library', label: 'Library', icon: BookMarked },
-      { id: 'money', label: 'Money', icon: Wallet },
-      { id: 'journal', label: 'Journal', icon: BookOpen },
-    ],
-  },
+  { id: 'money', label: 'Money', matchTabs: ['money'], icon: Wallet },
+  { id: 'goals', label: 'Goals', matchTabs: ['goals', 'review'], icon: Target },
+  { id: 'squad', label: 'Squad', matchTabs: ['squad', 'progress'], icon: Users },
 ];
 
 const QUICK_THEMES: Array<{ id: ThemeId; label: string; swatch: string }> = [
@@ -92,9 +78,9 @@ export function AppShell({
     isReadOnly,
     syncStatus,
     selectedDate,
-    setSelectedDate,
     myProfile,
     activeProfile,
+    activeData,
     squadMembers,
     datasetsByUser,
     toast,
@@ -107,264 +93,119 @@ export function AppShell({
     document.documentElement.setAttribute('data-theme', myProfile.theme || 'meadow');
   }, [myProfile.theme]);
 
-  const orderedMembers = (() => {
+  const orderedMembers = useMemo(() => {
     const others = squadMembers
       .map((m) => m.userId)
       .filter((uid) => uid !== currentUserId)
       .slice(0, 2);
     return [currentUserId, ...others];
-  })();
+  }, [squadMembers, currentUserId]);
 
-  const todayStr = todayDateStr();
+  // Honest 30-day XP & Level badge (15 XP per completed habit)
+  const xpStats = useMemo(() => {
+    const xp = getLastNDates(selectedDate, 30, 0).reduce((sum, dStr) => {
+      return sum + evaluateDay(getDayLogSafe(activeData.logsByDate, dStr)).metCount * 15;
+    }, 0);
+    return { xp, level: Math.max(1, Math.floor(xp / 100) + 1) };
+  }, [activeData.logsByDate, selectedDate]);
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row">
+    <div className="min-h-screen w-full flex flex-col">
       <Toast message={toast} />
 
-      {/* SEAMLESS SOFTHOUR-STYLE DESKTOP LEFT RAIL */}
-      <aside
-        className="hidden lg:flex flex-col justify-between w-[224px] shrink-0 border-r px-3.5 py-5 sticky top-0 h-screen overflow-y-auto custom-scroll"
+      {/* SLEEK FULL-WIDTH FROSTED TOP NAVIGATION BAR (COBALT 3D OS ARCHITECTURE) */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-xl"
         style={{
           background: 'var(--bg-sidebar)',
           borderColor: 'var(--border-subtle)',
         }}
       >
-        <div className="space-y-6">
-          {/* Identity */}
-          <div className="flex items-center gap-2.5 px-2">
-            <div
-              className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
-              style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 min-h-[52px] flex items-center justify-between gap-2">
+          {/* Left: Brand Identity + Live Sync Dot */}
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => onSelectTab('today')}
+              className="tactile-btn flex items-center gap-2 text-left"
             >
-              {(myProfile.displayName || 'F')[0].toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold truncate">{myProfile.displayName}</p>
-              <p className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                {syncStatus === 'Cloud Synced' ? (
-                  <Cloud className="w-3 h-3 shrink-0" style={{ color: 'var(--success)' }} />
-                ) : syncStatus === 'Syncing...' ? (
-                  <RefreshCw className="w-3 h-3 shrink-0 animate-spin" style={{ color: 'var(--accent)' }} />
-                ) : (
-                  <HardDrive className="w-3 h-3 shrink-0" style={{ color: 'var(--warning)' }} />
-                )}
-                <span className="truncate">{syncStatus}</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Clean Borderless Nav Links */}
-          <nav className="space-y-5" aria-label="Primary navigation">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.title} className="space-y-0.5">
-                <p
-                  className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em]"
+              <span
+                className="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shadow-sm shrink-0"
+                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+              >
+                {(myProfile.displayName || 'F')[0].toUpperCase()}
+              </span>
+              <span className="hidden xl:block leading-tight">
+                <span className="block text-xs font-semibold tracking-tight">Founder Life OS</span>
+                <span
+                  className="flex items-center gap-1 text-[10px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  {group.title}
-                </p>
-                {group.items.map((item) => {
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectTab(item.id)}
-                      className="tactile-btn w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium"
-                      style={
-                        active
-                          ? {
-                              background: 'var(--bg-surface)',
-                              color: 'var(--text-primary)',
-                              fontWeight: 600,
-                              boxShadow: '0 2px 8px rgba(24, 36, 30, 0.05)',
-                            }
-                          : { color: 'var(--text-muted)' }
-                      }
-                    >
-                      <item.icon
-                        className="w-4 h-4 shrink-0"
-                        style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
-                      />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        {/* BOTTOM SQUAD (N/3) + SETTINGS + SIGN OUT */}
-        <div className="pt-4 mt-5 border-t space-y-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
-          <div className="flex items-center justify-between px-2">
-            <button
-              type="button"
-              onClick={() => onSelectTab('squad')}
-              className="text-[10px] font-semibold uppercase tracking-[0.14em] flex items-center gap-1.5"
-              style={{ color: activeTab === 'squad' ? 'var(--accent)' : 'var(--text-muted)' }}
-            >
-              <Users className="w-3.5 h-3.5" />
-              SQUAD ({orderedMembers.length}/3)
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab('squad')}
-              className="text-[11px] font-medium hover:underline"
-              style={{ color: 'var(--accent)' }}
-            >
-              Curve
+                  {syncStatus === 'Cloud Synced' ? (
+                    <Cloud className="w-2.5 h-2.5" style={{ color: 'var(--success)' }} />
+                  ) : syncStatus === 'Syncing...' ? (
+                    <RefreshCw className="w-2.5 h-2.5 animate-spin" style={{ color: 'var(--accent)' }} />
+                  ) : (
+                    <HardDrive className="w-2.5 h-2.5" style={{ color: 'var(--warning)' }} />
+                  )}
+                  <span>{syncStatus}</span>
+                </span>
+              </span>
             </button>
           </div>
 
-          <div className="space-y-1">
-            {[0, 1, 2].map((slotIdx) => {
-              const uid = orderedMembers[slotIdx];
-              if (!uid) {
-                return (
-                  <button
-                    key={`slot-${slotIdx}`}
-                    type="button"
-                    onClick={() => onSelectTab('squad')}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-dashed text-xs transition hover:opacity-90"
-                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Invite Friend</span>
-                  </button>
-                );
-              }
-              const ds = datasetsByUser[uid];
-              const name = ds?.profile.displayName || 'Founder';
-              const corePct = evaluateDay(getDayLogSafe(ds?.logsByDate, selectedDate)).corePct;
-              const selected = viewingUserId === uid;
+          {/* Center: Clean 7-Tab Desktop Navigation Pill Bar */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-0.5 p-1 rounded-full border"
+            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+          >
+            {TOP_NAV_ITEMS.map((item) => {
+              const active = item.matchTabs.includes(activeTab);
               return (
                 <button
-                  key={uid}
+                  key={item.id}
                   type="button"
-                  onClick={() => setViewingUserId(uid)}
-                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs transition"
+                  onClick={() => onSelectTab(item.id)}
+                  className="tactile-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap"
                   style={
-                    selected
+                    active
                       ? {
-                          background: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          boxShadow: '0 2px 6px rgba(24,36,30,0.05)',
+                          background: 'var(--accent)',
+                          color: 'var(--accent-ink)',
+                          fontWeight: 600,
                         }
                       : { color: 'var(--text-muted)' }
                   }
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0"
-                      style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-                    >
-                      {name[0].toUpperCase()}
-                    </span>
-                    <span className="truncate font-medium">
-                      {name} {uid === currentUserId ? '(You)' : ''}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
-                    {corePct}%
-                  </span>
+                  {item.label}
                 </button>
               );
             })}
-          </div>
+          </nav>
 
-          <div className="flex gap-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setViewingUserId(currentUserId);
-                onSelectTab('settings');
+          {/* Right: Level Pill + Theme Swatches + Utility Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold tabular-nums"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
               }}
-              className="flex-1 py-2 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5"
-              style={
-                activeTab === 'settings'
-                  ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                  : { background: 'var(--bg-surface)', color: 'var(--text-primary)' }
-              }
+              title="30-day habit experience"
             >
-              <Settings className="w-3.5 h-3.5" />
-              Settings
-            </button>
-            <button
-              type="button"
-              onClick={onSignOut}
-              title="Log Out"
-              aria-label="Log Out"
-              className="py-2 px-3 rounded-xl text-xs flex items-center justify-center"
-              style={{ background: 'var(--bg-surface)', color: 'var(--text-muted)' }}
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </aside>
+              <Sparkles className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+              Lv.{xpStats.level}
+              <span className="hidden md:inline font-normal" style={{ color: 'var(--text-muted)' }}>
+                · {xpStats.xp} XP
+              </span>
+            </span>
 
-      {/* MAIN AIRY CONTENT CANVAS */}
-      <main className="flex-1 min-w-0 max-w-[1280px] mx-auto w-full px-4 sm:px-7 py-4 pb-24 lg:pb-8 flex flex-col gap-5">
-        {/* MINIMAL 1-ROW HEADER (<= 48px) */}
-        <header className="flex items-center justify-between gap-3 min-h-[40px]">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedDate(shiftDateStr(selectedDate, -1))}
-              aria-label="Previous day"
-              className="tactile-btn p-1.5 rounded-full hover:opacity-80"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <label
-              className="relative flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
-            >
-              <Calendar className="w-3.5 h-3.5 shrink-0 opacity-65" />
-              <span className="whitespace-nowrap">{formatHumanDate(selectedDate)}</span>
-              <input
-                type="date"
-                aria-label="Selected date"
-                value={selectedDate}
-                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                onClick={(e) => {
-                  try {
-                    e.currentTarget.showPicker?.();
-                  } catch {
-                    // Fallback to native browser date click behavior
-                  }
-                }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setSelectedDate(shiftDateStr(selectedDate, 1))}
-              aria-label="Next day"
-              className="tactile-btn p-1.5 rounded-full hover:opacity-80"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-            {selectedDate !== todayStr && (
-              <button
-                type="button"
-                onClick={() => setSelectedDate(todayStr)}
-                className="tactile-btn px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-              >
-                Today
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Quick 4-World Theme Dots */}
+            {/* Quick 5-Theme Swatch Dots (Cobalt first!) */}
             <div
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               aria-label="Switch visual theme"
             >
               {QUICK_THEMES.map((t) => (
@@ -374,7 +215,7 @@ export function AppShell({
                   title={`Theme: ${t.label}`}
                   aria-label={`Theme ${t.label}`}
                   onClick={() => updateProfile({ theme: t.id })}
-                  className="tactile-btn w-4 h-4 rounded-full"
+                  className="tactile-btn w-3.5 h-3.5 rounded-full"
                   style={{
                     background: t.swatch,
                     outline: myProfile.theme === t.id ? '2px solid var(--accent)' : 'none',
@@ -388,10 +229,12 @@ export function AppShell({
               <button
                 type="button"
                 onClick={onOpenCheckIn}
-                className="tactile-btn hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                aria-label="60s Check-In"
+                title="60s Check-In"
+                className="tactile-btn hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold"
+                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3 h-3" />
                 Check-In
               </button>
             )}
@@ -400,13 +243,132 @@ export function AppShell({
               type="button"
               onClick={() => updateProfile({ soundMuted: !myProfile.soundMuted })}
               aria-label={myProfile.soundMuted ? 'Unmute chimes' : 'Mute chimes'}
-              className="tactile-btn p-2 rounded-full"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+              className="tactile-btn p-2 rounded-full border"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
             >
               {myProfile.soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setViewingUserId(currentUserId);
+                onSelectTab('settings');
+              }}
+              aria-label="Settings"
+              title="Settings & Backup"
+              className="tactile-btn p-2 rounded-full border"
+              style={
+                activeTab === 'settings'
+                  ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'var(--accent)' }
+                  : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }
+              }
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onSignOut}
+              title="Log Out"
+              aria-label="Log Out"
+              className="tactile-btn p-2 rounded-full border"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
           </div>
-        </header>
+        </div>
+      </header>
+
+      {/* MAIN AIRY CENTERED WORKSPACE CANVAS */}
+      <main className="flex-1 min-w-0 max-w-[1180px] mx-auto w-full px-3.5 sm:px-6 pt-4 pb-24 lg:pb-10 flex flex-col gap-4">
+        {/* COMPACT 3-FOUNDER SQUAD BAR (1-TAP READ-ONLY FRIEND SWITCHING) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onSelectTab('squad')}
+              className="tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-[0.14em]"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: activeTab === 'squad' ? 'var(--accent)' : 'var(--text-muted)',
+              }}
+            >
+              <Users className="w-3 h-3" />
+              SQUAD ({orderedMembers.length}/3)
+            </button>
+
+            {orderedMembers.map((uid) => {
+              const ds = datasetsByUser[uid];
+              const name = ds?.profile.displayName || 'Founder';
+              const corePct = evaluateDay(getDayLogSafe(ds?.logsByDate, selectedDate)).corePct;
+              const selected = viewingUserId === uid;
+              return (
+                <button
+                  key={uid}
+                  type="button"
+                  onClick={() => setViewingUserId(uid)}
+                  className="tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium"
+                  style={
+                    selected
+                      ? {
+                          background: 'var(--accent-soft)',
+                          borderColor: 'var(--accent)',
+                          color: 'var(--text-primary)',
+                        }
+                      : {
+                          background: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-muted)',
+                        }
+                  }
+                >
+                  <span
+                    className="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0"
+                    style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                  >
+                    {name[0].toUpperCase()}
+                  </span>
+                  <span>
+                    {name}
+                    {uid === currentUserId ? ' (You)' : ''}
+                  </span>
+                  <span className="text-[10px] font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
+                    {corePct}%
+                  </span>
+                </button>
+              );
+            })}
+
+            {orderedMembers.length < 3 && (
+              <button
+                type="button"
+                onClick={() => onSelectTab('squad')}
+                className="tactile-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed text-[11px]"
+                style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
+              >
+                <Plus className="w-3 h-3" />
+                <span>Invite Friend</span>
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('progress')}
+            className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium hover:underline"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <BarChart3 className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+            Monthly Matrix &amp; Graphs
+          </button>
+        </div>
 
         {/* PERSISTENT READ-ONLY SQUAD BANNER */}
         {isReadOnly && (
@@ -452,9 +414,9 @@ export function AppShell({
         {(
           [
             { id: 'today', label: 'Today', icon: Sun },
+            { id: 'skills', label: 'Work', icon: Cpu },
+            { id: 'wellness', label: 'Wellness', icon: Heart },
             { id: 'squad', label: 'Squad', icon: Users },
-            { id: 'progress', label: 'Progress', icon: BarChart3 },
-            { id: 'skills', label: 'Skills', icon: Cpu },
           ] as Array<{ id: NavTab; label: string; icon: typeof Sun }>
         ).map((item) => {
           const active = activeTab === item.id;
@@ -491,13 +453,37 @@ export function AppShell({
           className="lg:hidden fixed inset-x-3 bottom-16 z-40 surface-card rounded-2xl p-4 space-y-3"
           style={{ borderColor: 'var(--border-strong)' }}
         >
+          {/* Mobile quick theme swatches */}
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+              Theme
+            </span>
+            <div className="flex items-center gap-2">
+              {QUICK_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-label={`Mobile theme ${t.label}`}
+                  onClick={() => updateProfile({ theme: t.id })}
+                  className="w-5 h-5 rounded-full"
+                  style={{
+                    background: t.swatch,
+                    outline: myProfile.theme === t.id ? '2px solid var(--accent)' : 'none',
+                    outlineOffset: '2px',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { id: 'calendar', label: 'Calendar', icon: Calendar },
-                { id: 'goals', label: 'Goals', icon: Target },
-                { id: 'library', label: 'Library', icon: BookMarked },
+                { id: 'calendar', label: 'Calendar', icon: CalendarDays },
                 { id: 'money', label: 'Money', icon: Wallet },
+                { id: 'goals', label: 'Goals', icon: Target },
+                { id: 'progress', label: 'Progress', icon: BarChart3 },
+                { id: 'library', label: 'Library', icon: BookMarked },
                 { id: 'journal', label: 'Journal', icon: BookOpen },
                 { id: 'reset', label: 'Reset', icon: RefreshCw },
                 { id: 'review', label: 'Year', icon: Sparkles },
@@ -523,15 +509,6 @@ export function AppShell({
                 <span>{item.label}</span>
               </button>
             ))}
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="flex flex-col items-center gap-1 p-2.5 rounded-xl text-[11px] font-semibold"
-              style={{ background: 'var(--bg-elevated)', color: 'var(--danger)' }}
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Log Out</span>
-            </button>
           </div>
         </div>
       )}
