@@ -593,6 +593,44 @@ html[data-theme='plum-gold'] .card-3d::after,
     animation: bubbleRise 2.8s ease-in infinite;
   }
 
+  .pitcher-pour-anim {
+    transform-box: fill-box;
+    transform-origin: 72% 45%;
+    animation: pitcherPourTilt 1.05s var(--ease-smooth) forwards;
+  }
+
+  .curved-stream-anim {
+    stroke-dasharray: 140;
+    stroke-dashoffset: 140;
+    animation: curvedStreamFlow 0.95s var(--ease-smooth) forwards;
+  }
+
+  .golden-ring-burst {
+    animation: goldenRingExpand 0.72s var(--ease-smooth) forwards;
+  }
+
+  .lantern-glow {
+    animation: lanternFlicker 3.2s ease-in-out infinite;
+  }
+
+  .petal-drift {
+    animation: petalDrift 6.5s ease-in-out infinite;
+  }
+
+  .book-spine-3d {
+    transform-style: preserve-3d;
+    transition:
+      transform 0.34s var(--ease-spring),
+      box-shadow 0.25s var(--ease-smooth);
+  }
+
+  .book-spine-3d:hover {
+    transform: translateY(-9px) rotateZ(-2.5deg) scale(1.03);
+    box-shadow:
+      inset -4px 0 8px rgba(0, 0, 0, 0.38),
+      6px 14px 22px rgba(0, 0, 0, 0.55) !important;
+  }
+
   .hero-float {
     animation: floatGentle 7.5s ease-in-out infinite;
   }
@@ -753,6 +791,116 @@ html[data-theme='plum-gold'] .card-3d::after,
     opacity: 0;
     transform: translateY(-28px) scale(1.15);
   }
+}
+
+@keyframes pitcherPourTilt {
+  0% {
+    opacity: 0;
+    transform: translate(18px, -10px) rotate(0deg) scale(0.88);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-42deg) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-2px, 2px) rotate(-46deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(14px, -12px) rotate(-10deg) scale(0.9);
+  }
+}
+
+@keyframes curvedStreamFlow {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 140;
+  }
+  22% {
+    opacity: 0.95;
+    stroke-dashoffset: 25;
+  }
+  72% {
+    opacity: 0.9;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -120;
+  }
+}
+
+@keyframes goldenRingExpand {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.35);
+  }
+}
+
+@keyframes lanternFlicker {
+  0%,
+  100% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+}
+
+@keyframes petalDrift {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-18px, 34px) rotate(72deg);
+  }
+}
+
+/* Smooth gradient slider track for SoftHour Energy slider */
+.energy-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e8a4a0 0%, #f1cc8c 50%, #73c297 100%);
+  outline: none;
+}
+
+.energy-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+.energy-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
 }
 
 @keyframes springPop {

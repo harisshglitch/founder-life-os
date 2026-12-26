@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Lock, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Heart, Lock, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { PrivacyLockedCard } from '../../components/PrivacyLockedCard';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { MONEY_CATEGORIES, MONTH_NAMES } from '../../lib/constants';
 import { getMonthDates, parseDateStr } from '../../lib/dates';
+import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 import type { MoneyEntryType } from '../../types/domain';
 
 export function MoneyView() {
@@ -229,13 +230,17 @@ export function MoneyView() {
             {activeData.savingsJars.map((jar) => {
               const pct = Math.min(100, Math.round((jar.currentAmount / Math.max(1, jar.targetAmount)) * 100));
               const dep = depositInputs[jar.id] ?? '500';
+              const clipId = `mason-clip-${jar.id}`;
+              const fillY = 128 - (pct / 100) * 86;
               return (
                 <div
                   key={jar.id}
-                  className="p-4 rounded-2xl border flex flex-col items-center gap-3"
+                  onPointerMove={(e) => applyCardTilt3D(e, 4.5)}
+                  onPointerLeave={resetCardTilt3D}
+                  className="card-3d p-4 rounded-2xl border flex flex-col items-center gap-3 relative"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  <div className="w-full flex items-center justify-between">
+                  <div className="w-full flex items-center justify-between relative z-10">
                     <span className="font-editorial text-lg font-semibold">{jar.name}</span>
                     {!isReadOnly && (
                       <button
@@ -249,27 +254,54 @@ export function MoneyView() {
                     )}
                   </div>
 
-                  {/* Mason Jar Illustration */}
-                  <div className="flex flex-col items-center">
-                    <div
-                      className="w-12 h-3 rounded-t-md border-2 border-b-0"
-                      style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-surface)' }}
+                  {/* 3D Illustrated Glass Mason Jar (Amber 00:10-00:11) */}
+                  <svg viewBox="0 0 110 140" className="w-[104px] h-[132px] select-none relative z-10 depth-3d-mid" aria-hidden="true">
+                    <defs>
+                      <clipPath id={clipId}>
+                        <path d="M22 40 Q22 32 32 30 L78 30 Q88 32 88 40 L88 118 Q88 128 76 128 L34 128 Q22 128 22 118 Z" />
+                      </clipPath>
+                    </defs>
+                    {/* Ground shadow */}
+                    <ellipse cx="55" cy="133" rx="31" ry="4" fill="rgba(24, 36, 30, 0.14)" />
+                    {/* Silver Screw-Top Mason Lid */}
+                    <rect x="33" y="8" width="44" height="12" rx="3" fill="#c9ced4" stroke="#8b949e" strokeWidth="1.2" />
+                    <line x1="34" y1="12" x2="76" y2="12" stroke="#ffffff" strokeWidth="1.2" opacity="0.65" />
+                    <line x1="34" y1="16" x2="76" y2="16" stroke="#78808a" strokeWidth="0.9" opacity="0.55" />
+                    <rect x="36" y="20" width="38" height="8" rx="2" fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
+                    {/* Jar Glass Body */}
+                    <path
+                      d="M20 40 Q20 30 32 28 L78 28 Q90 30 90 40 L90 119 Q90 130 76 130 L34 130 Q20 130 20 119 Z"
+                      fill="var(--bg-surface)"
+                      fillOpacity="0.65"
+                      stroke="var(--border-strong)"
+                      strokeWidth="1.6"
                     />
-                    <div
-                      className="w-24 h-28 rounded-2xl border-2 relative overflow-hidden"
-                      style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-surface)' }}
-                    >
-                      <div
-                        className="absolute bottom-0 inset-x-0 transition-all duration-500"
-                        style={{ height: `${pct}%`, background: jar.color || 'var(--success)', opacity: 0.78 }}
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="text-xs font-bold tabular-nums px-2 py-0.5 rounded-full bg-black/25 text-white">
-                          {pct}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                    {/* Animated Wavy Fill Clipped Inside Jar */}
+                    <g clipPath={`url(#${clipId})`}>
+                      <g style={{ transform: `translateY(${fillY}px)`, transition: 'transform 0.65s var(--ease-spring)' }}>
+                        {pct > 0 && (
+                          <>
+                            <svg x="0" y="-7" width="220" height="14" className="water-wave-track">
+                              <path
+                                d="M0 7 Q28 2 55 7 T110 7 T165 7 T220 7 L220 14 L0 14 Z"
+                                fill={jar.color || '#4da87a'}
+                                opacity="0.58"
+                              />
+                            </svg>
+                            <rect x="0" y="0" width="110" height="110" fill={jar.color || '#4da87a'} opacity="0.82" />
+                          </>
+                        )}
+                      </g>
+                    </g>
+                    {/* Glass Specular Reflections */}
+                    <path d="M28 44 L28 114" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" opacity="0.55" />
+                    <path d="M82 48 L82 108" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.26" />
+                    {/* Centered Percentage Pill */}
+                    <rect x="37" y="72" width="36" height="20" rx="10" fill="rgba(18, 24, 34, 0.56)" />
+                    <text x="55" y="85" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ffffff" className="tabular-nums">
+                      {pct}%
+                    </text>
+                  </svg>
 
                   <p className="text-xs font-semibold tabular-nums">
                     {currency}
@@ -454,14 +486,15 @@ export function MoneyView() {
                     toggleNoSpendDay(d);
                     playChime('tick', myProfile.soundMuted);
                   }}
-                  className="aspect-square rounded-xl border text-xs font-bold tabular-nums flex items-center justify-center transition disabled:cursor-default"
+                  className={`tactile-btn aspect-square rounded-xl border text-xs font-bold tabular-nums flex flex-col items-center justify-center gap-0.5 transition disabled:cursor-default ${marked ? 'met-pop' : ''}`}
                   style={
                     marked
-                      ? { background: 'var(--success)', borderColor: 'var(--success)', color: '#fff' }
+                      ? { background: 'var(--success-soft)', borderColor: 'var(--success)', color: 'var(--success)' }
                       : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
                   }
                 >
-                  {idx + 1}
+                  {marked && <Heart className="w-3 h-3 fill-current" />}
+                  <span>{idx + 1}</span>
                 </button>
               );
             })}

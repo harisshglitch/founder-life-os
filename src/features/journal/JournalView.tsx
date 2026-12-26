@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Lock, Search, ShieldCheck } from 'lucide-react';
+import { ClayMoodPicker } from '../../components/ClayMoodPicker';
 import { PrivacyLockedCard } from '../../components/PrivacyLockedCard';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { MOOD_OPTIONS } from '../../lib/constants';
 import { formatHumanDate } from '../../lib/dates';
 
 export function JournalView() {
@@ -76,27 +76,16 @@ export function JournalView() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <div className="xl:col-span-8 space-y-4">
           <SurfaceCard className="p-5 space-y-4">
-            {/* Mood Picker */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Mood check-in</span>
-              <div className="flex gap-1.5">
-                {MOOD_OPTIONS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={isReadOnly}
-                    onClick={() => saveJournalEntry(selectedDate, { mood: entry.mood === m.id ? '' : m.id })}
-                    className="px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 border disabled:opacity-65"
-                    style={
-                      entry.mood === m.id
-                        ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)' }
-                        : { background: 'var(--bg-elevated)', borderColor: 'transparent' }
-                    }
-                  >
-                    <span>{m.emoji}</span>
-                    <span className="hidden sm:inline">{m.label}</span>
-                  </button>
-                ))}
+            {/* 3D Clay Mood Picker (SoftHour 00:18 unified with Today) */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-semibold block">How are you feeling?</span>
+              <div className="max-w-sm">
+                <ClayMoodPicker
+                  value={entry.mood}
+                  disabled={isReadOnly}
+                  idPrefix="journal"
+                  onChange={(moodId) => saveJournalEntry(selectedDate, { mood: moodId })}
+                />
               </div>
             </div>
 

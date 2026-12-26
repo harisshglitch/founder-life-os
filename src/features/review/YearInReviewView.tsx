@@ -86,19 +86,36 @@ export function YearInReviewView() {
       </div>
 
       {slideMode ? (
-        <SurfaceCard className="p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-5">
-          <Sparkles className="w-7 h-7 mx-auto" style={{ color: 'var(--accent)' }} />
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--accent)' }}>
-            {slides[slideIdx].kicker}
-          </p>
-          <h2 className="font-editorial text-3xl sm:text-4xl font-semibold">{slides[slideIdx].title}</h2>
-          <p className="font-editorial text-5xl font-bold" style={{ color: 'var(--accent)' }}>
-            {slides[slideIdx].value}
-          </p>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            {slides[slideIdx].detail}
-          </p>
-          <div className="flex items-center justify-center gap-3 pt-4">
+        <SurfaceCard tilt3d className="p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-5 rounded-[28px]">
+          {/* Wrapped Story Progress Pips (Amber 00:18-00:19) */}
+          <div className="flex items-center gap-1.5 max-w-xs mx-auto relative z-10">
+            {slides.map((s, idx) => (
+              <button
+                key={s.kicker}
+                type="button"
+                aria-label={`Slide ${idx + 1}`}
+                onClick={() => setSlideIdx(idx)}
+                className="flex-1 h-1.5 rounded-full transition-all duration-300"
+                style={{
+                  background: idx <= slideIdx ? 'var(--accent)' : 'var(--bg-elevated)',
+                }}
+              />
+            ))}
+          </div>
+          <div key={slideIdx} className="drawer-reveal space-y-4 relative z-10">
+            <Sparkles className="w-7 h-7 mx-auto" style={{ color: 'var(--accent)' }} />
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--accent)' }}>
+              {slides[slideIdx].kicker}
+            </p>
+            <h2 className="font-editorial text-3xl sm:text-4xl font-semibold">{slides[slideIdx].title}</h2>
+            <p className="font-editorial text-5xl font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
+              {slides[slideIdx].value}
+            </p>
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              {slides[slideIdx].detail}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-3 pt-4 relative z-10">
             <button
               type="button"
               disabled={slideIdx === 0}

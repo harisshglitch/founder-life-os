@@ -57,5 +57,13 @@ describe('TodayView calm pastel 3x3 grid, 3D tilt feedback, and 1-tap undo', () 
 
     fireEvent.click(screen.getByRole('button', { name: /Close habit editor/i }));
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
+
+    // SoftHour / Amber signature showcase elements present and interactive
+    expect(screen.getByLabelText(/Last 7 nights sleep/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/How's your energy\?/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Life balance/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Consistency, last 30 days/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Last 30 days consistency/i).children).toHaveLength(30);
+    expect(screen.getByRole('heading', { name: /^Library$/i })).toBeInTheDocument();
   });
 });

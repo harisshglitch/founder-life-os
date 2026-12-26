@@ -1,4 +1,5 @@
 import { Star } from 'lucide-react';
+import { CLAY_MOODS, ClayMoodPicker } from '../../components/ClayMoodPicker';
 import { SurfaceCard } from '../../components/SurfaceCard';
 
 interface MoodRatingCardProps {
@@ -11,53 +12,7 @@ interface MoodRatingCardProps {
   onChangeNote: (note: string) => void;
 }
 
-const ILLUSTRATED_MOODS = [
-  {
-    id: 'rough',
-    label: 'Rough',
-    light: '#fce1de',
-    mid: '#f2bdb7',
-    deep: '#df948c',
-    stroke: '#7e312c',
-    mouth: 'M11 23 Q16 18 21 23',
-  },
-  {
-    id: 'low',
-    label: 'Low',
-    light: '#feecd8',
-    mid: '#f6d5b1',
-    deep: '#e3b27f',
-    stroke: '#854f22',
-    mouth: 'M12 22 Q16 20 20 22',
-  },
-  {
-    id: 'okay',
-    label: 'Okay',
-    light: '#fef6d5',
-    mid: '#f5e49d',
-    deep: '#dfc669',
-    stroke: '#7a621c',
-    mouth: 'M12 21 L20 21',
-  },
-  {
-    id: 'good',
-    label: 'Good',
-    light: '#e6f7e8',
-    mid: '#c6e8cb',
-    deep: '#98cea1',
-    stroke: '#276643',
-    mouth: 'M11 19 Q16 24 21 19',
-  },
-  {
-    id: 'great',
-    label: 'Great',
-    light: '#dcf5ec',
-    mid: '#b0e3d2',
-    deep: '#7bc6ad',
-    stroke: '#195c47',
-    mouth: 'M10 18 Q16 26 22 18',
-  },
-];
+const ENERGY_LABELS = ['Unrated', 'Drained', 'Low', 'Steady', 'Energized', 'Peak'];
 
 export function MoodRatingCard({
   mood,
@@ -68,7 +23,8 @@ export function MoodRatingCard({
   onChangeRating,
   onChangeNote,
 }: MoodRatingCardProps) {
-  const activeMood = ILLUSTRATED_MOODS.find((m) => m.id === mood);
+  const activeMood = CLAY_MOODS.find((m) => m.id === mood);
+  const clampedRating = Math.min(5, Math.max(0, Math.round(dayRating || 0)));
 
   return (
     <SurfaceCard bento tilt3d tileIndex={3} className="p-5 space-y-4 rounded-[24px]">
@@ -82,88 +38,64 @@ export function MoodRatingCard({
       </div>
 
       {/* 5 Soft 3D Clay Emotion Spheres */}
-      <div className="flex items-center justify-between gap-1.5 relative z-10">
-        {ILLUSTRATED_MOODS.map((m) => {
-          const selected = mood === m.id;
-          const gradId = `clay-mood-${m.id}`;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              disabled={disabled}
-              data-selected={String(selected)}
-              aria-label={`Mood ${m.label}`}
-              onClick={() => onChangeMood(selected ? '' : m.id)}
-              className="mood-orb-btn tactile-btn flex flex-col items-center gap-1.5 disabled:opacity-60"
-            >
-              <span
-                className={`mood-orb-3d w-10 h-10 rounded-full flex items-center justify-center ${selected ? 'met-pop' : ''}`}
-                style={{
-                  outline: selected ? '2px solid var(--accent)' : 'none',
-                  outlineOffset: '2px',
-                  opacity: mood && !selected ? 0.58 : 1,
-                }}
-              >
-                <svg viewBox="0 0 32 32" className="w-10 h-10" aria-hidden="true">
-                  <defs>
-                    <radialGradient id={gradId} cx="32%" cy="28%" r="72%">
-                      <stop offset="0%" stopColor={m.light} />
-                      <stop offset="58%" stopColor={m.mid} />
-                      <stop offset="100%" stopColor={m.deep} />
-                    </radialGradient>
-                  </defs>
-                  <circle cx="16" cy="16" r="14.5" fill={`url(#${gradId})`} />
-                  {/* Glossy 3D top-left clay reflection */}
-                  <ellipse cx="11.5" cy="8.5" rx="4.2" ry="2.1" transform="rotate(-24 11.5 8.5)" fill="#ffffff" opacity="0.52" />
-                  <circle cx="11.5" cy="14" r="1.45" fill={m.stroke} />
-                  <circle cx="20.5" cy="14" r="1.45" fill={m.stroke} />
-                  <path
-                    d={m.mouth}
-                    fill="none"
-                    stroke={m.stroke}
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-              <span
-                className="text-[10px] font-medium"
-                style={{ color: selected ? 'var(--text-primary)' : 'var(--text-muted)' }}
-              >
-                {m.label}
-              </span>
-            </button>
-          );
-        })}
+      <div className="relative z-10">
+        <ClayMoodPicker value={mood} disabled={disabled} idPrefix="today" onChange={onChangeMood} />
       </div>
 
-      {/* Calm Day Rating Row */}
+      {/* SoftHour "How's your energy?" Smooth Gradient Slider + Day Rating Stars */}
       <div
-        className="pt-3 border-t flex items-center justify-between gap-2 relative z-10"
+        className="pt-3 border-t space-y-2.5 relative z-10"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
-        <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-          Day rating
-        </span>
-        <div className="flex items-center gap-1">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              disabled={disabled}
-              aria-label={`Day rating ${n}`}
-              onClick={() => onChangeRating(n)}
-              className="tactile-btn p-0.5 disabled:opacity-60"
-            >
-              <Star
-                className="w-4 h-4"
-                style={{
-                  fill: n <= dayRating ? 'var(--accent)' : 'none',
-                  color: n <= dayRating ? 'var(--accent)' : 'var(--border-strong)',
-                }}
-              />
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="today-energy-slider"
+            className="text-xs font-medium"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            How&apos;s your energy?
+          </label>
+          <span className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
+            {ENERGY_LABELS[clampedRating]}
+          </span>
+        </div>
+
+        <input
+          id="today-energy-slider"
+          type="range"
+          min="0"
+          max="5"
+          step="1"
+          disabled={disabled}
+          value={clampedRating}
+          onChange={(e) => onChangeRating(Number(e.target.value))}
+          className="energy-slider w-full disabled:opacity-60"
+        />
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            Day rating
+          </span>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={disabled}
+                aria-label={`Day rating ${n}`}
+                onClick={() => onChangeRating(n)}
+                className="tactile-btn p-0.5 disabled:opacity-60"
+              >
+                <Star
+                  className="w-4 h-4"
+                  style={{
+                    fill: n <= clampedRating ? 'var(--accent)' : 'none',
+                    color: n <= clampedRating ? 'var(--accent)' : 'var(--border-strong)',
+                  }}
+                />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -6,11 +6,14 @@ import {
   Cpu,
   Droplets,
   Dumbbell,
+  Flame,
+  Flower2,
   GraduationCap,
   Moon,
   Plus,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Trash2,
   Undo2,
   Utensils,
@@ -23,7 +26,7 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { makeUuid } from '../../lib/backup';
 import { GYM_SPLITS, SKILL_CATEGORIES, THRESHOLDS } from '../../lib/constants';
-import { formatHumanDate, shiftDateStr } from '../../lib/dates';
+import { formatHumanDate, getLastNDates, parseDateStr, shiftDateStr } from '../../lib/dates';
 import {
   calcDeltaPct,
   computeWeeklyAnalytics,
@@ -37,7 +40,8 @@ import type { CoreHabitId, DailyLog } from '../../types/domain';
 import { BreatheWidget } from './BreatheWidget';
 import { FocusTreeCard } from './FocusTreeCard';
 import { MoodRatingCard } from './MoodRatingCard';
-import { SleepDial24 } from './SleepDial24';
+import { SleepDial24, type SleepWeekDay } from './SleepDial24';
+import { TodayShowcaseRow } from './TodayShowcaseRow';
 import { WaterGlassCard } from './WaterGlassCard';
 
 interface TodayViewProps {
@@ -82,6 +86,7 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
     activeProfile,
     myProfile,
     selectedDate,
+    setSelectedDate,
     isReadOnly,
     updateDayLog,
     addCustomHabit,
@@ -147,6 +152,32 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
     () => computeWeeklyAnalytics(activeData.logsByDate, selectedDate),
     [activeData.logsByDate, selectedDate]
   );
+
+  // Real last-7-night sleep series for SleepDial24 M-T-W-T-F-S-S glowing bars
+  const sleepWeekNights: SleepWeekDay[] = useMemo(() => {
+    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    return getLastNDates(selectedDate, 7, 0).map((dStr) => {
+      const d = parseDateStr(dStr);
+      const l = getDayLogSafe(activeData.logsByDate, dStr);
+      return {
+        dayLabel: dayLetters[d.getDay()],
+        dateStr: dStr,
+        hours: l.sleepHours,
+        isSelected: dStr === selectedDate,
+      };
+    });
+  }, [activeData.logsByDate, selectedDate]);
+
+  // Honest 30-day XP for Focus Forest (15 XP per met core habit, 0 when nothing logged)
+  const xpEarned30d = useMemo(() => {
+    return getLastNDates(selectedDate, 30, 0).reduce((sum, dStr) => {
+      return sum + evaluateDay(getDayLogSafe(activeData.logsByDate, dStr)).metCount * 15;
+    }, 0);
+  }, [activeData.logsByDate, selectedDate]);
+
+  const activeTheme = myProfile.theme || 'meadow';
+  const habitSectionHeading =
+    activeTheme === 'summit' ? 'Trail lanterns' : activeTheme === 'plum-gold' ? 'Daily rituals' : 'Habit garden';
 
   const waterMet = isCoreHabitMet(log, 'water');
   const sleepMet = isCoreHabitMet(log, 'sleep');
@@ -436,7 +467,7 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
-                <h2 className="font-editorial text-2xl font-semibold leading-tight">Habits</h2>
+                <h2 className="font-editorial text-2xl font-semibold leading-tight">{habitSectionHeading}</h2>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                   {todayEval.metCount} of {todayEval.totalCore} done · Tap any card to log, or tap sliders to fine-tune
                 </p>
@@ -468,6 +499,47 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                   {todayEval.corePct}%
                 </span>
               </div>
+            </div>
+
+            {/* Living 9-Item Bloom / Trail Lantern Progress Ribbon (SoftHour 00:03 & Amber 00:13) */}
+            <div
+              className="flex items-center justify-between gap-1 px-3 py-2 rounded-full border"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              aria-label={`${todayEval.metCount} of ${todayEval.totalCore} habits completed`}
+            >
+              {habitTiles.map((tile) => (
+                <div
+                  key={`pip-${tile.id}`}
+                  title={`${tile.title}: ${tile.met ? 'Done' : tile.valueLabel}`}
+                  className="flex items-center justify-center flex-1"
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-all duration-300 ${
+                      tile.met ? 'met-pop' : ''
+                    }`}
+                    style={
+                      tile.met
+                        ? {
+                            background: activeTheme === 'summit' ? 'rgba(235, 166, 78, 0.2)' : 'var(--success-soft)',
+                            color: activeTheme === 'summit' ? '#f5b85b' : 'var(--success)',
+                          }
+                        : {
+                            background: 'var(--bg-elevated)',
+                            color: 'var(--text-muted)',
+                            opacity: 0.45,
+                          }
+                    }
+                  >
+                    {activeTheme === 'summit' ? (
+                      <Flame className={`w-3.5 h-3.5 ${tile.met ? 'lantern-glow' : ''}`} />
+                    ) : activeTheme === 'plum-gold' ? (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    ) : (
+                      <Flower2 className="w-3.5 h-3.5" />
+                    )}
+                  </span>
+                </div>
+              ))}
             </div>
 
             <div
@@ -518,9 +590,13 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
                       </span>
                     )}
 
-                    {/* Radial Sparkle Burst when Habit Crosses Daily Target */}
+                    {/* Radial Golden Ring + Sparkle Burst when Habit Crosses Daily Target (Amber 00:14) */}
                     {activeBurst?.celebrated && (
                       <span key={`sp-${activeBurst.key}`} aria-hidden="true" className="sparkle-burst">
+                        <span
+                          className="golden-ring-burst absolute left-0 top-0 w-10 h-10 rounded-full border-2"
+                          style={{ borderColor: activeTheme === 'summit' ? '#f5b85b' : 'var(--success)' }}
+                        />
                         {SPARKLE_VECTORS.map((v, sIdx) => (
                           <span
                             key={sIdx}
@@ -1349,7 +1425,7 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
 
           {/* FOCUS FOREST & BREATHE PAIR (SPACIOUS SOFT TINTED CARDS) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FocusTreeCard avgCorePct7d={weekly.avgCorePct} />
+            <FocusTreeCard avgCorePct7d={weekly.avgCorePct} xpEarned30d={xpEarned30d} />
 
             <BreatheWidget
               disabled={isReadOnly}
@@ -1359,6 +1435,15 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
               }}
             />
           </div>
+
+          {/* LIFE BALANCE + 30-DAY CONSISTENCY + WARM WALNUT LIBRARY PREVIEW */}
+          <TodayShowcaseRow
+            selectedDate={selectedDate}
+            logsByDate={activeData.logsByDate}
+            books={activeData.books}
+            onSelectDate={setSelectedDate}
+            onOpenLibrary={onOpenLibrary}
+          />
         </div>
 
         {/* RIGHT 4 COLS: SOFTHOUR SIGNATURE TACTILE SHOWCASE RAIL */}
@@ -1375,10 +1460,11 @@ export function TodayView({ onOpenCheckIn, onOpenSkills, onOpenLibrary }: TodayV
             }}
           />
 
-          {/* 2. STARRY MIDNIGHT SLEEP MOON DIAL */}
+          {/* 2. STARRY MIDNIGHT SLEEP MOON DIAL + 7-NIGHT PILLARS */}
           <SleepDial24
             hours={log.sleepHours}
             disabled={isReadOnly}
+            weekNights={sleepWeekNights}
             onChange={(h) => updateDayLog(selectedDate, { sleepHours: h })}
           />
 

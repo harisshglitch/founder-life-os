@@ -176,6 +176,56 @@ export function LibraryView() {
                   <div className="h-28 flex items-center justify-center text-xs text-[#dfccb0]/60">
                     Shelf empty
                   </div>
+                ) : shelf.status === 'reading' ? (
+                  <div className="flex items-end gap-4 overflow-x-auto custom-scroll pb-2 pt-3 min-h-[168px]">
+                    {items.map((book) => {
+                      const spine = BOOK_SPINES[book.spineIdx % BOOK_SPINES.length];
+                      const pct = Math.round((book.currentPages / Math.max(1, book.totalPages)) * 100);
+                      const isSel = selectedBook?.id === book.id;
+                      return (
+                        <button
+                          key={book.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedBookId(book.id);
+                            setJumpInput(String(book.currentPages));
+                          }}
+                          className="book-spine-3d relative flex flex-col justify-between text-left rounded-r-lg rounded-l-sm p-3 shrink-0"
+                          style={{
+                            width: 112,
+                            height: 148,
+                            background: spine.bg,
+                            color: spine.ink,
+                            outline: isSel ? '2px solid #f7e4c3' : 'none',
+                            borderLeft: '6px solid rgba(0, 0, 0, 0.28)',
+                            boxShadow:
+                              'inset 2px 0 6px rgba(255,255,255,0.18), 4px 10px 18px rgba(0,0,0,0.48)',
+                          }}
+                          title={`${book.title} (${pct}%)`}
+                        >
+                          <div className="space-y-1">
+                            <p className="font-editorial text-xs font-semibold leading-snug line-clamp-3">
+                              {book.title}
+                            </p>
+                            {book.author && (
+                              <p className="text-[9px] opacity-75 truncate">{book.author}</p>
+                            )}
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[9px] font-mono-num opacity-85">
+                              Page {book.currentPages} of {book.totalPages}
+                            </p>
+                            <div className="h-1 rounded-full bg-black/25 overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${pct}%`, background: '#f5dca8' }}
+                              />
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 ) : (
                   <div className="flex items-end gap-2.5 overflow-x-auto custom-scroll pb-1 pt-2 min-h-[150px]">
                     {items.map((book) => {
@@ -190,7 +240,7 @@ export function LibraryView() {
                             setSelectedBookId(book.id);
                             setJumpInput(String(book.currentPages));
                           }}
-                          className="relative flex flex-col justify-between items-center rounded-t-md rounded-b-sm px-2 py-3 shrink-0 transition-transform hover:-translate-y-1.5"
+                          className="book-spine-3d relative flex flex-col justify-between items-center rounded-t-md rounded-b-sm px-2 py-3 shrink-0"
                           style={{
                             width: 48,
                             height: 132 + (book.title.length % 4) * 6,
@@ -201,9 +251,10 @@ export function LibraryView() {
                           }}
                           title={`${book.title} (${pct}%)`}
                         >
+                          <span className="w-full h-[2px] rounded-full opacity-40" style={{ background: '#f5dca8' }} />
                           <span
                             className="text-[10px] font-bold tracking-wide overflow-hidden text-ellipsis whitespace-nowrap"
-                            style={{ writingMode: 'vertical-rl', maxHeight: 94 }}
+                            style={{ writingMode: 'vertical-rl', maxHeight: 84 }}
                           >
                             {book.title}
                           </span>

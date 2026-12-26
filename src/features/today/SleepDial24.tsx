@@ -3,9 +3,17 @@ import { Check, Minus, Plus } from 'lucide-react';
 import { THRESHOLDS } from '../../lib/constants';
 import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 
+export interface SleepWeekDay {
+  dayLabel: string;
+  dateStr: string;
+  hours: number;
+  isSelected: boolean;
+}
+
 interface SleepDial24Props {
   hours: number;
   disabled: boolean;
+  weekNights?: SleepWeekDay[];
   onChange: (nextHours: number) => void;
 }
 
@@ -18,7 +26,14 @@ const STARS = [
   { x: 156, y: 146, r: 1.2 },
 ];
 
-export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
+function formatHoursPretty(h: number): string {
+  const whole = Math.floor(h);
+  const mins = Math.round((h - whole) * 60);
+  if (mins === 0) return `${whole}h`;
+  return `${whole}h ${mins}m`;
+}
+
+export function SleepDial24({ hours, disabled, weekNights = [], onChange }: SleepDial24Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
   const safeH = Math.min(24, Math.max(0, Number(hours) || 0));
@@ -103,11 +118,11 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
           }}
         >
           {met && <Check className="w-3 h-3" />}
-          {met ? 'Rested' : '24h dial'}
+          {met ? 'Well rested' : '24h dial'}
         </span>
       </div>
 
-      {/* Luminous Starry 24h Moon Dial (SoftHour 00:12 Signature) */}
+      {/* Luminous Starry 24h Moon Dial (SoftHour 00:13-00:14 Signature) */}
       <div className="flex items-center justify-center relative z-10">
         <svg
           ref={svgRef}
@@ -168,12 +183,12 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
             x={cx}
             y={cy + 4}
             textAnchor="middle"
-            fontSize="28"
+            fontSize={safeH % 1 === 0 ? '28' : '22'}
             fontWeight="600"
             fill="#f7f9ff"
             className="font-editorial tabular-nums"
           >
-            {safeH}h
+            {formatHoursPretty(safeH)}
           </text>
           <text
             x={cx}
@@ -186,6 +201,50 @@ export function SleepDial24({ hours, disabled, onChange }: SleepDial24Props) {
           </text>
         </svg>
       </div>
+
+      {/* SoftHour 7-Night Glowing Sleep Pillars (M T W T F S S) */}
+      {weekNights.length > 0 && (
+        <div
+          className="grid grid-cols-7 gap-1.5 pt-1 relative z-10"
+          aria-label="Last 7 nights sleep"
+        >
+          {weekNights.map((n) => {
+            const fillPct = Math.min(100, Math.round((n.hours / 9) * 100));
+            const nightMet = n.hours >= THRESHOLDS.sleepHours;
+            return (
+              <div
+                key={n.dateStr}
+                className="flex flex-col items-center gap-1"
+                title={`${n.dateStr}: ${n.hours}h`}
+              >
+                <div
+                  className="w-full max-w-[20px] h-9 rounded-full overflow-hidden flex items-end p-[2px]"
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    outline: n.isSelected ? '1.5px solid rgba(198, 209, 255, 0.6)' : 'none',
+                  }}
+                >
+                  <div
+                    className="w-full rounded-full transition-all duration-500"
+                    style={{
+                      height: n.hours > 0 ? `${Math.max(18, fillPct)}%` : '0%',
+                      background: nightMet
+                        ? 'linear-gradient(180deg, #98f0c8 0%, #58b88c 100%)'
+                        : 'linear-gradient(180deg, #b8c2ff 0%, #7d8ce0 100%)',
+                    }}
+                  />
+                </div>
+                <span
+                  className="text-[9px] font-semibold"
+                  style={{ color: n.isSelected ? '#ffffff' : 'rgba(182, 196, 232, 0.65)' }}
+                >
+                  {n.dayLabel}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {!disabled && (
         <div className="flex items-center justify-center gap-2 relative z-10">
