@@ -17,6 +17,7 @@ import {
   Sparkles,
   Sun,
   Target,
+  TrendingUp,
   Users,
   Volume2,
   VolumeX,
@@ -46,20 +47,26 @@ const PRIMARY_NAV_ITEMS: Array<{
 }> = [
   { id: 'today', label: 'Today', mobileLabel: 'Today', matchTabs: ['today'], icon: Sun },
   {
+    id: 'progress',
+    label: 'Tracking',
+    mobileLabel: 'Tracking',
+    matchTabs: ['progress'],
+    icon: TrendingUp,
+  },
+  {
     id: 'library',
     label: 'Library & Skills',
     mobileLabel: 'Library',
     matchTabs: ['library', 'skills'],
     icon: BookMarked,
   },
-  { id: 'squad', label: 'Squad', mobileLabel: 'Squad', matchTabs: ['squad', 'progress'], icon: Users },
+  { id: 'squad', label: 'Squad', mobileLabel: 'Squad', matchTabs: ['squad'], icon: Users },
 ];
 
 const MORE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Sun }> = [
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'money', label: 'Money', icon: Wallet },
   { id: 'goals', label: 'Goals', icon: Target },
-  { id: 'progress', label: 'Progress', icon: BarChart3 },
   { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'wellness', label: 'Wellness', icon: Heart },
   { id: 'reset', label: 'Reset', icon: RefreshCw },

@@ -32,7 +32,8 @@ describe('AppShell 4-tab navigation, theming, and read-only squad switching', ()
     );
 
     const primaryNav = screen.getByRole('navigation', { name: /Primary navigation/i });
-    expect(primaryNav.querySelectorAll('button')).toHaveLength(4);
+    expect(primaryNav.querySelectorAll('button')).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /Tracking/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /Library & Skills/i }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /^Work$/i })).not.toBeInTheDocument();
 

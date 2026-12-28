@@ -7,13 +7,13 @@ import {
   evaluateDay,
   getDayLogSafe,
 } from '../../lib/scoring';
-import { HabitBoxesSubTab } from './HabitBoxesSubTab';
 import { MonthlyMatrixSubTab } from './MonthlyMatrixSubTab';
+import { PerHabitTrackingSubTab } from './PerHabitTrackingSubTab';
 import { StatusSubTab } from './StatusSubTab';
 
 export function ProgressView() {
   const { activeData, selectedDate } = useWorkspace();
-  const [subTab, setSubTab] = useState<'status' | 'matrix' | 'boxes'>('status');
+  const [subTab, setSubTab] = useState<'record' | 'status' | 'matrix'>('record');
 
   const initialD = parseDateStr(selectedDate);
   const [matrixMonth, setMatrixMonth] = useState(() => initialD.getMonth());
@@ -33,31 +33,33 @@ export function ProgressView() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
-            Volume-Weighted Performance Engine
+            Boxes, Curves &amp; Direction for Every Habit
           </p>
-          <h1 className="font-editorial text-3xl font-semibold">Progress &amp; Diagnostics</h1>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-tight mt-0.5">
+            Tracking Record
+          </h1>
         </div>
 
         <div
-          className="flex flex-wrap gap-1 p-1 rounded-xl border"
+          className="flex flex-wrap gap-1 p-1 rounded-full border"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
         >
           {(
             [
-              { id: 'status', label: 'Status & Improvement' },
+              { id: 'record', label: 'Per-Habit Record' },
+              { id: 'status', label: 'Status & Focus' },
               { id: 'matrix', label: 'Monthly Matrix' },
-              { id: 'boxes', label: 'Habit Boxes & Graphs' },
             ] as const
           ).map((st) => (
             <button
               key={st.id}
               type="button"
               onClick={() => setSubTab(st.id)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition"
+              className="tactile-btn px-3.5 py-1.5 rounded-full text-xs font-semibold"
               style={
                 subTab === st.id
                   ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
@@ -69,6 +71,8 @@ export function ProgressView() {
           ))}
         </div>
       </div>
+
+      {subTab === 'record' && <PerHabitTrackingSubTab monthStats={monthStats} />}
 
       {subTab === 'status' && (
         <StatusSubTab
@@ -88,8 +92,6 @@ export function ProgressView() {
           monthStats={monthStats}
         />
       )}
-
-      {subTab === 'boxes' && <HabitBoxesSubTab monthStats={monthStats} />}
     </div>
   );
 }
