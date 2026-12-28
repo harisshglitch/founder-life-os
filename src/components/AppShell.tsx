@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   BarChart3,
   BookMarked,
   BookOpen,
   CalendarDays,
+  ChevronDown,
   Cloud,
-  Cpu,
   Eye,
   HardDrive,
   Heart,
@@ -37,24 +37,34 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const TOP_NAV_ITEMS: Array<{
+const PRIMARY_NAV_ITEMS: Array<{
   id: NavTab;
   label: string;
+  mobileLabel: string;
   matchTabs: NavTab[];
   icon: typeof Sun;
 }> = [
-  { id: 'today', label: 'Today', matchTabs: ['today'], icon: Sun },
-  { id: 'skills', label: 'Skills', matchTabs: ['skills'], icon: Cpu },
-  { id: 'calendar', label: 'Calendar', matchTabs: ['calendar'], icon: CalendarDays },
+  { id: 'today', label: 'Today', mobileLabel: 'Today', matchTabs: ['today'], icon: Sun },
   {
-    id: 'wellness',
-    label: 'Wellness',
-    matchTabs: ['wellness', 'library', 'journal', 'reset'],
-    icon: Heart,
+    id: 'library',
+    label: 'Library & Skills',
+    mobileLabel: 'Library',
+    matchTabs: ['library', 'skills'],
+    icon: BookMarked,
   },
-  { id: 'money', label: 'Money', matchTabs: ['money'], icon: Wallet },
-  { id: 'goals', label: 'Goals', matchTabs: ['goals', 'review'], icon: Target },
-  { id: 'squad', label: 'Squad', matchTabs: ['squad', 'progress'], icon: Users },
+  { id: 'squad', label: 'Squad', mobileLabel: 'Squad', matchTabs: ['squad', 'progress'], icon: Users },
+];
+
+const MORE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Sun }> = [
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'money', label: 'Money', icon: Wallet },
+  { id: 'goals', label: 'Goals', icon: Target },
+  { id: 'progress', label: 'Progress', icon: BarChart3 },
+  { id: 'journal', label: 'Journal', icon: BookOpen },
+  { id: 'wellness', label: 'Wellness', icon: Heart },
+  { id: 'reset', label: 'Reset', icon: RefreshCw },
+  { id: 'review', label: 'Year', icon: Sparkles },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 const QUICK_THEMES: Array<{ id: ThemeId; label: string; swatch: string }> = [
@@ -87,11 +97,31 @@ export function AppShell({
     updateProfile,
   } = useWorkspace();
 
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', myProfile.theme || 'meadow');
   }, [myProfile.theme]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [moreMenuOpen]);
 
   const orderedMembers = useMemo(() => {
     const others = squadMembers
@@ -101,7 +131,6 @@ export function AppShell({
     return [currentUserId, ...others];
   }, [squadMembers, currentUserId]);
 
-  // Honest 30-day XP & Level badge (15 XP per completed habit)
   const xpStats = useMemo(() => {
     const xp = getLastNDates(selectedDate, 30, 0).reduce((sum, dStr) => {
       return sum + evaluateDay(getDayLogSafe(activeData.logsByDate, dStr)).metCount * 15;
@@ -109,11 +138,14 @@ export function AppShell({
     return { xp, level: Math.max(1, Math.floor(xp / 100) + 1) };
   }, [activeData.logsByDate, selectedDate]);
 
+  const isMoreActive =
+    !PRIMARY_NAV_ITEMS.some((p) => p.matchTabs.includes(activeTab));
+
   return (
     <div className="min-h-screen w-full flex flex-col">
       <Toast message={toast} />
 
-      {/* SLEEK FULL-WIDTH FROSTED TOP NAVIGATION BAR (COBALT 3D OS ARCHITECTURE) */}
+      {/* SLEEK FULL-WIDTH FROSTED TOP NAVIGATION BAR — 4 CLEAN ITEMS: TODAY | LIBRARY & SKILLS | SQUAD | MORE */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-xl"
         style={{
@@ -122,7 +154,7 @@ export function AppShell({
         }}
       >
         <div className="max-w-[1220px] mx-auto px-3 sm:px-6 min-h-[52px] flex items-center justify-between gap-2">
-          {/* Left: Brand Identity + Live Sync Dot */}
+          {/* Left: Brand Identity + Live Sync Status */}
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <button
               type="button"
@@ -154,20 +186,23 @@ export function AppShell({
             </button>
           </div>
 
-          {/* Center: Clean 7-Tab Desktop Navigation Pill Bar */}
+          {/* Center: Clean 4-Item Desktop Pill Bar */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-0.5 p-1 rounded-full border"
+            className="hidden lg:flex items-center gap-1 p-1 rounded-full border"
             style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
-            {TOP_NAV_ITEMS.map((item) => {
+            {PRIMARY_NAV_ITEMS.map((item) => {
               const active = item.matchTabs.includes(activeTab);
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className="tactile-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    onSelectTab(item.id);
+                  }}
+                  className="tactile-btn px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap"
                   style={
                     active
                       ? {
@@ -182,9 +217,69 @@ export function AppShell({
                 </button>
               );
             })}
+
+            {/* 4th item: More dropdown */}
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={moreMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                className="tactile-btn px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap inline-flex items-center gap-1"
+                style={
+                  isMoreActive || moreMenuOpen
+                    ? {
+                        background: 'var(--accent)',
+                        color: 'var(--accent-ink)',
+                        fontWeight: 600,
+                      }
+                    : { color: 'var(--text-muted)' }
+                }
+              >
+                More
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+
+              {moreMenuOpen && (
+                <div
+                  role="menu"
+                  className="drawer-reveal absolute right-0 mt-2 w-60 rounded-2xl border p-2 grid grid-cols-2 gap-1 shadow-xl z-50"
+                  style={{
+                    background: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                >
+                  {MORE_NAV_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          if (item.id === 'settings') setViewingUserId(currentUserId);
+                          onSelectTab(item.id);
+                          setMoreMenuOpen(false);
+                        }}
+                        className="tactile-btn flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-left"
+                        style={
+                          active
+                            ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                            : { color: 'var(--text-primary)' }
+                        }
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
-          {/* Right: Level Pill + Theme Swatches + Utility Controls */}
+          {/* Right: Level Pill + 4 Theme Swatches + Utility Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
             <span
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold tabular-nums"
@@ -202,7 +297,6 @@ export function AppShell({
               </span>
             </span>
 
-            {/* Quick 5-Theme Swatch Dots (Cobalt first!) */}
             <div
               className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border"
               style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
@@ -401,7 +495,7 @@ export function AppShell({
         <div className="flex-1">{children}</div>
       </main>
 
-      {/* MOBILE BOTTOM NAV */}
+      {/* MOBILE BOTTOM NAV — 4 CLEAN ITEMS: TODAY | LIBRARY & SKILLS | SQUAD | MORE */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-2 flex items-center justify-around"
@@ -411,36 +505,31 @@ export function AppShell({
           backdropFilter: 'blur(18px)',
         }}
       >
-        {(
-          [
-            { id: 'today', label: 'Today', icon: Sun },
-            { id: 'skills', label: 'Skills', icon: Cpu },
-            { id: 'wellness', label: 'Wellness', icon: Heart },
-            { id: 'squad', label: 'Squad', icon: Users },
-          ] as Array<{ id: NavTab; label: string; icon: typeof Sun }>
-        ).map((item) => {
-          const active = activeTab === item.id;
+        {PRIMARY_NAV_ITEMS.map((item) => {
+          const active = item.matchTabs.includes(activeTab);
+          const Icon = item.icon;
           return (
             <button
               key={item.id}
               type="button"
+              aria-label={item.label}
               onClick={() => {
                 onSelectTab(item.id);
                 setMobileMenuOpen(false);
               }}
-              className="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold"
+              className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold"
               style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
             >
-              <item.icon className="w-4 h-4" />
-              <span>{item.label}</span>
+              <Icon className="w-4 h-4" />
+              <span>{item.mobileLabel}</span>
             </button>
           );
         })}
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold"
-          style={{ color: mobileMenuOpen ? 'var(--accent)' : 'var(--text-muted)' }}
+          className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold"
+          style={{ color: mobileMenuOpen || isMoreActive ? 'var(--accent)' : 'var(--text-muted)' }}
         >
           {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           <span>More</span>
@@ -453,7 +542,6 @@ export function AppShell({
           className="lg:hidden fixed inset-x-3 bottom-16 z-40 surface-card rounded-2xl p-4 space-y-3"
           style={{ borderColor: 'var(--border-strong)' }}
         >
-          {/* Mobile quick theme swatches */}
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Theme
@@ -477,19 +565,7 @@ export function AppShell({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-                { id: 'money', label: 'Money', icon: Wallet },
-                { id: 'goals', label: 'Goals', icon: Target },
-                { id: 'progress', label: 'Progress', icon: BarChart3 },
-                { id: 'library', label: 'Library', icon: BookMarked },
-                { id: 'journal', label: 'Journal', icon: BookOpen },
-                { id: 'reset', label: 'Reset', icon: RefreshCw },
-                { id: 'review', label: 'Year', icon: Sparkles },
-                { id: 'settings', label: 'Settings', icon: Settings },
-              ] as Array<{ id: NavTab; label: string; icon: typeof Sun }>
-            ).map((item) => (
+            {MORE_NAV_ITEMS.map((item) => (
               <button
                 key={item.id}
                 type="button"

@@ -61,6 +61,7 @@ html[data-theme='meadow'] {
   --glass-card-border: rgba(45, 98, 68, 0.24);
   --glass-card-shadow: 0 14px 28px rgba(32, 64, 46, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.88);
   --glass-stroke: rgba(45, 98, 68, 0.3);
+  --grid-sq-empty: rgba(34, 48, 39, 0.085);
 
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: linear(
@@ -137,6 +138,7 @@ html[data-theme='blush'] {
   --glass-card-border: rgba(145, 63, 89, 0.25);
   --glass-card-shadow: 0 14px 28px rgba(102, 46, 65, 0.15), inset 0 1px 1px rgba(255, 255, 255, 0.9);
   --glass-stroke: rgba(145, 63, 89, 0.32);
+  --grid-sq-empty: rgba(138, 62, 86, 0.095);
 
   accent-color: #913f59;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -200,6 +202,7 @@ html[data-theme='summit'] {
   --glass-card-border: rgba(210, 228, 250, 0.26);
   --glass-card-shadow: 0 14px 30px rgba(4, 10, 22, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.3);
   --glass-stroke: rgba(235, 218, 196, 0.36);
+  --grid-sq-empty: rgba(255, 255, 255, 0.075);
 
   accent-color: #eba64e;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -263,6 +266,7 @@ html[data-theme='plum-gold'] {
   --glass-card-border: rgba(235, 212, 184, 0.26);
   --glass-card-shadow: 0 14px 30px rgba(8, 4, 8, 0.46), inset 0 1px 1px rgba(255, 245, 230, 0.26);
   --glass-stroke: rgba(235, 212, 184, 0.36);
+  --grid-sq-empty: rgba(255, 245, 230, 0.08);
 
   accent-color: #e6d3b3;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -539,6 +543,36 @@ html[data-theme='plum-gold'] .card-3d::after,
     color 0.18s ease,
     border-color 0.18s ease,
     opacity 0.18s ease;
+}
+
+/* GridHabits 3D keycap square micro-interactions */
+.grid-sq {
+  scale: 1;
+  transition:
+    scale 0.2s var(--ease-spring),
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.grid-sq:not([data-future='true']):hover {
+  scale: 1.32;
+  z-index: 3;
+}
+
+.grid-sq-pop {
+  animation: gridSqPop 0.5s var(--ease-spring);
+}
+
+@keyframes gridSqPop {
+  0% {
+    scale: 0.55;
+  }
+  55% {
+    scale: 1.42;
+  }
+  100% {
+    scale: 1;
+  }
 }
 
 /* Opt-in smooth 3D motion honoring prefers-reduced-motion */

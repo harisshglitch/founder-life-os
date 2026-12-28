@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { BookMarked } from 'lucide-react';
-import { ProgressRing } from '../../components/ProgressRing';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { BOOK_SPINES } from '../../lib/constants';
 import { getLastNDates } from '../../lib/dates';
-import { evaluateDay, getDayLogSafe, isCoreHabitMet } from '../../lib/scoring';
+import { evaluateDay, getDayLogSafe } from '../../lib/scoring';
 import type { Book, DailyLog } from '../../types/domain';
+import { LifeBalanceCard } from './LifeBalanceCard';
 
 interface TodayShowcaseRowProps {
   selectedDate: string;
@@ -22,33 +22,6 @@ export function TodayShowcaseRow({
   onSelectDate,
   onOpenLibrary,
 }: TodayShowcaseRowProps) {
-  const todayLog = useMemo(() => getDayLogSafe(logsByDate, selectedDate), [logsByDate, selectedDate]);
-
-  // 4 Life Balance pillars derived directly from today's 9 real habits
-  const pillars = useMemo(() => {
-    const bodyMet =
-      Number(isCoreHabitMet(todayLog, 'water')) +
-      Number(isCoreHabitMet(todayLog, 'gym')) +
-      Number(isCoreHabitMet(todayLog, 'nutrition')) +
-      Number(isCoreHabitMet(todayLog, 'sleep'));
-    const mindMet =
-      Number(isCoreHabitMet(todayLog, 'meditation')) +
-      Number(isCoreHabitMet(todayLog, 'phone'));
-    const studyMet =
-      Number(isCoreHabitMet(todayLog, 'college')) +
-      Number(isCoreHabitMet(todayLog, 'reading'));
-    const growthMet = Number(isCoreHabitMet(todayLog, 'extra'));
-
-    const list = [
-      { label: 'Body', pct: Math.round((bodyMet / 4) * 100), color: '#58b88c' },
-      { label: 'Mind', pct: Math.round((mindMet / 2) * 100), color: '#9c8be8' },
-      { label: 'Study', pct: Math.round((studyMet / 2) * 100), color: '#56a6d4' },
-      { label: 'Growth', pct: Math.round((growthMet / 1) * 100), color: '#e5a94c' },
-    ];
-    const overall = Math.round(list.reduce((s, p) => s + p.pct, 0) / list.length);
-    return { list, overall };
-  }, [todayLog]);
-
   // Last 30 days consistency grid
   const last30 = useMemo(() => {
     return getLastNDates(selectedDate, 30, 0).map((d) => {
@@ -62,43 +35,9 @@ export function TodayShowcaseRow({
 
   return (
     <div className="space-y-5">
-      {/* Life Balance + 30-Day Consistency Pair (SoftHour 00:11 & 00:13) */}
+      {/* Life Balance + 30-Day Consistency Pair */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <SurfaceCard bento tilt3d tileIndex={6} className="p-5 rounded-[24px] space-y-4">
-          <div className="flex items-center justify-between gap-2 relative z-10">
-            <div>
-              <h3 className="font-editorial text-lg font-semibold leading-tight">Life balance</h3>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Body, mind, study &amp; growth today
-              </p>
-            </div>
-            <ProgressRing pct={pillars.overall} size={52} stroke={5} />
-          </div>
-
-          <div className="space-y-2.5 relative z-10">
-            {pillars.list.map((p) => (
-              <div key={p.label} className="space-y-1">
-                <div className="flex items-center justify-between text-xs tabular-nums">
-                  <span className="font-medium">{p.label}</span>
-                  <span style={{ color: 'var(--text-muted)' }}>{p.pct}%</span>
-                </div>
-                <div
-                  className="w-full h-1.5 rounded-full overflow-hidden"
-                  style={{ background: 'var(--bg-elevated)' }}
-                >
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${p.pct}%`,
-                      background: p.color,
-                      transition: 'width 0.45s var(--ease-spring)',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </SurfaceCard>
+        <LifeBalanceCard selectedDate={selectedDate} logsByDate={logsByDate} />
 
         <SurfaceCard bento tilt3d tileIndex={7} className="p-5 rounded-[24px] flex flex-col justify-between gap-3">
           <div className="flex items-start justify-between gap-2 relative z-10">

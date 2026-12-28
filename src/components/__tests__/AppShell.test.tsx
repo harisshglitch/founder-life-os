@@ -3,8 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset } from '../../context/WorkspaceContext';
 import { AppShell } from '../AppShell';
 
-describe('AppShell theming and read-only squad switching', () => {
-  it('applies user theme to documentElement and shows read-only banner when viewing a squadmate', () => {
+describe('AppShell 4-tab navigation, theming, and read-only squad switching', () => {
+  it('renders 4 primary nav tabs (Today, Library & Skills, Squad, More), applies user theme, and switches to squadmate read-only', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     me.profile.theme = 'summit';
     const peer = createEmptyDataset('u2', 'Arjun');
@@ -30,6 +30,11 @@ describe('AppShell theming and read-only squad switching', () => {
         </AppShell>
       </WorkspaceProvider>
     );
+
+    const primaryNav = screen.getByRole('navigation', { name: /Primary navigation/i });
+    expect(primaryNav.querySelectorAll('button')).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /Library & Skills/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Work$/i })).not.toBeInTheDocument();
 
     expect(document.documentElement.getAttribute('data-theme')).toBe('summit');
     expect(screen.getByText(/SQUAD \(2\/3\)/i)).toBeInTheDocument();

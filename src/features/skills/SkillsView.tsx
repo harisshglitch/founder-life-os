@@ -5,12 +5,16 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 
+interface SkillsViewProps {
+  embedded?: boolean;
+}
+
 /**
  * Simple, zero-clutter Skills checklist:
- * - Add as many skills as you want in one line (no categories, no focus timer, no extra forms)
+ * - Add as many skills to master as you want in one line (no categories, no focus timer)
  * - Tick each skill off with 1 tap
  */
-export function SkillsView() {
+export function SkillsView({ embedded = false }: SkillsViewProps) {
   const { activeData, myProfile, isReadOnly, upsertSkill, toggleSkill, deleteSkill } = useWorkspace();
   const [filter, setFilter] = useState<'all' | 'learning' | 'mastered'>('all');
   const [skillName, setSkillName] = useState('');
@@ -39,22 +43,49 @@ export function SkillsView() {
   );
 
   return (
-    <div className="space-y-5 max-w-3xl mx-auto">
+    <section className={`space-y-4 ${embedded ? '' : 'max-w-3xl mx-auto'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold leading-tight">Skills</h1>
+          <h2 className={`font-editorial font-semibold leading-tight ${embedded ? 'text-2xl' : 'text-3xl'}`}>
+            Skills to Master
+          </h2>
           <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
             {completedCount} of {skills.length} completed
           </p>
         </div>
-        <ProgressRing pct={pct} size={52} stroke={5} color="var(--success)" />
+        <div className="flex items-center gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'all', label: `All (${skills.length})` },
+                { id: 'learning', label: `To Learn (${skills.length - completedCount})` },
+                { id: 'mastered', label: `Done (${completedCount})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                className="tactile-btn px-3 py-1 rounded-full text-xs font-semibold"
+                style={
+                  filter === f.id
+                    ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                    : { background: 'var(--bg-surface)', color: 'var(--text-muted)' }
+                }
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <ProgressRing pct={pct} size={46} stroke={4} color="var(--success)" />
+        </div>
       </div>
 
       {!isReadOnly && (
         <SurfaceCard className="p-4 rounded-[22px]">
           <form onSubmit={handleAdd} className="flex gap-2">
             <input
-              placeholder="Add any skill to learn..."
+              placeholder="Add any skill to master..."
               aria-label="New skill name"
               value={skillName}
               onChange={(e) => setSkillName(e.target.value)}
@@ -73,35 +104,11 @@ export function SkillsView() {
         </SurfaceCard>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            { id: 'all', label: `All (${skills.length})` },
-            { id: 'learning', label: `To Learn (${skills.length - completedCount})` },
-            { id: 'mastered', label: `Done (${completedCount})` },
-          ] as const
-        ).map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className="tactile-btn px-3.5 py-1.5 rounded-full text-xs font-semibold"
-            style={
-              filter === f.id
-                ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                : { background: 'var(--bg-surface)', color: 'var(--text-muted)' }
-            }
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
       <SurfaceCard className="rounded-[24px] p-3 sm:p-4">
         {visible.length === 0 ? (
-          <p className="text-xs text-center py-8" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-xs text-center py-7" style={{ color: 'var(--text-muted)' }}>
             {skills.length === 0
-              ? 'Add your first skill above and tick it off when done.'
+              ? 'Add any skill you want to master above and tick it off when done.'
               : 'No skills in this filter.'}
           </p>
         ) : (
@@ -172,6 +179,6 @@ export function SkillsView() {
           </div>
         )}
       </SurfaceCard>
-    </div>
+    </section>
   );
 }

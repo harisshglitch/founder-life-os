@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset, useWorkspace } from '../../../context/WorkspaceContext';
-import { SkillsView } from '../../skills/SkillsView';
+import { LibrarySkillsView } from '../../library/LibrarySkillsView';
 import { WellnessView } from '../../wellness/WellnessView';
 import { TodayView } from '../TodayView';
 import { NightCheckInModal } from '../NightCheckInModal';
 
-describe('TodayView, SkillsView, WellnessView, and NightCheckInModal', () => {
-  it('renders 9 grouped habit rows with direct +/- controls, flags phone >1h directly, and enforces single inline details drawer', () => {
+describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', () => {
+  it('renders 9 GridHabits square-grid rows with direct +/- controls, plus Water pour, How do you feel, and Life balance on Today', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -20,13 +20,15 @@ describe('TodayView, SkillsView, WellnessView, and NightCheckInModal', () => {
     );
 
     const list = screen.getByTestId('habits-tracker-list');
-    expect(within(list).getByText(/Body & Fuel/i)).toBeInTheDocument();
-    expect(within(list).getByText(/Study & Craft/i)).toBeInTheDocument();
-    expect(within(list).getByText(/Mind & Focus/i)).toBeInTheDocument();
-    expect(within(list).getByText(/Min 3\.0 L/i)).toBeInTheDocument();
-    expect(within(list).getByText(/Min 6\.0 hours/i)).toBeInTheDocument();
-    expect(within(list).getByText(/Min 10 pages/i)).toBeInTheDocument();
-    expect(within(list).getByText(/Max 1 hour/i)).toBeInTheDocument();
+    expect(list.querySelectorAll('[data-habit-id]')).toHaveLength(9);
+    // 20 weeks x 7 days = 140 contribution squares per habit
+    expect(screen.getByTestId('habit-squares-gym').querySelectorAll('[data-square-date]')).toHaveLength(140);
+    expect(screen.getByTestId('habit-squares-water').querySelectorAll('[data-square-date]')).toHaveLength(140);
+
+    // Animated Water Glass, How do you feel?, and Life balance directly on Today
+    expect(screen.getByRole('button', { name: /Pour \+0\.5L/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /How do you feel\?/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Life balance/i })).toBeInTheDocument();
 
     // Direct + and - right on Drink water row without opening a separate drawer
     fireEvent.click(screen.getByRole('button', { name: /Increase Drink water/i }));
@@ -39,7 +41,6 @@ describe('TodayView, SkillsView, WellnessView, and NightCheckInModal', () => {
     const phonePlus = within(list).getByRole('button', { name: /add 15m phone/i });
     for (let i = 0; i < 5; i++) fireEvent.click(phonePlus);
     expect(within(list).getByText(/Limit Exceeded/i)).toBeInTheDocument();
-    // Subtract back directly on the row
     fireEvent.click(within(list).getByRole('button', { name: /subtract 15m phone/i }));
     expect(within(list).queryByText(/Limit Exceeded/i)).not.toBeInTheDocument();
 
@@ -51,22 +52,35 @@ describe('TodayView, SkillsView, WellnessView, and NightCheckInModal', () => {
     expect(screen.queryByRole('heading', { name: /Adjust Gym workout/i })).not.toBeInTheDocument();
   });
 
-  it('keeps Skills simple: add multiple skills with no categories or focus timer, and tick them off', () => {
+  it('unifies Bookshelf (add books + tick finished) and Skills to Master (add + tick, no categories or focus timer) in LibrarySkillsView', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
-        <SkillsView />
+        <LibrarySkillsView />
       </WorkspaceProvider>
     );
 
+    expect(screen.getByTestId('wooden-bookshelf')).toBeInTheDocument();
     expect(screen.queryByText(/Tech & Engineering/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Focus timer/i)).not.toBeInTheDocument();
 
-    const input = screen.getByLabelText(/New skill name/i);
-    fireEvent.change(input, { target: { value: 'TypeScript' } });
-    fireEvent.submit(input.closest('form')!);
-    fireEvent.change(input, { target: { value: 'Public Speaking' } });
-    fireEvent.submit(input.closest('form')!);
+    // Add books onto the bookshelf and tick Atomic Habits finished
+    const bookInput = screen.getByLabelText(/New book title/i);
+    fireEvent.change(bookInput, { target: { value: 'Atomic Habits' } });
+    fireEvent.submit(bookInput.closest('form')!);
+    fireEvent.change(bookInput, { target: { value: 'Deep Work' } });
+    fireEvent.submit(bookInput.closest('form')!);
+
+    expect(screen.getByText(/0 finished · 2 books on shelf/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Mark Atomic Habits finished/i }));
+    expect(screen.getByText(/1 finished · 2 books on shelf/i)).toBeInTheDocument();
+
+    // Add and tick skills right below on the same page
+    const skillInput = screen.getByLabelText(/New skill name/i);
+    fireEvent.change(skillInput, { target: { value: 'TypeScript' } });
+    fireEvent.submit(skillInput.closest('form')!);
+    fireEvent.change(skillInput, { target: { value: 'Deep Learning' } });
+    fireEvent.submit(skillInput.closest('form')!);
 
     expect(screen.getByText('0 of 2 completed')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Toggle skill TypeScript/i }));

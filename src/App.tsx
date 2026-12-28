@@ -7,13 +7,12 @@ import { WorkspaceProvider } from './context/WorkspaceContext';
 import { CalendarView } from './features/calendar/CalendarView';
 import { GoalsView } from './features/goals/GoalsView';
 import { JournalView } from './features/journal/JournalView';
-import { LibraryView } from './features/library/LibraryView';
+import { LibrarySkillsView } from './features/library/LibrarySkillsView';
 import { MoneyView } from './features/money/MoneyView';
 import { ProgressView } from './features/progress/ProgressView';
 import { SundayResetView } from './features/reset/SundayResetView';
 import { YearInReviewView } from './features/review/YearInReviewView';
 import { SettingsView } from './features/settings/SettingsView';
-import { SkillsView } from './features/skills/SkillsView';
 import { SquadView } from './features/squad/SquadView';
 import { NightCheckInModal } from './features/today/NightCheckInModal';
 import { TodayView } from './features/today/TodayView';
@@ -88,13 +87,12 @@ function AuthenticatedWorkspace({
           />
         )}
         {activeTab === 'calendar' && <CalendarView />}
-        {activeTab === 'skills' && <SkillsView />}
+        {(activeTab === 'library' || activeTab === 'skills') && <LibrarySkillsView />}
         {activeTab === 'wellness' && <WellnessView />}
         {activeTab === 'goals' && <GoalsView />}
         {activeTab === 'progress' && <ProgressView />}
         {activeTab === 'reset' && <SundayResetView />}
         {activeTab === 'review' && <YearInReviewView />}
-        {activeTab === 'library' && <LibraryView />}
         {activeTab === 'money' && <MoneyView />}
         {activeTab === 'journal' && <JournalView />}
         {activeTab === 'squad' && <SquadView onViewToday={() => handleSelectTab('today')} />}
