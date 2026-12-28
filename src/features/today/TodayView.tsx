@@ -10,6 +10,7 @@ import {
   Flame,
   Flower2,
   GraduationCap,
+  Minus,
   Moon,
   Plus,
   SlidersHorizontal,
@@ -35,7 +36,6 @@ import {
   getDayLogSafe,
   isCoreHabitMet,
 } from '../../lib/scoring';
-import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 import type { CalendarCategory, CoreHabitId, DailyLog } from '../../types/domain';
 import { CheckInPanel } from './CheckInPanel';
 import { SleepDial24, type SleepWeekDay } from './SleepDial24';
@@ -47,34 +47,44 @@ interface TodayViewProps {
   onOpenLibrary: () => void;
 }
 
-interface QuickTapResult {
+interface ActionResult {
   chipLabel: string;
   undoPatch: Partial<DailyLog>;
   crossedGoal: boolean;
 }
 
-interface PastelHabitDescriptor {
+type HabitGroupId = 'body' | 'study' | 'mind';
+
+interface HabitRowDescriptor {
   id: CoreHabitId;
+  group: HabitGroupId;
+  kind: 'stepper' | 'toggle' | 'phone';
   title: string;
   rule: string;
   valueLabel: string;
-  tapHint: string;
+  stepLabel?: string;
   pct: number;
   met: boolean;
   warn?: boolean;
+  canDecrement?: boolean;
   bgVar: string;
   inkVar: string;
   icon: typeof Droplets;
-  onQuickTap: () => QuickTapResult;
+  onIncrement: () => ActionResult;
+  onDecrement?: () => ActionResult;
 }
 
+const HABIT_GROUPS: Array<{ id: HabitGroupId; label: string }> = [
+  { id: 'body', label: 'Body & Fuel' },
+  { id: 'study', label: 'Study & Craft' },
+  { id: 'mind', label: 'Mind & Focus' },
+];
+
 const SPARKLE_VECTORS: Array<{ x: number; y: number; color: string }> = [
-  { x: 22, y: -18, color: '#5cb88a' },
-  { x: -22, y: -14, color: '#f3b74d' },
-  { x: 26, y: 8, color: '#6cb2e0' },
-  { x: -20, y: 16, color: '#e086a0' },
-  { x: 6, y: -26, color: '#b48ee0' },
-  { x: -6, y: 22, color: '#5cb88a' },
+  { x: 18, y: -14, color: '#5cb88a' },
+  { x: -18, y: -12, color: '#f3b74d' },
+  { x: 22, y: 6, color: '#6cb2e0' },
+  { x: -16, y: 12, color: '#e086a0' },
 ];
 
 function parseTimeToMin(val: string): number {
@@ -105,7 +115,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
 
   // At most ONE inline adjust drawer open at a time (calm-consumer-ui-design)
   const [editingHabit, setEditingHabit] = useState<CoreHabitId | null>(null);
-  const [tileBurst, setTileBurst] = useState<{
+  const [rowBurst, setRowBurst] = useState<{
     id: CoreHabitId;
     key: number;
     label: string;
@@ -128,7 +138,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     target: 1,
   });
 
-  // Quick inline Schedule block form (mirrors Cobalt OS 00:05-00:06)
+  // Quick inline Schedule block form
   const [blockTitle, setBlockTitle] = useState('');
   const [blockStart, setBlockStart] = useState('09:00');
   const [blockEnd, setBlockEnd] = useState('10:00');
@@ -161,7 +171,6 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     [todayEval.volumeScore, yesterdayEval.volumeScore]
   );
 
-  // Real last-7-night sleep series for SleepDial24 M-T-W-T-F-S-S glowing bars
   const sleepWeekNights: SleepWeekDay[] = useMemo(() => {
     const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     return getLastNDates(selectedDate, 7, 0).map((dStr) => {
@@ -190,7 +199,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
       ? 'Trail lanterns'
       : activeTheme === 'plum-gold'
         ? 'Daily rituals'
-        : 'Habit garden';
+        : 'Daily tracker';
 
   const waterMet = isCoreHabitMet(log, 'water');
   const sleepMet = isCoreHabitMet(log, 'sleep');
@@ -203,19 +212,22 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
 
   const skills = activeData.skills;
 
-  const habitTiles: PastelHabitDescriptor[] = [
+  const habitRows: HabitRowDescriptor[] = [
     {
       id: 'water',
+      group: 'body',
+      kind: 'stepper',
       title: 'Drink water',
       rule: 'Min 3.0 L',
       valueLabel: `${log.waterL} / 3.0 L`,
-      tapHint: '+0.5L',
+      stepLabel: '0.5L',
       pct: Math.min(100, (log.waterL / THRESHOLDS.waterL) * 100),
       met: waterMet,
+      canDecrement: log.waterL > 0,
       bgVar: 'var(--tile-water-bg)',
       inkVar: 'var(--tile-water-ink)',
       icon: Droplets,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.waterL;
         const nextL = Number((prev + 0.5).toFixed(1));
         updateDayLog(selectedDate, { waterL: nextL });
@@ -223,19 +235,26 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
         return { chipLabel: '+0.5L', undoPatch: { waterL: prev }, crossedGoal };
       },
+      onDecrement: () => {
+        const prev = log.waterL;
+        const nextL = Math.max(0, Number((prev - 0.5).toFixed(1)));
+        updateDayLog(selectedDate, { waterL: nextL });
+        return { chipLabel: '-0.5L', undoPatch: { waterL: prev }, crossedGoal: false };
+      },
     },
     {
       id: 'gym',
+      group: 'body',
+      kind: 'toggle',
       title: 'Gym workout',
       rule: log.gymSplit ? log.gymSplit : 'Daily movement',
-      valueLabel: log.gymDone ? 'Done today' : 'Tap to mark',
-      tapHint: log.gymDone ? 'Done' : 'Mark done',
+      valueLabel: log.gymDone ? 'Done today' : 'Not yet',
       pct: log.gymDone ? 100 : 0,
       met: log.gymDone,
       bgVar: 'var(--tile-gym-bg)',
       inkVar: 'var(--tile-gym-ink)',
       icon: Dumbbell,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.gymDone;
         const next = !prev;
         updateDayLog(selectedDate, { gymDone: next });
@@ -245,16 +264,17 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     },
     {
       id: 'nutrition',
+      group: 'body',
+      kind: 'toggle',
       title: 'Nutrition',
       rule: 'Clean meals',
-      valueLabel: log.nutritionDone ? 'Done today' : 'Tap to mark',
-      tapHint: log.nutritionDone ? 'Done' : 'Mark done',
+      valueLabel: log.nutritionDone ? 'Done today' : 'Not yet',
       pct: log.nutritionDone ? 100 : 0,
       met: log.nutritionDone,
       bgVar: 'var(--tile-nutrition-bg)',
       inkVar: 'var(--tile-nutrition-ink)',
       icon: Utensils,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.nutritionDone;
         const next = !prev;
         updateDayLog(selectedDate, { nutritionDone: next });
@@ -264,16 +284,19 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     },
     {
       id: 'sleep',
+      group: 'body',
+      kind: 'stepper',
       title: 'Sleep',
       rule: 'Min 6.0 hours',
       valueLabel: `${log.sleepHours} / 6.0 h`,
-      tapHint: '+0.5h',
+      stepLabel: '0.5h',
       pct: Math.min(100, (log.sleepHours / THRESHOLDS.sleepHours) * 100),
       met: sleepMet,
+      canDecrement: log.sleepHours > 0,
       bgVar: 'var(--tile-sleep-bg)',
       inkVar: 'var(--tile-sleep-ink)',
       icon: Moon,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.sleepHours;
         const next = Math.min(24, prev + 0.5);
         updateDayLog(selectedDate, { sleepHours: next });
@@ -281,19 +304,28 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
         return { chipLabel: '+0.5h', undoPatch: { sleepHours: prev }, crossedGoal };
       },
+      onDecrement: () => {
+        const prev = log.sleepHours;
+        const next = Math.max(0, prev - 0.5);
+        updateDayLog(selectedDate, { sleepHours: next });
+        return { chipLabel: '-0.5h', undoPatch: { sleepHours: prev }, crossedGoal: false };
+      },
     },
     {
       id: 'college',
+      group: 'study',
+      kind: 'stepper',
       title: 'College study',
       rule: 'Min 1h',
       valueLabel: `${formatMinsToHm(log.collegeMin)} / 1h`,
-      tapHint: '+15m',
+      stepLabel: '15m',
       pct: Math.min(100, (log.collegeMin / THRESHOLDS.collegeMin) * 100),
       met: collegeMet,
+      canDecrement: log.collegeMin > 0,
       bgVar: 'var(--tile-college-bg)',
       inkVar: 'var(--tile-college-ink)',
       icon: GraduationCap,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.collegeMin;
         const next = prev + 15;
         updateDayLog(selectedDate, { collegeMin: next });
@@ -301,19 +333,28 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
         return { chipLabel: '+15m', undoPatch: { collegeMin: prev }, crossedGoal };
       },
+      onDecrement: () => {
+        const prev = log.collegeMin;
+        const next = Math.max(0, prev - 15);
+        updateDayLog(selectedDate, { collegeMin: next });
+        return { chipLabel: '-15m', undoPatch: { collegeMin: prev }, crossedGoal: false };
+      },
     },
     {
       id: 'extra',
+      group: 'study',
+      kind: 'stepper',
       title: 'Extra learning',
       rule: 'Min 3h',
       valueLabel: `${formatMinsToHm(log.extraMin)} / 3h`,
-      tapHint: '+15m',
+      stepLabel: '15m',
       pct: Math.min(100, (log.extraMin / THRESHOLDS.extraMin) * 100),
       met: extraMet,
+      canDecrement: log.extraMin > 0,
       bgVar: 'var(--tile-extra-bg)',
       inkVar: 'var(--tile-extra-ink)',
       icon: Cpu,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.extraMin;
         const next = prev + 15;
         updateDayLog(selectedDate, { extraMin: next });
@@ -321,19 +362,28 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
         return { chipLabel: '+15m', undoPatch: { extraMin: prev }, crossedGoal };
       },
+      onDecrement: () => {
+        const prev = log.extraMin;
+        const next = Math.max(0, prev - 15);
+        updateDayLog(selectedDate, { extraMin: next });
+        return { chipLabel: '-15m', undoPatch: { extraMin: prev }, crossedGoal: false };
+      },
     },
     {
       id: 'reading',
+      group: 'study',
+      kind: 'stepper',
       title: 'Reading books',
       rule: 'Min 10 pages',
       valueLabel: `${log.readingPages} / 10 pg`,
-      tapHint: '+5 pg',
+      stepLabel: '5 pg',
       pct: Math.min(100, (log.readingPages / THRESHOLDS.readingPages) * 100),
       met: readingMet,
+      canDecrement: log.readingPages > 0,
       bgVar: 'var(--tile-reading-bg)',
       inkVar: 'var(--tile-reading-ink)',
       icon: BookMarked,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.readingPages;
         const next = prev + 5;
         updateDayLog(selectedDate, { readingPages: next });
@@ -341,19 +391,28 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
         return { chipLabel: '+5 pg', undoPatch: { readingPages: prev }, crossedGoal };
       },
+      onDecrement: () => {
+        const prev = log.readingPages;
+        const next = Math.max(0, prev - 5);
+        updateDayLog(selectedDate, { readingPages: next });
+        return { chipLabel: '-5 pg', undoPatch: { readingPages: prev }, crossedGoal: false };
+      },
     },
     {
       id: 'meditation',
+      group: 'mind',
+      kind: 'stepper',
       title: 'Meditation',
       rule: 'Min 10m',
       valueLabel: `${log.meditationMin} / 10m`,
-      tapHint: '+5m',
+      stepLabel: '5m',
       pct: Math.min(100, (log.meditationMin / THRESHOLDS.meditationMin) * 100),
       met: medMet,
+      canDecrement: log.meditationMin > 0,
       bgVar: 'var(--tile-meditate-bg)',
       inkVar: 'var(--tile-meditate-ink)',
       icon: Brain,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prev = log.meditationMin;
         const next = prev + 5;
         updateDayLog(selectedDate, { meditationMin: next });
@@ -361,61 +420,72 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
         return { chipLabel: '+5m', undoPatch: { meditationMin: prev }, crossedGoal };
       },
+      onDecrement: () => {
+        const prev = log.meditationMin;
+        const next = Math.max(0, prev - 5);
+        updateDayLog(selectedDate, { meditationMin: next });
+        return { chipLabel: '-5m', undoPatch: { meditationMin: prev }, crossedGoal: false };
+      },
     },
     {
       id: 'phone',
+      group: 'mind',
+      kind: 'phone',
       title: 'Phone limit',
       rule: 'Max 1 hour',
       valueLabel: phoneExceeded
         ? `${formatMinsToHm(log.phoneMin)} · Limit Exceeded`
         : log.phoneLogged
           ? `${formatMinsToHm(log.phoneMin)} · Under 1h`
-          : 'Tap to log ≤1h',
-      tapHint: log.phoneLogged ? '+15m' : 'Confirm ≤1h',
+          : 'Not logged yet',
+      stepLabel: '15m',
       pct: phoneMet ? 100 : phoneExceeded ? 100 : 0,
       met: phoneMet,
       warn: phoneExceeded,
+      canDecrement: log.phoneLogged && log.phoneMin > 0,
       bgVar: 'var(--tile-phone-bg)',
       inkVar: 'var(--tile-phone-ink)',
       icon: Smartphone,
-      onQuickTap: () => {
+      onIncrement: () => {
         const prevLogged = log.phoneLogged;
         const prevMin = log.phoneMin;
-        if (!prevLogged) {
-          updateDayLog(selectedDate, { phoneLogged: true, phoneMin: 0 });
-          playChime('tick', myProfile.soundMuted);
-          return {
-            chipLabel: '≤1h confirmed',
-            undoPatch: { phoneLogged: false, phoneMin: prevMin },
-            crossedGoal: true,
-          };
-        }
         const next = prevMin + 15;
         updateDayLog(selectedDate, { phoneLogged: true, phoneMin: next });
         if (next > THRESHOLDS.phoneMaxMin) playChime('warn', myProfile.soundMuted);
         return {
           chipLabel: '+15m',
           undoPatch: { phoneLogged: prevLogged, phoneMin: prevMin },
-          crossedGoal: false,
+          crossedGoal: !prevLogged && next <= THRESHOLDS.phoneMaxMin,
+        };
+      },
+      onDecrement: () => {
+        const prevLogged = log.phoneLogged;
+        const prevMin = log.phoneMin;
+        const next = Math.max(0, prevMin - 15);
+        updateDayLog(selectedDate, { phoneLogged: true, phoneMin: next });
+        return {
+          chipLabel: '-15m',
+          undoPatch: { phoneLogged: prevLogged, phoneMin: prevMin },
+          crossedGoal: prevMin > THRESHOLDS.phoneMaxMin && next <= THRESHOLDS.phoneMaxMin,
         };
       },
     },
   ];
 
-  const triggerQuickTap = (tile: PastelHabitDescriptor) => {
+  const runHabitAction = (row: HabitRowDescriptor, fn: () => ActionResult) => {
     if (isReadOnly) return;
-    const res = tile.onQuickTap();
-    setTileBurst({
-      id: tile.id,
+    const res = fn();
+    setRowBurst({
+      id: row.id,
       key: Date.now() + Math.random(),
       label: res.chipLabel,
       celebrated: res.crossedGoal,
     });
     if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
-    burstTimerRef.current = window.setTimeout(() => setTileBurst(null), 920);
+    burstTimerRef.current = window.setTimeout(() => setRowBurst(null), 900);
 
     setLastUndo({
-      label: `${tile.title} · ${res.chipLabel}`,
+      label: `${row.title} · ${res.chipLabel}`,
       dateStr: selectedDate,
       patch: res.undoPatch,
     });
@@ -430,18 +500,13 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
   };
 
-  const addTaskText = (text: string) => {
-    if (isReadOnly || !text.trim()) return;
-    updateDayLog(selectedDate, (cur) => ({
-      ...cur,
-      tasks: [...cur.tasks, { id: makeUuid(), text: text.trim(), done: false }],
-    }));
-  };
-
   const handleAddTask = (e: FormEvent) => {
     e.preventDefault();
-    if (!newTaskText.trim()) return;
-    addTaskText(newTaskText);
+    if (isReadOnly || !newTaskText.trim()) return;
+    updateDayLog(selectedDate, (cur) => ({
+      ...cur,
+      tasks: [...cur.tasks, { id: makeUuid(), text: newTaskText.trim(), done: false }],
+    }));
     setNewTaskText('');
   };
 
@@ -463,7 +528,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     playChime('tick', myProfile.soundMuted);
   };
 
-  const editingDescriptor = editingHabit ? habitTiles.find((h) => h.id === editingHabit) ?? null : null;
+  const editingDescriptor = editingHabit ? habitRows.find((h) => h.id === editingHabit) ?? null : null;
 
   return (
     <div className="space-y-5">
@@ -485,17 +550,17 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
         onSelectDate={setSelectedDate}
       />
 
-      {/* CLEAN 2-COLUMN ORGANIZED WORKSPACE (LEFT: HABITS + TASKS + SCHEDULE | RIGHT: CHECK IN + SLEEP + THIS WEEK) */}
+      {/* CLEAN 2-COLUMN WORKSPACE (LEFT: GROUPED TRACKER ROWS + TASKS + SCHEDULE | RIGHT: CHECK IN + SLEEP + THIS WEEK) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT 7 COLS */}
         <div className="lg:col-span-7 space-y-5">
-          {/* 1. 9 CORE HABITS — 3x3 COMPACT FROSTED 3D GLASS TILES */}
+          {/* 1. CALM GROUPED HORIZONTAL HABIT TRACKER (ZERO 9-BOX SQUARE WALL, DIRECT - / + ON EVERY ROW) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
                 <h2 className="font-editorial text-2xl font-semibold leading-tight">{habitSectionHeading}</h2>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  {todayEval.metCount} of {todayEval.totalCore} done · Tap any card to log, or tap sliders to fine-tune
+                  {todayEval.metCount} of {todayEval.totalCore} done · Direct − / + controls right on each row
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -533,20 +598,20 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
               style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               aria-label={`${todayEval.metCount} of ${todayEval.totalCore} habits completed`}
             >
-              {habitTiles.map((tile) => (
+              {habitRows.map((row) => (
                 <div
-                  key={`pip-${tile.id}`}
-                  title={`${tile.title}: ${tile.met ? 'Done' : tile.valueLabel}`}
+                  key={`pip-${row.id}`}
+                  title={`${row.title}: ${row.met ? 'Done' : row.valueLabel}`}
                   className="flex items-center justify-center flex-1"
                 >
                   <span
                     className={`w-6 h-6 rounded-full flex items-center justify-center transition-all duration-300 ${
-                      tile.met ? 'met-pop' : ''
+                      row.met ? 'met-pop' : ''
                     }`}
                     style={
-                      tile.met
+                      row.met
                         ? {
-                            background: activeTheme === 'summit' ? 'rgba(235, 166, 78, 0.2)' : 'var(--success-soft)',
+                            background: activeTheme === 'summit' ? 'rgba(232, 164, 74, 0.2)' : 'var(--success-soft)',
                             color: activeTheme === 'summit' ? '#f5b85b' : 'var(--success)',
                           }
                         : {
@@ -557,7 +622,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                     }
                   >
                     {activeTheme === 'summit' ? (
-                      <Flame className={`w-3.5 h-3.5 ${tile.met ? 'lantern-glow' : ''}`} />
+                      <Flame className={`w-3.5 h-3.5 ${row.met ? 'lantern-glow' : ''}`} />
                     ) : activeTheme === 'plum-gold' ? (
                       <Sparkles className="w-3.5 h-3.5" />
                     ) : (
@@ -568,177 +633,285 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
               ))}
             </div>
 
-            <div
-              data-testid="habits-bento-grid"
-              className="grid grid-cols-2 sm:grid-cols-3 gap-3"
-            >
-              {habitTiles.map((tile, idx) => {
-                const Icon = tile.icon;
-                const isOpen = editingHabit === tile.id;
-                const activeBurst = tileBurst?.id === tile.id ? tileBurst : null;
-                const tileStyle = {
-                  '--tile-bg': tile.bgVar,
-                  '--tile-ink': tile.inkVar,
-                  '--tile-i': idx,
-                } as CSSProperties;
-
-                return (
-                  <article
-                    key={tile.id}
-                    data-met={String(tile.met)}
-                    data-selected={String(isOpen)}
-                    style={tileStyle}
-                    onPointerMove={(e) => applyCardTilt3D(e, 6.5)}
-                    onPointerLeave={resetCardTilt3D}
-                    onClick={() => {
-                      if (!isReadOnly) triggerQuickTap(tile);
-                    }}
-                    className={`pastel-habit-tile p-3.5 flex flex-col justify-between gap-2.5 min-h-[140px] ${
-                      isReadOnly ? '' : 'cursor-pointer select-none'
-                    } ${activeBurst?.celebrated ? 'tile-celebrate' : ''}`}
-                  >
-                    {activeBurst && (
-                      <span
-                        key={activeBurst.key}
-                        aria-hidden="true"
-                        className="float-reward-chip"
-                        style={{
-                          background: tile.warn
-                            ? 'var(--danger)'
-                            : activeBurst.celebrated
-                              ? 'var(--success)'
-                              : tile.inkVar,
-                          color: '#ffffff',
-                        }}
-                      >
-                        {activeBurst.label}
-                      </span>
-                    )}
-
-                    {activeBurst?.celebrated && (
-                      <span key={`sp-${activeBurst.key}`} aria-hidden="true" className="sparkle-burst">
+            {/* Unified Calm Grouped List Card — 3 Natural Sections (Body, Study, Mind) */}
+            <SurfaceCard className="rounded-[24px] p-3.5 sm:p-5 space-y-5">
+              <div data-testid="habits-tracker-list" className="space-y-5">
+                {HABIT_GROUPS.map((grp) => {
+                  const rows = habitRows.filter((r) => r.group === grp.id);
+                  const grpDone = rows.filter((r) => r.met).length;
+                  return (
+                    <div key={grp.id} className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
                         <span
-                          className="golden-ring-burst absolute left-0 top-0 w-10 h-10 rounded-full border-2"
-                          style={{ borderColor: activeTheme === 'summit' ? '#f5b85b' : 'var(--success)' }}
-                        />
-                        {SPARKLE_VECTORS.map((v, sIdx) => (
-                          <span
-                            key={sIdx}
-                            className="sparkle-dot"
-                            style={
-                              {
-                                '--sx': `${v.x}px`,
-                                '--sy': `${v.y}px`,
-                                background: v.color,
-                              } as CSSProperties
-                            }
-                          />
-                        ))}
-                      </span>
-                    )}
-
-                    <div className="flex items-start justify-between gap-1.5 relative z-10">
-                      <div
-                        className="depth-3d-mid w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 shadow-sm border"
-                        style={{
-                          background: 'var(--tile-badge-bg)',
-                          borderColor: `color-mix(in srgb, ${tile.inkVar} 20%, transparent)`,
-                          color: tile.inkVar,
-                        }}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </div>
-
-                      <div className="flex items-center gap-1 depth-3d-mid">
-                        <button
-                          type="button"
-                          aria-label={`Adjust ${tile.title}`}
-                          aria-expanded={isOpen}
-                          aria-controls={isOpen ? 'habit-inline-editor' : undefined}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingHabit((cur) => (cur === tile.id ? null : tile.id));
-                          }}
-                          className="tactile-btn w-8 h-8 rounded-full flex items-center justify-center opacity-80 hover:opacity-100 border"
-                          style={{
-                            background: isOpen ? 'var(--accent)' : 'var(--tile-ctrl-bg)',
-                            borderColor: isOpen
-                              ? 'var(--accent)'
-                              : `color-mix(in srgb, ${tile.inkVar} 22%, transparent)`,
-                            color: isOpen ? 'var(--accent-ink)' : tile.inkVar,
-                          }}
-                          title={`Fine-tune ${tile.title}`}
+                          className="text-[10px] font-bold uppercase tracking-[0.16em]"
+                          style={{ color: 'var(--text-muted)' }}
                         >
-                          <SlidersHorizontal className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isReadOnly}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            triggerQuickTap(tile);
-                          }}
-                          aria-label={`Log ${tile.title}`}
-                          className={`tactile-btn w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-65 ${tile.met ? 'met-pop' : ''}`}
-                          style={
-                            tile.warn
-                              ? { background: 'var(--danger)', color: '#ffffff' }
-                              : tile.met
-                                ? { background: 'var(--success)', color: '#ffffff' }
-                                : {
-                                    background: 'var(--tile-ctrl-bg)',
-                                    border: `1.5px solid color-mix(in srgb, ${tile.inkVar} 42%, transparent)`,
-                                    color: tile.inkVar,
-                                  }
-                          }
-                        >
-                          {tile.met ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="text-left min-h-[40px] flex flex-col justify-center space-y-0.5 relative z-10">
-                      <p className="text-[13.5px] font-semibold leading-snug">{tile.title}</p>
-                      <p
-                        className="text-[11px] font-medium tabular-nums truncate"
-                        style={{ color: tile.warn ? 'var(--danger)' : tile.inkVar }}
-                      >
-                        {tile.valueLabel}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1 relative z-10">
-                      <div
-                        className="w-full h-1.5 rounded-full overflow-hidden"
-                        style={{ background: 'var(--tile-track-bg)' }}
-                      >
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${tile.pct}%`,
-                            background: tile.warn
-                              ? 'var(--danger)'
-                              : tile.met
-                                ? 'var(--success)'
-                                : tile.inkVar,
-                            transition: 'width 0.45s var(--ease-spring)',
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        <span>{tile.rule}</span>
-                        <span className="font-semibold" style={{ color: tile.inkVar }}>
-                          {tile.tapHint}
+                          {grp.label}
+                        </span>
+                        <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                          {grpDone}/{rows.length}
                         </span>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
 
-            {/* SINGLE INLINE ADJUST DRAWER — ONLY 1 OPEN AT A TIME */}
+                      <div className="space-y-2">
+                        {rows.map((row) => {
+                          const Icon = row.icon;
+                          const isOpen = editingHabit === row.id;
+                          const activeBurst = rowBurst?.id === row.id ? rowBurst : null;
+
+                          return (
+                            <div
+                              key={row.id}
+                              data-habit-id={row.id}
+                              data-met={String(row.met)}
+                              className="relative rounded-2xl border px-3 sm:px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition-colors"
+                              style={{
+                                background: row.met
+                                  ? 'color-mix(in srgb, var(--success) 7%, var(--bg-elevated))'
+                                  : isOpen
+                                    ? 'var(--accent-soft)'
+                                    : 'var(--bg-elevated)',
+                                borderColor: row.warn
+                                  ? 'var(--danger)'
+                                  : row.met
+                                    ? 'color-mix(in srgb, var(--success) 38%, transparent)'
+                                    : isOpen
+                                      ? 'var(--accent)'
+                                      : 'var(--border-subtle)',
+                              }}
+                            >
+                              {activeBurst && (
+                                <span
+                                  key={activeBurst.key}
+                                  aria-hidden="true"
+                                  className="float-reward-chip"
+                                  style={{
+                                    background: row.warn
+                                      ? 'var(--danger)'
+                                      : activeBurst.celebrated
+                                        ? 'var(--success)'
+                                        : row.inkVar,
+                                    color: '#ffffff',
+                                  }}
+                                >
+                                  {activeBurst.label}
+                                </span>
+                              )}
+
+                              {activeBurst?.celebrated && (
+                                <span key={`sp-${activeBurst.key}`} aria-hidden="true" className="sparkle-burst">
+                                  {SPARKLE_VECTORS.map((v, sIdx) => (
+                                    <span
+                                      key={sIdx}
+                                      className="sparkle-dot"
+                                      style={
+                                        {
+                                          '--sx': `${v.x}px`,
+                                          '--sy': `${v.y}px`,
+                                          background: v.color,
+                                        } as CSSProperties
+                                      }
+                                    />
+                                  ))}
+                                </span>
+                              )}
+
+                              {/* Left: Soft Tinted Icon + Title + Inline Bar */}
+                              <div className="flex items-center gap-3 flex-1 min-w-[170px]">
+                                <span
+                                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                  style={{ background: row.bgVar, color: row.inkVar }}
+                                >
+                                  <Icon className="w-4 h-4" />
+                                </span>
+
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <span className="text-[13.5px] font-semibold truncate">{row.title}</span>
+                                    <span
+                                      className="text-[11px] font-medium tabular-nums shrink-0"
+                                      style={{ color: row.warn ? 'var(--danger)' : row.met ? 'var(--success)' : 'var(--text-muted)' }}
+                                    >
+                                      {row.valueLabel}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <div
+                                      className="flex-1 h-1.5 rounded-full overflow-hidden"
+                                      style={{ background: 'var(--bg-surface)' }}
+                                    >
+                                      <div
+                                        className="h-full rounded-full"
+                                        style={{
+                                          width: `${row.pct}%`,
+                                          background: row.warn
+                                            ? 'var(--danger)'
+                                            : row.met
+                                              ? 'var(--success)'
+                                              : row.inkVar,
+                                          transition: 'width 0.4s var(--ease-spring)',
+                                        }}
+                                      />
+                                    </div>
+                                    <span className="text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
+                                      {row.rule}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Right: Direct Inline - / + Controls (or 1-Tap Toggle) + Quiet Details */}
+                              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                {row.kind === 'toggle' && (
+                                  <button
+                                    type="button"
+                                    disabled={isReadOnly}
+                                    aria-label={`Log ${row.title}`}
+                                    onClick={() => runHabitAction(row, row.onIncrement)}
+                                    className={`tactile-btn h-9 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border disabled:opacity-55 ${
+                                      row.met ? 'met-pop' : ''
+                                    }`}
+                                    style={
+                                      row.met
+                                        ? { background: 'var(--success)', borderColor: 'var(--success)', color: '#ffffff' }
+                                        : { background: 'var(--bg-surface)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }
+                                    }
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    {row.met ? 'Done' : 'Mark'}
+                                  </button>
+                                )}
+
+                                {row.kind === 'stepper' && (
+                                  <div
+                                    className="inline-flex items-center rounded-full border p-0.5"
+                                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                                  >
+                                    <button
+                                      type="button"
+                                      disabled={isReadOnly || !row.canDecrement}
+                                      aria-label={`Decrease ${row.title}`}
+                                      onClick={() => row.onDecrement && runHabitAction(row, row.onDecrement)}
+                                      className="tactile-btn w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-35"
+                                      style={{ color: 'var(--text-primary)' }}
+                                    >
+                                      <Minus className="w-3.5 h-3.5" />
+                                    </button>
+                                    <span
+                                      className="px-1.5 text-[10px] font-semibold tabular-nums select-none"
+                                      style={{ color: 'var(--text-muted)' }}
+                                    >
+                                      {row.stepLabel}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={isReadOnly}
+                                      aria-label={`Increase ${row.title}`}
+                                      onClick={() => runHabitAction(row, row.onIncrement)}
+                                      className="tactile-btn w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-45"
+                                      style={{
+                                        background: row.met ? 'var(--success)' : 'var(--accent)',
+                                        color: row.met ? '#ffffff' : 'var(--accent-ink)',
+                                      }}
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+
+                                {row.kind === 'phone' && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    {!log.phoneLogged && (
+                                      <button
+                                        type="button"
+                                        disabled={isReadOnly}
+                                        aria-label="Confirm phone under 1 hour"
+                                        onClick={() =>
+                                          runHabitAction(row, () => {
+                                            updateDayLog(selectedDate, { phoneLogged: true, phoneMin: 0 });
+                                            playChime('tick', myProfile.soundMuted);
+                                            return {
+                                              chipLabel: '≤1h ok',
+                                              undoPatch: { phoneLogged: false, phoneMin: 0 },
+                                              crossedGoal: true,
+                                            };
+                                          })
+                                        }
+                                        className="tactile-btn h-8 px-2.5 rounded-full text-[11px] font-semibold border disabled:opacity-50"
+                                        style={{
+                                          background: 'var(--success-soft)',
+                                          borderColor: 'var(--success)',
+                                          color: 'var(--success)',
+                                        }}
+                                      >
+                                        ≤1h
+                                      </button>
+                                    )}
+                                    <div
+                                      className="inline-flex items-center rounded-full border p-0.5"
+                                      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                                    >
+                                      <button
+                                        type="button"
+                                        disabled={isReadOnly || !row.canDecrement}
+                                        aria-label="Subtract 15m phone"
+                                        onClick={() => row.onDecrement && runHabitAction(row, row.onDecrement)}
+                                        className="tactile-btn w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-35"
+                                        style={{ color: 'var(--text-primary)' }}
+                                      >
+                                        <Minus className="w-3.5 h-3.5" />
+                                      </button>
+                                      <span
+                                        className="px-1.5 text-[10px] font-semibold tabular-nums select-none"
+                                        style={{ color: 'var(--text-muted)' }}
+                                      >
+                                        15m
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={isReadOnly}
+                                        aria-label="Add 15m phone"
+                                        onClick={() => runHabitAction(row, row.onIncrement)}
+                                        className="tactile-btn w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-45"
+                                        style={{
+                                          background: row.warn ? 'var(--danger)' : 'var(--bg-elevated)',
+                                          color: row.warn ? '#ffffff' : 'var(--text-primary)',
+                                        }}
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <button
+                                  type="button"
+                                  aria-label={`Adjust ${row.title}`}
+                                  aria-expanded={isOpen}
+                                  aria-controls={isOpen ? 'habit-inline-editor' : undefined}
+                                  onClick={() => setEditingHabit((cur) => (cur === row.id ? null : row.id))}
+                                  className="tactile-btn w-8 h-8 rounded-full flex items-center justify-center border"
+                                  style={
+                                    isOpen
+                                      ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' }
+                                      : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                                  }
+                                  title={`Notes & exact details for ${row.title}`}
+                                >
+                                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SurfaceCard>
+
+            {/* SINGLE INLINE DETAILS DRAWER — ONLY WHEN NOTES / SPLITS / EXACT TYPED INPUT NEEDED */}
             {editingDescriptor && (
               <div
                 id="habit-inline-editor"
@@ -769,16 +942,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
 
                   {editingHabit === 'water' && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={() => updateDayLog(selectedDate, { waterL: Math.max(0, Number((log.waterL - 0.5).toFixed(1))) })}
-                        className="tactile-btn px-3 py-2 rounded-xl text-xs font-semibold"
-                        style={{ background: 'var(--bg-elevated)' }}
-                      >
-                        -0.5L
-                      </button>
+                      <label htmlFor="exact-water-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        Exact liters:
+                      </label>
                       <input
+                        id="exact-water-input"
                         type="number"
                         inputMode="decimal"
                         aria-label="Water liters"
@@ -790,15 +958,6 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
                         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       />
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={() => updateDayLog(selectedDate, { waterL: Number((log.waterL + 0.5).toFixed(1)) })}
-                        className="tactile-btn px-3 py-2 rounded-xl text-xs font-semibold"
-                        style={{ background: 'var(--water-btn)', color: '#fff' }}
-                      >
-                        +0.5L
-                      </button>
                     </div>
                   )}
 
@@ -846,16 +1005,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
 
                   {editingHabit === 'sleep' && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={() => updateDayLog(selectedDate, { sleepHours: Math.max(0, log.sleepHours - 0.5) })}
-                        className="tactile-btn px-3 py-2 rounded-xl text-xs font-semibold"
-                        style={{ background: 'var(--bg-elevated)' }}
-                      >
-                        -0.5h
-                      </button>
+                      <label htmlFor="exact-sleep-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        Exact hours:
+                      </label>
                       <input
+                        id="exact-sleep-input"
                         type="number"
                         inputMode="decimal"
                         aria-label="Sleep hours"
@@ -868,38 +1022,17 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
                         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       />
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={() => updateDayLog(selectedDate, { sleepHours: Math.min(24, log.sleepHours + 0.5) })}
-                        className="tactile-btn px-3 py-2 rounded-xl text-xs font-semibold"
-                        style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-                      >
-                        +0.5h
-                      </button>
                     </div>
                   )}
 
                   {editingHabit === 'college' && (
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        {[-15, 15, 30, 60].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() => updateDayLog(selectedDate, { collegeMin: Math.max(0, log.collegeMin + d) })}
-                            className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
-                            style={
-                              d > 0
-                                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                                : { background: 'var(--bg-elevated)' }
-                            }
-                          >
-                            {d > 0 ? `+${d}m` : `${d}m`}
-                          </button>
-                        ))}
+                        <label htmlFor="exact-college-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                          Exact minutes:
+                        </label>
                         <input
+                          id="exact-college-input"
                           type="number"
                           inputMode="numeric"
                           aria-label="College minutes"
@@ -925,23 +1058,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                   {editingHabit === 'extra' && (
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        {[-15, 15, 30, 60].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() => updateDayLog(selectedDate, { extraMin: Math.max(0, log.extraMin + d) })}
-                            className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
-                            style={
-                              d > 0
-                                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                                : { background: 'var(--bg-elevated)' }
-                            }
-                          >
-                            {d > 0 ? `+${d}m` : `${d}m`}
-                          </button>
-                        ))}
+                        <label htmlFor="exact-extra-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                          Exact minutes:
+                        </label>
                         <input
+                          id="exact-extra-input"
                           type="number"
                           inputMode="numeric"
                           aria-label="Extra learning minutes"
@@ -984,23 +1105,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                   {editingHabit === 'reading' && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        {[-5, -1, 1, 5, 10].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() => updateDayLog(selectedDate, { readingPages: Math.max(0, log.readingPages + d) })}
-                            className="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold"
-                            style={
-                              d > 0
-                                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                                : { background: 'var(--bg-elevated)' }
-                            }
-                          >
-                            {d > 0 ? `+${d}` : d}
-                          </button>
-                        ))}
+                        <label htmlFor="exact-reading-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                          Exact pages:
+                        </label>
                         <input
+                          id="exact-reading-input"
                           type="number"
                           inputMode="numeric"
                           aria-label="Reading pages"
@@ -1025,23 +1134,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
 
                   {editingHabit === 'meditation' && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {[-5, 5, 10, 15].map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          disabled={isReadOnly}
-                          onClick={() => updateDayLog(selectedDate, { meditationMin: Math.max(0, log.meditationMin + d) })}
-                          className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
-                          style={
-                            d > 0
-                              ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                              : { background: 'var(--bg-elevated)' }
-                          }
-                        >
-                          {d > 0 ? `+${d}m` : `${d}m`}
-                        </button>
-                      ))}
+                      <label htmlFor="exact-med-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        Exact minutes:
+                      </label>
                       <input
+                        id="exact-med-input"
                         type="number"
                         inputMode="numeric"
                         aria-label="Meditation minutes"
@@ -1059,32 +1156,6 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        aria-label="Subtract 15m phone"
-                        disabled={isReadOnly}
-                        onClick={() =>
-                          updateDayLog(selectedDate, { phoneLogged: true, phoneMin: Math.max(0, log.phoneMin - 15) })
-                        }
-                        className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
-                        style={{ background: 'var(--bg-elevated)' }}
-                      >
-                        -15m
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Add 15m phone"
-                        disabled={isReadOnly}
-                        onClick={() => {
-                          const next = log.phoneMin + 15;
-                          updateDayLog(selectedDate, { phoneLogged: true, phoneMin: next });
-                          if (next > THRESHOLDS.phoneMaxMin) playChime('warn', myProfile.soundMuted);
-                        }}
-                        className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
-                        style={{ background: 'var(--bg-elevated)' }}
-                      >
-                        +15m
-                      </button>
-                      <button
-                        type="button"
                         disabled={isReadOnly}
                         onClick={() => {
                           updateDayLog(selectedDate, { phoneLogged: true, phoneMin: 0 });
@@ -1093,7 +1164,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
                         style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
                       >
-                        Confirm Under 1h (0m)
+                        Reset to Under 1h (0m)
                       </button>
                     </div>
                   )}
@@ -1102,7 +1173,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
             )}
           </section>
 
-          {/* 2. TASKS CARD (Cobalt OS 00:05-00:06) */}
+          {/* 2. TASKS CARD */}
           <SurfaceCard bento tileIndex={3} className="p-5 rounded-[24px] space-y-3.5">
             <div className="flex items-center justify-between gap-2 relative z-10">
               <div>
@@ -1333,7 +1404,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
             )}
           </SurfaceCard>
 
-          {/* 3. SCHEDULE BLOCKS CARD (Cobalt OS 00:05-00:06 — synced to Calendar) */}
+          {/* 3. SCHEDULE BLOCKS CARD */}
           <SurfaceCard bento tileIndex={4} className="p-5 rounded-[24px] space-y-3.5">
             <div className="flex items-center justify-between gap-2 relative z-10">
               <div className="flex items-center gap-2">

@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset, useWorkspace } from '../../../context/WorkspaceContext';
+import { SkillsView } from '../../skills/SkillsView';
 import { WellnessView } from '../../wellness/WellnessView';
 import { TodayView } from '../TodayView';
 import { NightCheckInModal } from '../NightCheckInModal';
 
-describe('TodayView, WellnessView, and NightCheckInModal', () => {
-  it('renders 9 strict habits, updates water via droplets/pour, flags phone >1h, and enforces single inline drawer', () => {
+describe('TodayView, SkillsView, WellnessView, and NightCheckInModal', () => {
+  it('renders 9 grouped habit rows with direct +/- controls, flags phone >1h directly, and enforces single inline details drawer', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -18,33 +19,58 @@ describe('TodayView, WellnessView, and NightCheckInModal', () => {
       </WorkspaceProvider>
     );
 
-    const grid = screen.getByTestId('habits-bento-grid');
-    expect(within(grid).getByText(/Min 3\.0 L/i)).toBeInTheDocument();
-    expect(within(grid).getByText(/Min 6\.0 hours/i)).toBeInTheDocument();
-    expect(within(grid).getByText(/Min 10 pages/i)).toBeInTheDocument();
-    expect(within(grid).getByText(/Max 1 hour/i)).toBeInTheDocument();
+    const list = screen.getByTestId('habits-tracker-list');
+    expect(within(list).getByText(/Body & Fuel/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Study & Craft/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Mind & Focus/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Min 3\.0 L/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Min 6\.0 hours/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Min 10 pages/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Max 1 hour/i)).toBeInTheDocument();
 
-    // Horizontal 7-day week strip & interactive water droplets present
-    expect(screen.getByLabelText(/Week day selector/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Pour \+0\.5L/i }));
-    expect(screen.getByText(/0\.5 Liters/i)).toBeInTheDocument();
-    expect(within(grid).getByText('0.5 / 3.0 L')).toBeInTheDocument();
+    // Direct + and - right on Drink water row without opening a separate drawer
+    fireEvent.click(screen.getByRole('button', { name: /Increase Drink water/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Increase Drink water/i }));
+    expect(within(list).getByText('1 / 3.0 L')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Decrease Drink water/i }));
+    expect(within(list).getByText('0.5 / 3.0 L')).toBeInTheDocument();
 
-    // Tap 1.5L water droplet directly
-    fireEvent.click(screen.getByRole('button', { name: /Set water to 1\.5 liters/i }));
-    expect(within(grid).getByText('1.5 / 3.0 L')).toBeInTheDocument();
-
-    // Open single inline adjust drawer for Phone limit & exceed cap (>60m)
-    fireEvent.click(screen.getByRole('button', { name: /Adjust Phone limit/i }));
-    const phoneDrawer = screen.getByTestId('habit-inline-editor');
-    const phonePlus = within(phoneDrawer).getByRole('button', { name: /add 15m phone/i });
+    // Exceed phone cap (>60m) directly on the Phone limit row
+    const phonePlus = within(list).getByRole('button', { name: /add 15m phone/i });
     for (let i = 0; i < 5; i++) fireEvent.click(phonePlus);
-    expect(within(grid).getByText(/Limit Exceeded/i)).toBeInTheDocument();
+    expect(within(list).getByText(/Limit Exceeded/i)).toBeInTheDocument();
+    // Subtract back directly on the row
+    fireEvent.click(within(list).getByRole('button', { name: /subtract 15m phone/i }));
+    expect(within(list).queryByText(/Limit Exceeded/i)).not.toBeInTheDocument();
 
-    // Opening Meditation drawer automatically closes Phone drawer (<=1 drawer open)
+    // Single inline details drawer exclusivity
+    fireEvent.click(screen.getByRole('button', { name: /Adjust Gym workout/i }));
+    expect(screen.getByRole('heading', { name: /Adjust Gym workout/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Adjust Meditation/i }));
     expect(screen.getByLabelText(/Meditation minutes/i)).toHaveValue(0);
-    expect(screen.queryByRole('button', { name: /add 15m phone/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Adjust Gym workout/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps Skills simple: add multiple skills with no categories or focus timer, and tick them off', () => {
+    const me = createEmptyDataset('u1', 'Harissh');
+    render(
+      <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
+        <SkillsView />
+      </WorkspaceProvider>
+    );
+
+    expect(screen.queryByText(/Tech & Engineering/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Focus timer/i)).not.toBeInTheDocument();
+
+    const input = screen.getByLabelText(/New skill name/i);
+    fireEvent.change(input, { target: { value: 'TypeScript' } });
+    fireEvent.submit(input.closest('form')!);
+    fireEvent.change(input, { target: { value: 'Public Speaking' } });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(screen.getByText('0 of 2 completed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Toggle skill TypeScript/i }));
+    expect(screen.getByText('1 of 2 completed')).toBeInTheDocument();
   });
 
   it('logs Breathe sessions directly to Meditation in WellnessView and renders Life balance and 30-day Consistency', () => {

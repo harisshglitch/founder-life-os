@@ -44,7 +44,7 @@ const TOP_NAV_ITEMS: Array<{
   icon: typeof Sun;
 }> = [
   { id: 'today', label: 'Today', matchTabs: ['today'], icon: Sun },
-  { id: 'skills', label: 'Work', matchTabs: ['skills'], icon: Cpu },
+  { id: 'skills', label: 'Skills', matchTabs: ['skills'], icon: Cpu },
   { id: 'calendar', label: 'Calendar', matchTabs: ['calendar'], icon: CalendarDays },
   {
     id: 'wellness',
@@ -414,7 +414,7 @@ export function AppShell({
         {(
           [
             { id: 'today', label: 'Today', icon: Sun },
-            { id: 'skills', label: 'Work', icon: Cpu },
+            { id: 'skills', label: 'Skills', icon: Cpu },
             { id: 'wellness', label: 'Wellness', icon: Heart },
             { id: 'squad', label: 'Squad', icon: Users },
           ] as Array<{ id: NavTab; label: string; icon: typeof Sun }>

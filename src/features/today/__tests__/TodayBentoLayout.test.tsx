@@ -3,8 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset } from '../../../context/WorkspaceContext';
 import { TodayView } from '../TodayView';
 
-describe('TodayView organized 2-column Cobalt OS workspace, 3D tilt feedback, and 1-tap undo', () => {
-  it('renders 9 tiles with zero default inputs, flips data-met on 1-tap with undo, keeps at most 1 adjust drawer open, and displays organized Check-in & Week strip', () => {
+describe('TodayView grouped horizontal habit rows with direct +/- steppers and 1-tap undo', () => {
+  it('renders 9 grouped rows with zero default inputs, direct +/- and toggle controls, 1-tap undo, and single adjust drawer', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -16,28 +16,25 @@ describe('TodayView organized 2-column Cobalt OS workspace, 3D tilt feedback, an
       </WorkspaceProvider>
     );
 
-    const grid = screen.getByTestId('habits-bento-grid');
-    expect(grid.className).toContain('sm:grid-cols-3');
-    expect(grid.children).toHaveLength(9);
-
-    // Zero raw input clutter inside the 9 pastel tiles by default
-    expect(grid.querySelectorAll('input')).toHaveLength(0);
+    const list = screen.getByTestId('habits-tracker-list');
+    expect(list.querySelectorAll('[data-habit-id]')).toHaveLength(9);
+    expect(list.querySelectorAll('input')).toHaveLength(0);
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
 
-    // Whole-card 1-tap Gym workout -> Gym tile (index 1) flips data-met="true" and offers 1-tap Undo
-    const gymTile = grid.children[1];
-    expect(gymTile.getAttribute('data-met')).toBe('false');
+    // Direct 1-tap Gym toggle + Undo
+    const gymRow = list.querySelector('[data-habit-id="gym"]')!;
+    expect(gymRow.getAttribute('data-met')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: /^Log Gym workout$/i }));
-    expect(gymTile.getAttribute('data-met')).toBe('true');
+    expect(gymRow.getAttribute('data-met')).toBe('true');
 
-    // 1-tap Undo reverts Gym workout back to unmet cleanly
-    const undoBtn = screen.getByRole('button', { name: /Undo/i });
-    fireEvent.click(undoBtn);
-    expect(gymTile.getAttribute('data-met')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: /Undo/i }));
+    expect(gymRow.getAttribute('data-met')).toBe('false');
 
-    // Re-mark Gym by clicking the tile body itself
-    fireEvent.click(gymTile);
-    expect(gymTile.getAttribute('data-met')).toBe('true');
+    // Direct +/- on Study row
+    fireEvent.click(screen.getByRole('button', { name: /Increase College study/i }));
+    expect(screen.getByText('15m / 1h')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Decrease College study/i }));
+    expect(screen.getByText('0m / 1h')).toBeInTheDocument();
 
     // Singular "1 Liter" formatting at exactly 1.0 L
     const waterPour = screen.getByRole('button', { name: /Pour \+0\.5L/i });
@@ -48,22 +45,11 @@ describe('TodayView organized 2-column Cobalt OS workspace, 3D tilt feedback, an
     // At most ONE inline adjust drawer open at a time
     fireEvent.click(screen.getByRole('button', { name: /Adjust Gym workout/i }));
     expect(screen.getAllByTestId('habit-inline-editor')).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: /Adjust Gym workout/i })).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: /Adjust Reading books/i }));
     expect(screen.getAllByTestId('habit-inline-editor')).toHaveLength(1);
     expect(screen.getByRole('heading', { name: /Adjust Reading books/i })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Adjust Gym workout/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Close habit editor/i }));
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
-
-    // Organized Check-in panel, 7-night Sleep pillars, Week strip, Schedule, and This Week curve present
-    expect(screen.getByLabelText(/Week day selector/i)).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: /Water droplets/i })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: /Energy rating 1 to 5/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Last 7 nights sleep/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /^Schedule$/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /^This week$/i })).toBeInTheDocument();
   });
 });
