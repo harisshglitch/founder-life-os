@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { parseDateStr } from '../../lib/dates';
 import {
@@ -18,6 +18,12 @@ export function ProgressView() {
   const initialD = parseDateStr(selectedDate);
   const [matrixMonth, setMatrixMonth] = useState(() => initialD.getMonth());
   const [matrixYear, setMatrixYear] = useState(() => initialD.getFullYear());
+
+  useEffect(() => {
+    const d = parseDateStr(selectedDate);
+    setMatrixMonth(d.getMonth());
+    setMatrixYear(d.getFullYear());
+  }, [selectedDate]);
 
   const todayEval = useMemo(
     () => evaluateDay(getDayLogSafe(activeData.logsByDate, selectedDate)),

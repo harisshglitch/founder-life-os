@@ -43,10 +43,13 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || (e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'TEXTAREA')) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const isInteractiveTarget =
+        tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (e.key === 'ArrowRight' || (e.key === 'Enter' && !isInteractiveTarget)) {
         e.preventDefault();
         setStep((s) => Math.min(10, s + 1));
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         setStep((s) => Math.max(0, s - 1));
       }

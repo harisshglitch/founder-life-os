@@ -261,9 +261,13 @@ export function GoalsView() {
                       e.preventDefault();
                       const text = (stepDrafts[g.id] || '').trim();
                       if (!text) return;
+                      const nextSteps = [...g.nextSteps, { id: makeUuid(), text, done: false }];
+                      const pct = Math.round((nextSteps.filter((x) => x.done).length / nextSteps.length) * 100);
                       upsertGoal({
                         ...g,
-                        nextSteps: [...g.nextSteps, { id: makeUuid(), text, done: false }],
+                        nextSteps,
+                        progressPct: pct,
+                        status: pct >= 100 ? 'completed' : 'active',
                       });
                       setStepDrafts((prev) => ({ ...prev, [g.id]: '' }));
                     }}

@@ -396,8 +396,11 @@ export function SquadView({ onViewToday }: SquadViewProps) {
                 <button
                   type="button"
                   onClick={() => {
-                    const url = typeof window !== 'undefined' ? window.location.origin : '';
-                    const msg = `Join our 3-Founder Life OS squad! Open ${url} and create your Username + Password account (Squad Code: ${squad.code})`;
+                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                    const isLocal = /localhost|127\.0\.0\.1|0\.0\.0\.0/.test(origin);
+                    const msg = isLocal
+                      ? `Join our 3-Founder Life OS squad! Enter Squad Code: ${squad.code}`
+                      : `Join our 3-Founder Life OS squad! Open ${origin} and enter Squad Code: ${squad.code}`;
                     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
                   }}
                   className="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"

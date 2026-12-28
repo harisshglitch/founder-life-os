@@ -429,7 +429,7 @@ export function computeYearInReview(
 
 export type SquadComparisonRange = 7 | 14 | 30 | 90;
 
-export const FOUNDER_CURVE_COLORS = ['#2f855a', '#c05621', '#4c51bf'] as const;
+export const FOUNDER_CURVE_COLORS = ['#28b47b', '#f07c3e', '#7668f0'] as const;
 
 export interface FounderCurvePoint {
   date: string;

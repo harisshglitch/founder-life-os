@@ -78,8 +78,10 @@ export function MoneyView() {
     if (isReadOnly) return;
     const amt = Number(entryForm.amount);
     if (!Number.isFinite(amt) || amt <= 0) return;
+    // Save inside the currently viewed month if the user browsed away from selectedDate's month
+    const entryDate = selectedDate.startsWith(monthPrefix) ? selectedDate : `${monthPrefix}-01`;
     addMoneyEntry({
-      entryDate: selectedDate,
+      entryDate,
       entryType: entryForm.entryType,
       amount: Number(amt.toFixed(2)),
       category: entryForm.category,
