@@ -61,7 +61,8 @@ html[data-theme='meadow'] {
   --glass-card-border: rgba(45, 98, 68, 0.24);
   --glass-card-shadow: 0 14px 28px rgba(32, 64, 46, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.88);
   --glass-stroke: rgba(45, 98, 68, 0.3);
-  --grid-sq-empty: rgba(34, 48, 39, 0.085);
+  --grid-sq-empty: rgba(34, 48, 39, 0.065);
+  --grid-sq-border: rgba(34, 48, 39, 0.22);
 
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: linear(
@@ -138,7 +139,8 @@ html[data-theme='blush'] {
   --glass-card-border: rgba(145, 63, 89, 0.25);
   --glass-card-shadow: 0 14px 28px rgba(102, 46, 65, 0.15), inset 0 1px 1px rgba(255, 255, 255, 0.9);
   --glass-stroke: rgba(145, 63, 89, 0.32);
-  --grid-sq-empty: rgba(138, 62, 86, 0.095);
+  --grid-sq-empty: rgba(138, 62, 86, 0.07);
+  --grid-sq-border: rgba(138, 62, 86, 0.24);
 
   accent-color: #913f59;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -202,7 +204,8 @@ html[data-theme='summit'] {
   --glass-card-border: rgba(210, 228, 250, 0.26);
   --glass-card-shadow: 0 14px 30px rgba(4, 10, 22, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.3);
   --glass-stroke: rgba(235, 218, 196, 0.36);
-  --grid-sq-empty: rgba(255, 255, 255, 0.075);
+  --grid-sq-empty: rgba(255, 255, 255, 0.065);
+  --grid-sq-border: rgba(186, 210, 238, 0.22);
 
   accent-color: #eba64e;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -266,7 +269,8 @@ html[data-theme='plum-gold'] {
   --glass-card-border: rgba(235, 212, 184, 0.26);
   --glass-card-shadow: 0 14px 30px rgba(8, 4, 8, 0.46), inset 0 1px 1px rgba(255, 245, 230, 0.26);
   --glass-stroke: rgba(235, 212, 184, 0.36);
-  --grid-sq-empty: rgba(255, 245, 230, 0.08);
+  --grid-sq-empty: rgba(255, 245, 230, 0.07);
+  --grid-sq-border: rgba(235, 212, 184, 0.24);
 
   accent-color: #e6d3b3;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -656,6 +660,10 @@ html[data-theme='plum-gold'] .card-3d::after,
     animation: pitcherPourTilt 1.05s var(--ease-smooth) forwards;
   }
 
+  .pitcher-rest-float {
+    animation: pitcherRestHover 3.6s ease-in-out infinite;
+  }
+
   .curved-stream-anim {
     stroke-dasharray: 140;
     stroke-dashoffset: 140;
@@ -852,20 +860,26 @@ html[data-theme='plum-gold'] .card-3d::after,
 
 @keyframes pitcherPourTilt {
   0% {
-    opacity: 0;
-    transform: translate(18px, -10px) rotate(0deg) scale(0.88);
+    transform: translate(0, 0) rotate(-14deg) scale(1);
   }
-  20% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(-42deg) scale(1);
+  22% {
+    transform: translate(-5px, 3px) rotate(-48deg) scale(1.03);
   }
-  72% {
-    opacity: 1;
-    transform: translate(-2px, 2px) rotate(-46deg) scale(1);
+  74% {
+    transform: translate(-6px, 4px) rotate(-52deg) scale(1.03);
   }
   100% {
-    opacity: 0;
-    transform: translate(14px, -12px) rotate(-10deg) scale(0.9);
+    transform: translate(0, 0) rotate(-14deg) scale(1);
+  }
+}
+
+@keyframes pitcherRestHover {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-14deg);
+  }
+  50% {
+    transform: translate(0, -3px) rotate(-17deg);
   }
 }
 

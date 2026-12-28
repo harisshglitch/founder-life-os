@@ -7,7 +7,7 @@ import { TodayView } from '../TodayView';
 import { NightCheckInModal } from '../NightCheckInModal';
 
 describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', () => {
-  it('renders 9 GridHabits square-grid rows with direct +/- controls, plus Water pour, How do you feel, and Life balance on Today', () => {
+  it('renders Drink water cup card first, compact 8 habit rows with direct +/- controls, crystal-clear HabitSquareBoard, How do you feel, and Life balance on Today', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -20,22 +20,28 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     );
 
     const list = screen.getByTestId('habits-tracker-list');
-    expect(list.querySelectorAll('[data-habit-id]')).toHaveLength(9);
-    // 20 weeks x 7 days = 140 contribution squares per habit
-    expect(screen.getByTestId('habit-squares-gym').querySelectorAll('[data-square-date]')).toHaveLength(140);
-    expect(screen.getByTestId('habit-squares-water').querySelectorAll('[data-square-date]')).toHaveLength(140);
+    const habitEls = list.querySelectorAll('[data-habit-id]');
+    expect(habitEls).toHaveLength(9);
+    // Drink water cup card is the very first habit item
+    expect(habitEls[0].getAttribute('data-habit-id')).toBe('water');
+
+    // Crystal-clear 14-week Habit Square Board (14 x 7 = 98 boxes) with explicit legend
+    const squareBoard = screen.getByTestId('habit-square-board-grid');
+    expect(squareBoard.querySelectorAll('[data-square-date]')).toHaveLength(98);
+    expect(screen.getByText('Not done')).toBeInTheDocument();
+    expect(screen.getByText('Goal met')).toBeInTheDocument();
 
     // Animated Water Glass, How do you feel?, and Life balance directly on Today
-    expect(screen.getByRole('button', { name: /Pour \+0\.5L/i })).toBeInTheDocument();
+    const pourBtn = within(list).getByRole('button', { name: /Pour \+0\.5L/i });
     expect(screen.getByRole('heading', { name: /How do you feel\?/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Life balance/i })).toBeInTheDocument();
 
-    // Direct + and - right on Drink water row without opening a separate drawer
-    fireEvent.click(screen.getByRole('button', { name: /Increase Drink water/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Increase Drink water/i }));
-    expect(within(list).getByText('1 / 3.0 L')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Decrease Drink water/i }));
-    expect(within(list).getByText('0.5 / 3.0 L')).toBeInTheDocument();
+    // Direct Pour +0.5L and Decrease right inside Drink water card
+    fireEvent.click(pourBtn);
+    fireEvent.click(pourBtn);
+    expect(within(list).getByText(/1 Liter \/ 3\.0 L/i)).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: /Decrease Drink water/i }));
+    expect(within(list).getByText(/0\.5 Liters \/ 3\.0 L/i)).toBeInTheDocument();
 
     // Exceed phone cap (>60m) directly on the Phone limit row
     const phonePlus = within(list).getByRole('button', { name: /add 15m phone/i });
@@ -64,7 +70,6 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     expect(screen.queryByText(/Tech & Engineering/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Focus timer/i)).not.toBeInTheDocument();
 
-    // Add books onto the bookshelf and tick Atomic Habits finished
     const bookInput = screen.getByLabelText(/New book title/i);
     fireEvent.change(bookInput, { target: { value: 'Atomic Habits' } });
     fireEvent.submit(bookInput.closest('form')!);
@@ -75,7 +80,6 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     fireEvent.click(screen.getByRole('button', { name: /Mark Atomic Habits finished/i }));
     expect(screen.getByText(/1 finished · 2 books on shelf/i)).toBeInTheDocument();
 
-    // Add and tick skills right below on the same page
     const skillInput = screen.getByLabelText(/New skill name/i);
     fireEvent.change(skillInput, { target: { value: 'TypeScript' } });
     fireEvent.submit(skillInput.closest('form')!);

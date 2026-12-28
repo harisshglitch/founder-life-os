@@ -76,7 +76,7 @@ export function LivingHeroBanner({
     <section
       onPointerMove={applyHeroParallax}
       onPointerLeave={resetHeroParallax}
-      className="hero-3d-stage relative overflow-hidden rounded-[26px] border min-h-[158px] sm:min-h-[172px] flex flex-col justify-between"
+      className="hero-3d-stage relative overflow-hidden rounded-[24px] border min-h-[126px] sm:min-h-[140px] flex flex-col justify-between"
       style={{
         background: skyGradient,
         borderColor: 'var(--border-subtle)',
@@ -277,7 +277,7 @@ export function LivingHeroBanner({
       </svg>
 
       {/* Simple, Calm Foreground Copy — Zero Visual Clutter */}
-      <div className="relative z-10 px-6 pt-5 pb-12 sm:px-7 sm:pt-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="relative z-10 px-5 pt-4 pb-8 sm:px-7 sm:pt-5 flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h1
             className="font-editorial text-2xl sm:text-[34px] leading-tight font-medium tracking-tight"
