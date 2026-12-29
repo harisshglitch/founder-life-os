@@ -1,8 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Check,
   Copy,
   Eye,
+  Link2,
   LogOut,
   Minus,
   Share2,
@@ -17,6 +19,7 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { copyTextReliably, playChime } from '../../lib/audio';
 import { CORE_HABITS_META } from '../../lib/constants';
+import { buildSquadInviteUrl } from '../../lib/inviteLinks';
 import {
   computeSquadComparison,
   type SquadComparisonRange,
@@ -47,6 +50,12 @@ export function SquadView({ onViewToday }: SquadViewProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const inviteInfo = useMemo(
+    () => (squad ? buildSquadInviteUrl(squad.code) : null),
+    [squad]
+  );
 
   const memberIds = useMemo(() => {
     const others = squadMembers
@@ -368,45 +377,87 @@ export function SquadView({ onViewToday }: SquadViewProps) {
             <h2 className="font-editorial text-xl font-semibold">Your Squad Code</h2>
           </div>
 
-          {squad ? (
+          {squad && inviteInfo ? (
             <>
               <div
-                className="p-4 rounded-2xl text-center space-y-1.5 border"
+                className="p-4 rounded-2xl text-center space-y-2 border"
                 style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
               >
                 <p className="font-mono-num text-2xl font-bold tracking-[0.26em]" style={{ color: 'var(--accent)' }}>
                   {squad.code}
                 </p>
+                <p
+                  data-testid="squad-invite-url"
+                  className="text-[11px] font-mono-num break-all px-2.5 py-1.5 rounded-lg border"
+                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                >
+                  {inviteInfo.url}
+                </p>
                 <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {memberIds.length} / 3 seats filled · New founder signups auto-join this squad
+                  {memberIds.length} / 3 seats filled · Opening this link auto-links your friend into an open seat
                 </p>
               </div>
+
+              {inviteInfo.isLocalOnly && (
+                <div
+                  role="note"
+                  className="p-3 rounded-xl border text-[11px] flex items-start gap-2 leading-relaxed"
+                  style={{
+                    background: 'color-mix(in srgb, var(--warning) 10%, var(--bg-elevated))',
+                    borderColor: 'color-mix(in srgb, var(--warning) 40%, var(--border-subtle))',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--warning)' }} />
+                  <span>
+                    Currently running on <strong>localhost</strong>, which only opens on this computer. Publish online (Netlify or GitHub Pages) to get a public HTTPS link your friends can open on any laptop or phone.
+                  </span>
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await copyTextReliably(inviteInfo.url);
+                    playChime('tick', myProfile.soundMuted);
+                    setCopiedLink(true);
+                    window.setTimeout(() => setCopiedLink(false), 2200);
+                    showToast(
+                      inviteInfo.isLocalOnly
+                        ? 'Copied localhost link — deploy online so friends can open it.'
+                        : 'Invite link copied! Send it to your friends.'
+                    );
+                  }}
+                  className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  {copiedLink ? 'Link Copied' : 'Copy Invite Link'}
+                </button>
                 <button
                   type="button"
                   onClick={async () => {
                     await copyTextReliably(squad.code);
                     showToast(`Copied Squad Code ${squad.code}`);
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
-                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                  className="py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
                   <Copy className="w-3.5 h-3.5" /> Copy Code
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-                    const isLocal = /localhost|127\.0\.0\.1|0\.0\.0\.0/.test(origin);
-                    const msg = isLocal
+                    const msg = inviteInfo.isLocalOnly
                       ? `Join our 3-Founder Life OS squad! Enter Squad Code: ${squad.code}`
-                      : `Join our 3-Founder Life OS squad! Open ${origin} and enter Squad Code: ${squad.code}`;
+                      : `Join our 3-Founder Life OS squad on laptop or phone: ${inviteInfo.url} (Squad Code: ${squad.code})`;
                     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
+                  className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  <Share2 className="w-3.5 h-3.5" /> Invite via WhatsApp
+                  <Share2 className="w-3.5 h-3.5" /> Share via WhatsApp
                 </button>
               </div>
             </>

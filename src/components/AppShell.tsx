@@ -4,11 +4,13 @@ import {
   BookMarked,
   BookOpen,
   CalendarDays,
+  Check,
   ChevronDown,
   Cloud,
   Eye,
   HardDrive,
   Heart,
+  Link2,
   LogOut,
   Menu,
   Plus,
@@ -25,7 +27,9 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { copyTextReliably, playChime } from '../lib/audio';
 import { getLastNDates } from '../lib/dates';
+import { buildSquadInviteUrl } from '../lib/inviteLinks';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
 import type { NavTab, ThemeId } from '../types/domain';
 import { Toast } from './Toast';
@@ -98,15 +102,35 @@ export function AppShell({
     myProfile,
     activeProfile,
     activeData,
+    squad,
     squadMembers,
     datasetsByUser,
     toast,
+    showToast,
     updateProfile,
   } = useWorkspace();
 
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const handleQuickCopyInviteLink = async () => {
+    if (!squad) {
+      onSelectTab('squad');
+      return;
+    }
+    const { url, isLocalOnly } = buildSquadInviteUrl(squad.code);
+    await copyTextReliably(url);
+    playChime('tick', myProfile.soundMuted);
+    setCopiedInvite(true);
+    window.setTimeout(() => setCopiedInvite(false), 2200);
+    showToast(
+      isLocalOnly
+        ? `Copied link (${squad.code}) — localhost only works on this PC until deployed online.`
+        : `Invite link copied! Share with your 2 friends to claim seats.`
+    );
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', myProfile.theme || 'meadow');
@@ -450,12 +474,22 @@ export function AppShell({
             {orderedMembers.length < 3 && (
               <button
                 type="button"
-                onClick={() => onSelectTab('squad')}
-                className="tactile-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed text-[11px]"
-                style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
+                onClick={() => void handleQuickCopyInviteLink()}
+                className="tactile-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed text-[11px] font-medium"
+                style={
+                  copiedInvite
+                    ? { borderColor: 'var(--success)', color: 'var(--success)', background: 'var(--success-soft)' }
+                    : { borderColor: 'var(--border-strong)', color: 'var(--text-primary)', background: 'var(--bg-surface)' }
+                }
               >
-                <Plus className="w-3 h-3" />
-                <span>Invite Friend</span>
+                {copiedInvite ? (
+                  <Check className="w-3 h-3" />
+                ) : squad ? (
+                  <Link2 className="w-3 h-3" />
+                ) : (
+                  <Plus className="w-3 h-3" />
+                )}
+                <span>{copiedInvite ? 'Link Copied' : squad ? 'Copy Invite Link' : 'Invite Friend'}</span>
               </button>
             )}
           </div>

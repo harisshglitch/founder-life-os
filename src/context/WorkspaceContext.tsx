@@ -41,6 +41,7 @@ import {
   weeklyTaskToRow,
 } from '../lib/dbMappers';
 import { idbRead, idbWrite } from '../lib/idbCache';
+import { clearPendingJoinCode, peekPendingJoinCode } from '../lib/inviteLinks';
 import { deterministicUuid, makeUuid, type NormalizedImportData } from '../lib/backup';
 import { supabase } from '../lib/supabase';
 import type {
@@ -1115,6 +1116,20 @@ export function WorkspaceProvider({
     },
     [refreshAll, showToast]
   );
+
+  // Automatically process ?join=SQUADCODE invite links once initial workspace hydration completes
+  useEffect(() => {
+    if (loadingData || disableCloudSync || !supabase) return;
+    const pendingCode = peekPendingJoinCode();
+    if (!pendingCode) return;
+    clearPendingJoinCode();
+    if (squad?.code === pendingCode) return;
+    void joinSquad(pendingCode).then((res) => {
+      if (!res.ok && res.error) {
+        showToast(res.error);
+      }
+    });
+  }, [disableCloudSync, joinSquad, loadingData, showToast, squad?.code]);
 
   const leaveSquad = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     if (!supabase) return { ok: false, error: 'Cloud sync unavailable.' };

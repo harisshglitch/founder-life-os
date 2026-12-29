@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, ChevronDown, Info, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Info, Sparkles, Users } from 'lucide-react';
 import { normalizeAuthIdentifier } from '../lib/authIdentifiers';
+import { peekPendingJoinCode } from '../lib/inviteLinks';
 import { SUPABASE_PROJECT_REF } from '../lib/supabase';
 import { SurfaceCard } from './SurfaceCard';
 
@@ -25,7 +26,8 @@ export function AuthGate({
   onClearMessages,
   onEnterLocalPreview,
 }: AuthGateProps) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [inviteCode] = useState<string | null>(() => peekPendingJoinCode());
+  const [mode, setMode] = useState<'login' | 'signup'>(() => (inviteCode ? 'signup' : 'login'));
   const [displayName, setDisplayName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -102,6 +104,25 @@ export function AuthGate({
             3 seats auto-link read-only with cloud memory across devices.
           </p>
         </div>
+
+        {inviteCode && (
+          <div
+            role="status"
+            className="p-3 rounded-xl border text-xs flex items-start gap-2 leading-relaxed"
+            style={{
+              background: 'var(--success-soft)',
+              borderColor: 'var(--success)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Users className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--success)' }} />
+            <span>
+              You&apos;re invited to join the 3-Founder Squad (Code:{' '}
+              <strong className="font-mono-num tracking-wider">{inviteCode}</strong>). Create your
+              Username &amp; Password below to claim your seat automatically.
+            </span>
+          </div>
+        )}
 
         {/* Sign In / Create Account Switcher */}
         <div

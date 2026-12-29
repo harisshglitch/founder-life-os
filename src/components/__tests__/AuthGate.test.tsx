@@ -68,4 +68,27 @@ describe('AuthGate', () => {
     expect(screen.getByText(/google sign-in not configured yet/i)).toBeInTheDocument();
     expect(onGoogle).not.toHaveBeenCalled();
   });
+
+  it('auto-selects Create Account and shows squad invite banner when opened with ?join=CODE', () => {
+    window.history.replaceState({}, '', '/?join=XYZ789');
+    sessionStorage.clear();
+
+    render(
+      <AuthGate
+        authError={null}
+        authNotice={null}
+        googleEnabled={false}
+        onGoogleSignIn={vi.fn()}
+        onCredentialsSignIn={vi.fn()}
+        onCredentialsSignUp={vi.fn()}
+        onClearMessages={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/XYZ789/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/display name/i)).toBeInTheDocument();
+
+    window.history.replaceState({}, '', '/');
+    sessionStorage.clear();
+  });
 });
