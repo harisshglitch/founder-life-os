@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { BookMarked, Check, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -48,6 +48,11 @@ export function LibraryView({ embedded = false }: LibraryViewProps) {
   const selectedBook: Book | null =
     books.find((b) => b.id === selectedBookId) ?? visibleBooks[0] ?? books[0] ?? null;
 
+  // Keep the "Set page" box in sync with the selected book so an untouched submit never wipes progress
+  useEffect(() => {
+    setJumpInput(selectedBook ? String(selectedBook.currentPages) : '');
+  }, [selectedBook?.id, selectedBook?.currentPages]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleAddBook = (e: FormEvent) => {
     e.preventDefault();
     if (isReadOnly || !form.title.trim()) return;
@@ -77,6 +82,14 @@ export function LibraryView({ embedded = false }: LibraryViewProps) {
   const toggleBookFinished = (book: Book) => {
     if (isReadOnly) return;
     const markingFinished = book.status !== 'finished';
+    const remaining = book.totalPages - book.currentPages;
+    // If the founder was tracking pages, finishing logs the remaining pages to today's Reading habit.
+    // Books never page-tracked (page 0) are just ticked off, so today's Reading is not inflated.
+    if (markingFinished && book.currentPages > 0 && remaining > 0) {
+      adjustBookPages(book.id, remaining, selectedDate);
+      playChime('celebrate', myProfile.soundMuted);
+      return;
+    }
     upsertBook({
       ...book,
       status: markingFinished ? 'finished' : 'reading',
@@ -458,7 +471,8 @@ export function LibraryView({ embedded = false }: LibraryViewProps) {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      const target = Math.min(selectedBook.totalPages, Math.max(0, Math.round(Number(jumpInput) || 0)));
+                      if (jumpInput.trim() === '' || !Number.isFinite(Number(jumpInput))) return;
+                      const target = Math.min(selectedBook.totalPages, Math.max(0, Math.round(Number(jumpInput))));
                       applyDelta(selectedBook, target - selectedBook.currentPages);
                     }}
                     className="flex gap-2"

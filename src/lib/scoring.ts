@@ -1,5 +1,5 @@
 import { CORE_HABITS_META, THRESHOLDS, createBlankDayLog, type CoreHabitMeta } from './constants';
-import { getLastNDates, getMonthDates, shiftDateStr } from './dates';
+import { getLastNDates, getMonthDates, shiftDateStr, todayDateStr } from './dates';
 import type { CoreHabitId, DailyLog, UserDataset } from '../types/domain';
 
 export interface DayEvaluation {
@@ -312,8 +312,19 @@ export function computeHabitStreaks(
   windowDays = 365
 ): { currentStreak: number; bestStreak: number } {
   const dates = getLastNDates(anchorDate, windowDays);
+  const today = todayDateStr();
+  let startIdx = dates.length - 1;
+  // Grant a today-grace window so an active multi-day streak does not drop to 0 every morning before today is logged
+  if (
+    startIdx >= 1 &&
+    anchorDate >= today &&
+    !isCoreHabitMet(getDayLogSafe(logsByDate, dates[startIdx]), habitId)
+  ) {
+    startIdx -= 1;
+  }
+
   let currentStreak = 0;
-  for (let i = dates.length - 1; i >= 0; i--) {
+  for (let i = startIdx; i >= 0; i--) {
     if (isCoreHabitMet(getDayLogSafe(logsByDate, dates[i]), habitId)) {
       currentStreak += 1;
     } else {
@@ -356,13 +367,20 @@ export function computeYearInReview(
   let currentStrongRun = 0;
   const monthlyAvgPcts: number[] = [];
 
+  const today = todayDateStr();
+  const currentYear = new Date().getFullYear();
+
   for (let m = 0; m < 12; m++) {
     const mDates = getMonthDates(year, m);
     let mCoreSum = 0;
+    let mDenom = 0;
     for (const d of mDates) {
       const log = getDayLogSafe(dataset.logsByDate, d);
       const ev = evaluateDay(log);
-      mCoreSum += ev.corePct;
+      if (d <= today) {
+        mCoreSum += ev.corePct;
+        mDenom += 1;
+      }
       if (ev.volumeScore > 0) {
         activeDays += 1;
         coreSum += ev.corePct;
@@ -370,7 +388,7 @@ export function computeYearInReview(
       if (ev.metCount >= 7) {
         currentStrongRun += 1;
         if (currentStrongRun > strongDayStreak) strongDayStreak = currentStrongRun;
-      } else {
+      } else if (d <= today) {
         currentStrongRun = 0;
       }
       totalWaterL += Number(log.waterL) || 0;
@@ -386,16 +404,22 @@ export function computeYearInReview(
       totalMeditationMin += Number(log.meditationMin) || 0;
       if (isCoreHabitMet(log, 'phone')) phoneUnderLimitDays += 1;
     }
-    monthlyAvgPcts.push(Math.round(mCoreSum / mDates.length));
+    monthlyAvgPcts.push(mDenom > 0 ? Math.round(mCoreSum / mDenom) : 0);
   }
 
-  const booksFinished = dataset.books.filter(
-    (b) => b.status === 'finished' && (!b.finishedAt || b.finishedAt.startsWith(yearPrefix))
-  ).length;
+  const booksFinished = dataset.books.filter((b) => {
+    if (b.status !== 'finished') return false;
+    if (b.finishedAt) return b.finishedAt.startsWith(yearPrefix);
+    if (b.createdAt) return b.createdAt.startsWith(yearPrefix);
+    return year === currentYear;
+  }).length;
 
-  const skillsMastered = dataset.skills.filter(
-    (s) => s.completed && (!s.completedAt || s.completedAt.startsWith(yearPrefix))
-  ).length;
+  const skillsMastered = dataset.skills.filter((s) => {
+    if (!s.completed) return false;
+    if (s.completedAt) return s.completedAt.startsWith(yearPrefix);
+    if (s.createdAt) return s.createdAt.startsWith(yearPrefix);
+    return year === currentYear;
+  }).length;
 
   const yearBucket = dataset.bucketListItems.filter((item) => item.year === year);
   const bucketListDone = yearBucket.filter((item) => item.completed).length;
@@ -527,9 +551,12 @@ export function computeSquadComparison(
     const trendLabel: 'Improving' | 'Declining' | 'Steady' =
       trendDelta.status === 'up' ? 'Improving' : trendDelta.status === 'down' ? 'Declining' : 'Steady';
 
-    // Consecutive strong days (metCount >= 7) ending on selectedDate
+    // Consecutive strong days (metCount >= 7) with today-grace so morning logins do not reset active streaks to 0
+    const today = todayDateStr();
+    const startOffset =
+      selectedDate >= today && evaluateDay(getDayLogSafe(logsByDate, selectedDate)).metCount < 7 ? 1 : 0;
     let strongStreak = 0;
-    for (let offset = 0; offset < 365; offset++) {
+    for (let offset = startOffset; offset < 365; offset++) {
       const d = shiftDateStr(selectedDate, -offset);
       if (evaluateDay(getDayLogSafe(logsByDate, d)).metCount >= 7) {
         strongStreak += 1;

@@ -21,10 +21,10 @@ describe('TodayView grouped horizontal habit rows with direct +/- steppers and 1
     expect(list.querySelectorAll('input')).toHaveLength(0);
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
 
-    // Direct 1-tap Gym toggle + Undo
+    // Direct 1-tap Fitness toggle + Undo
     const gymRow = list.querySelector('[data-habit-id="gym"]')!;
     expect(gymRow.getAttribute('data-met')).toBe('false');
-    fireEvent.click(screen.getByRole('button', { name: /^Log Gym workout$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Log Fitness$/i }));
     expect(gymRow.getAttribute('data-met')).toBe('true');
 
     fireEvent.click(screen.getByRole('button', { name: /Undo/i }));
@@ -43,7 +43,7 @@ describe('TodayView grouped horizontal habit rows with direct +/- steppers and 1
     expect(screen.getByText(/1 Liter\b/)).toBeInTheDocument();
 
     // At most ONE inline adjust drawer open at a time
-    fireEvent.click(screen.getByRole('button', { name: /Adjust Gym workout/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Adjust Fitness/i }));
     expect(screen.getAllByTestId('habit-inline-editor')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: /Adjust Reading books/i }));
     expect(screen.getAllByTestId('habit-inline-editor')).toHaveLength(1);

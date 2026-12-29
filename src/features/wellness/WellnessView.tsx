@@ -1,31 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { HeroGlassSculpture } from '../../components/HeroGlassSculpture';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { THRESHOLDS } from '../../lib/constants';
 import { getLastNDates } from '../../lib/dates';
 import { computeWeeklyAnalytics, evaluateDay, getDayLogSafe } from '../../lib/scoring';
-import { JournalView } from '../journal/JournalView';
-import { LibraryView } from '../library/LibraryView';
-import { SundayResetView } from '../reset/SundayResetView';
 import { BreatheWidget } from '../today/BreatheWidget';
 import { FocusTreeCard } from '../today/FocusTreeCard';
 import { MoodRatingCard } from '../today/MoodRatingCard';
 import { TodayShowcaseRow } from '../today/TodayShowcaseRow';
 import { WaterGlassCard } from '../today/WaterGlassCard';
 
-type WellnessSubTab = 'overview' | 'library' | 'journal' | 'reset';
-
 interface WellnessViewProps {
-  initialSubTab?: WellnessSubTab;
+  onOpenLibrary?: () => void;
 }
 
 /**
- * Organized Wellness & Reflection Sanctuary (Cobalt 3D OS 00:17-00:19 + SoftHour widgets).
- * Brings together Water Pitcher Glass, Focus Forest Cherry Tree, Breathe 3D Orb, Mood/Energy,
- * Life Balance, 30-Day Consistency, Wooden Library, Journal, and Sunday Reset cleanly under 1 tab.
+ * Focused Wellness sanctuary: water, focus tree, breathing, mood/energy and 30-day consistency.
+ * Library, Journal and Sunday Reset live in their own primary / More tabs (no duplicate sub-tabs).
  */
-export function WellnessView({ initialSubTab = 'overview' }: WellnessViewProps) {
+export function WellnessView({ onOpenLibrary }: WellnessViewProps) {
   const {
     activeData,
     myProfile,
@@ -34,8 +28,6 @@ export function WellnessView({ initialSubTab = 'overview' }: WellnessViewProps) 
     isReadOnly,
     updateDayLog,
   } = useWorkspace();
-
-  const [subTab, setSubTab] = useState<WellnessSubTab>(initialSubTab);
 
   const log = useMemo(
     () => getDayLogSafe(activeData.logsByDate, selectedDate),
@@ -53,108 +45,73 @@ export function WellnessView({ initialSubTab = 'overview' }: WellnessViewProps) 
 
   return (
     <div className="space-y-5">
-      {/* Floating 3D Glass Lotus Hero (00:17-00:19) */}
-      <section
-        className="surface-card rounded-[26px] px-6 py-5 flex flex-wrap items-center justify-between gap-4"
-      >
-        <div className="space-y-2">
+      <section className="surface-card rounded-[26px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
-            Routines, Recovery &amp; Reflection
+            Routines &amp; Recovery
           </p>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-tight">Wellness</h1>
-          <div
-            role="tablist"
-            aria-label="Wellness sections"
-            className="inline-flex flex-wrap gap-1 p-1 rounded-full border mt-1"
-            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-          >
-            {(
-              [
-                { id: 'overview', label: 'Sanctuary' },
-                { id: 'library', label: 'Library' },
-                { id: 'journal', label: 'Journal' },
-                { id: 'reset', label: 'Sunday Reset' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={subTab === item.id}
-                onClick={() => setSubTab(item.id)}
-                className="tactile-btn px-3.5 py-1 rounded-full text-xs font-semibold"
-                style={
-                  subTab === item.id
-                    ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                    : { color: 'var(--text-muted)' }
-                }
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Water, focus, breathing and how you feel today.
+          </p>
         </div>
-
         <HeroGlassSculpture variant="lotus" />
       </section>
 
-      {subTab === 'overview' && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <WaterGlassCard
-              waterL={log.waterL}
-              disabled={isReadOnly}
-              onChange={(nextL) => {
-                updateDayLog(selectedDate, { waterL: nextL });
-                if (nextL >= THRESHOLDS.waterL && log.waterL < THRESHOLDS.waterL) {
-                  playChime('celebrate', myProfile.soundMuted);
-                }
-              }}
-            />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <WaterGlassCard
+          waterL={log.waterL}
+          disabled={isReadOnly}
+          onChange={(nextL) => {
+            updateDayLog(selectedDate, { waterL: nextL });
+            if (nextL >= THRESHOLDS.waterL && log.waterL < THRESHOLDS.waterL) {
+              playChime('celebrate', myProfile.soundMuted);
+            }
+          }}
+        />
 
-            <FocusTreeCard avgCorePct7d={weekly.avgCorePct} xpEarned30d={xpEarned30d} />
+        <FocusTreeCard avgCorePct7d={weekly.avgCorePct} xpEarned30d={xpEarned30d} />
 
-            <BreatheWidget
-              disabled={isReadOnly}
-              onLogMinutes={(mins) => {
-                updateDayLog(selectedDate, (cur) => ({ ...cur, meditationMin: cur.meditationMin + mins }));
-                playChime('celebrate', myProfile.soundMuted);
-              }}
-            />
-          </div>
+        <BreatheWidget
+          disabled={isReadOnly}
+          onLogMinutes={(mins) => {
+            updateDayLog(selectedDate, (cur) => ({
+              ...cur,
+              meditationMin: Math.min(1440, cur.meditationMin + mins),
+            }));
+            playChime('celebrate', myProfile.soundMuted);
+          }}
+        />
+      </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-5">
-              <MoodRatingCard
-                mood={log.mood}
-                dayRating={log.dayRating}
-                dayNote={log.dayNote}
-                disabled={isReadOnly}
-                onChangeMood={(moodId) => updateDayLog(selectedDate, { mood: moodId })}
-                onChangeRating={(rating) => {
-                  updateDayLog(selectedDate, { dayRating: rating });
-                  playChime('tick', myProfile.soundMuted);
-                }}
-                onChangeNote={(dayNote) => updateDayLog(selectedDate, { dayNote })}
-              />
-            </div>
-
-            <div className="lg:col-span-7">
-              <TodayShowcaseRow
-                selectedDate={selectedDate}
-                logsByDate={activeData.logsByDate}
-                books={activeData.books}
-                onSelectDate={setSelectedDate}
-                onOpenLibrary={() => setSubTab('library')}
-              />
-            </div>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-5">
+          <MoodRatingCard
+            mood={log.mood}
+            dayRating={log.dayRating}
+            energyLevel={log.energyLevel ?? 0}
+            dayNote={log.dayNote}
+            disabled={isReadOnly}
+            onChangeMood={(moodId) => updateDayLog(selectedDate, { mood: moodId })}
+            onChangeRating={(rating) => {
+              updateDayLog(selectedDate, { dayRating: rating });
+              playChime('tick', myProfile.soundMuted);
+            }}
+            onChangeEnergy={(energyLevel) => updateDayLog(selectedDate, { energyLevel })}
+            onChangeNote={(dayNote) => updateDayLog(selectedDate, { dayNote })}
+          />
         </div>
-      )}
 
-      {subTab === 'library' && <LibraryView />}
-      {subTab === 'journal' && <JournalView />}
-      {subTab === 'reset' && <SundayResetView />}
+        <div className="lg:col-span-7">
+          <TodayShowcaseRow
+            selectedDate={selectedDate}
+            logsByDate={activeData.logsByDate}
+            books={activeData.books}
+            onSelectDate={setSelectedDate}
+            onOpenLibrary={onOpenLibrary ?? (() => undefined)}
+          />
+        </div>
+      </div>
     </div>
   );
 }

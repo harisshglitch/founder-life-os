@@ -1,4 +1,19 @@
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const WEEK_KEY_RE = /^\d{4}-W\d{2}$/;
+
+export function isValidDateStr(str: string): boolean {
+  if (!str || !DATE_RE.test(str)) return false;
+  const [y, m, d] = str.split('-').map(Number);
+  if (y < 1970 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+export function isValidISOWeekKey(wk: string): boolean {
+  if (!wk || !WEEK_KEY_RE.test(wk)) return false;
+  const weekNum = Number(wk.slice(6, 8));
+  return weekNum >= 1 && weekNum <= 53;
+}
 
 export function toDateStr(d: Date): string {
   const y = d.getFullYear();
@@ -12,7 +27,7 @@ export function todayDateStr(): string {
 }
 
 export function parseDateStr(str: string): Date {
-  if (!str || !DATE_RE.test(str)) return new Date();
+  if (!isValidDateStr(str)) return new Date();
   const [y, m, d] = str.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
@@ -57,7 +72,6 @@ export function getMondayOfISOWeek(weekKey: string): string {
   if (!match) return getWeekDatesMonSun(todayDateStr())[0];
   const year = Number(match[1]);
   const week = Number(match[2]);
-  // Jan 4 is always in ISO Week 1
   const jan4 = new Date(year, 0, 4);
   const jan4Day = jan4.getDay() || 7;
   const week1Monday = new Date(year, 0, 4 - (jan4Day - 1));
@@ -90,7 +104,7 @@ export function getLastNDates(anchorStr: string, n: number, offsetDays = 0): str
 
 export function getWeekDatesMonSun(anchorStr: string): string[] {
   const d = parseDateStr(anchorStr);
-  const dayNum = d.getDay() || 7; // Mon=1 .. Sun=7
+  const dayNum = d.getDay() || 7;
   const monday = shiftDateStr(anchorStr, -(dayNum - 1));
   return Array.from({ length: 7 }, (_, i) => shiftDateStr(monday, i));
 }
@@ -101,4 +115,26 @@ export function getTimeOfDayBucket(d: Date = new Date()): 'morning' | 'afternoon
   if (h >= 12 && h < 17) return 'afternoon';
   if (h >= 17 && h < 21) return 'evening';
   return 'night';
+}
+
+export function getSelectableYears(dateStrings: Iterable<string> = [], extraYears: number[] = []): number[] {
+  const curYear = new Date().getFullYear();
+  let minY = curYear - 2;
+  let maxY = curYear + 4;
+  for (const ds of dateStrings) {
+    const y = Number(ds.slice(0, 4));
+    if (Number.isFinite(y) && y >= 2020 && y <= 2100) {
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  for (const y of extraYears) {
+    if (Number.isFinite(y) && y >= 2020 && y <= 2100) {
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const out: number[] = [];
+  for (let y = minY; y <= maxY; y++) out.push(y);
+  return out;
 }

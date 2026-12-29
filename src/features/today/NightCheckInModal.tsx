@@ -120,7 +120,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
                 <span className="font-editorial text-3xl tabular-nums w-24">{log.waterL} L</span>
                 <button
                   type="button"
-                  onClick={() => updateDayLog(selectedDate, { waterL: Number((log.waterL + 0.5).toFixed(1)) })}
+                  onClick={() => updateDayLog(selectedDate, { waterL: Math.min(99.5, Number((log.waterL + 0.5).toFixed(1))) })}
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                 >
@@ -155,7 +155,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
           {step === 2 && (
             <>
               <Dumbbell className="w-8 h-8" style={{ color: '#c9974c' }} />
-              <h2 className="font-editorial text-xl">Gym Workout Completed?</h2>
+              <h2 className="font-editorial text-xl">Daily Fitness Completed?</h2>
               <button
                 type="button"
                 onClick={() => {
@@ -169,7 +169,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
                     : { background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }
                 }
               >
-                {log.gymDone ? 'Gym Done' : 'Mark Gym Done'}
+                {log.gymDone ? 'Fitness Done' : 'Mark Fitness Done'}
               </button>
             </>
           )}
@@ -207,20 +207,20 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => updateDayLog(selectedDate, { readingPages: Math.max(0, log.readingPages - 2) })}
+                  onClick={() => updateDayLog(selectedDate, { readingPages: Math.max(0, log.readingPages - 5) })}
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--bg-elevated)' }}
                 >
-                  -2
+                  -5
                 </button>
                 <span className="font-editorial text-3xl tabular-nums w-24">{log.readingPages} pg</span>
                 <button
                   type="button"
-                  onClick={() => updateDayLog(selectedDate, { readingPages: log.readingPages + 2 })}
+                  onClick={() => updateDayLog(selectedDate, { readingPages: log.readingPages + 5 })}
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                 >
-                  +2
+                  +5
                 </button>
               </div>
             </>
@@ -242,7 +242,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
                 <span className="font-editorial text-3xl tabular-nums w-28">{formatMinsToHm(log.collegeMin)}</span>
                 <button
                   type="button"
-                  onClick={() => updateDayLog(selectedDate, { collegeMin: log.collegeMin + 15 })}
+                  onClick={() => updateDayLog(selectedDate, { collegeMin: Math.min(1440, log.collegeMin + 15) })}
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                 >
@@ -268,7 +268,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
                 <span className="font-editorial text-3xl tabular-nums w-28">{formatMinsToHm(log.extraMin)}</span>
                 <button
                   type="button"
-                  onClick={() => updateDayLog(selectedDate, { extraMin: log.extraMin + 15 })}
+                  onClick={() => updateDayLog(selectedDate, { extraMin: Math.min(1440, log.extraMin + 15) })}
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                 >
@@ -294,7 +294,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
                 <span className="font-editorial text-3xl tabular-nums w-24">{log.meditationMin}m</span>
                 <button
                   type="button"
-                  onClick={() => updateDayLog(selectedDate, { meditationMin: log.meditationMin + 5 })}
+                  onClick={() => updateDayLog(selectedDate, { meditationMin: Math.min(1440, log.meditationMin + 5) })}
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                 >
@@ -323,7 +323,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    updateDayLog(selectedDate, { phoneLogged: true, phoneMin: log.phoneMin + 15 })
+                    updateDayLog(selectedDate, { phoneLogged: true, phoneMin: Math.min(1440, log.phoneMin + 15) })
                   }
                   className="px-4 py-2 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}

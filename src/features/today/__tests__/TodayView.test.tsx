@@ -51,11 +51,11 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     expect(within(list).queryByText(/Limit Exceeded/i)).not.toBeInTheDocument();
 
     // Single inline details drawer exclusivity
-    fireEvent.click(screen.getByRole('button', { name: /Adjust Gym workout/i }));
-    expect(screen.getByRole('heading', { name: /Adjust Gym workout/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Adjust Fitness/i }));
+    expect(screen.getByRole('heading', { name: /Adjust Fitness/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Adjust Meditation/i }));
     expect(screen.getByLabelText(/Meditation minutes/i)).toHaveValue(0);
-    expect(screen.queryByRole('heading', { name: /Adjust Gym workout/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Adjust Fitness/i })).not.toBeInTheDocument();
   });
 
   it('unifies Bookshelf (add books + tick finished) and Skills to Master (add + tick, no categories or focus timer) in LibrarySkillsView', () => {
@@ -122,7 +122,7 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     );
     fireEvent.click(screen.getByText('switch-peer'));
     expect(screen.getByRole('button', { name: /Pour \+0\.5L/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Log Gym workout$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Log Fitness$/i })).toBeDisabled();
     expect(screen.queryByPlaceholderText(/Add a concrete task/i)).not.toBeInTheDocument();
   });
 

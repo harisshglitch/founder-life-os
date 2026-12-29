@@ -419,14 +419,18 @@ export function SquadView({ onViewToday }: SquadViewProps) {
                 <button
                   type="button"
                   onClick={async () => {
-                    await copyTextReliably(inviteInfo.url);
+                    const ok = await copyTextReliably(inviteInfo.url);
+                    if (!ok) {
+                      showToast(`Could not copy automatically. Share this link: ${inviteInfo.url}`);
+                      return;
+                    }
                     playChime('tick', myProfile.soundMuted);
                     setCopiedLink(true);
                     window.setTimeout(() => setCopiedLink(false), 2200);
                     showToast(
                       inviteInfo.isLocalOnly
                         ? 'Copied localhost link — deploy online so friends can open it.'
-                        : 'Invite link copied! Send it to your friends.'
+                        : 'Invite link copied. Send it to your friends.'
                     );
                   }}
                   className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
@@ -438,8 +442,8 @@ export function SquadView({ onViewToday }: SquadViewProps) {
                 <button
                   type="button"
                   onClick={async () => {
-                    await copyTextReliably(squad.code);
-                    showToast(`Copied Squad Code ${squad.code}`);
+                    const ok = await copyTextReliably(squad.code);
+                    showToast(ok ? `Copied Squad Code ${squad.code}` : `Squad Code: ${squad.code}`);
                   }}
                   className="py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
@@ -452,7 +456,7 @@ export function SquadView({ onViewToday }: SquadViewProps) {
                     const msg = inviteInfo.isLocalOnly
                       ? `Join our 3-Founder Life OS squad! Enter Squad Code: ${squad.code}`
                       : `Join our 3-Founder Life OS squad on laptop or phone: ${inviteInfo.url} (Squad Code: ${squad.code})`;
-                    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+                    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
                   }}
                   className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}

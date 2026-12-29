@@ -1,5 +1,5 @@
 import { createBlankDayLog } from './constants';
-import { DATE_RE } from './dates';
+import { isValidDateStr, isValidISOWeekKey } from './dates';
 import type {
   BackupV3,
   BackupV4,
@@ -59,7 +59,30 @@ export type ParsedBackupResult =
   | { ok: false; error: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const WEEK_RE = /^\d{4}-W\d{2}$/;
+const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
+function isSafeRecordKey(k: string): boolean {
+  return k.length > 0 && k.length <= 64 && !FORBIDDEN_KEYS.has(k);
+}
+
+function dedupeById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      out.push(item);
+    }
+  }
+  return out;
+}
 const VALID_CAL_CATS: ReadonlySet<string> = new Set([
   'college',
   'extra',
@@ -155,10 +178,10 @@ function normalizeV3(parsed: BackupV3): ParsedBackupResult {
         id: newId,
         name,
         category: typeof s.category === 'string' && s.category ? s.category : 'Core',
-        targetDate: typeof s.targetDate === 'string' && DATE_RE.test(s.targetDate) ? s.targetDate : null,
+        targetDate: typeof s.targetDate === 'string' && isValidDateStr(s.targetDate) ? s.targetDate : null,
         notes: typeof s.notes === 'string' ? s.notes : '',
         completed: Boolean(s.completed),
-        completedAt: typeof s.completedAt === 'string' && DATE_RE.test(s.completedAt) ? s.completedAt : null,
+        completedAt: typeof s.completedAt === 'string' && isValidDateStr(s.completedAt) ? s.completedAt : null,
       };
     });
 
@@ -206,7 +229,7 @@ function normalizeV3(parsed: BackupV3): ParsedBackupResult {
   const weeklyTasks: WeeklyTask[] = [];
   if (isPlainObject(parsed.userData.weeklyTasks)) {
     for (const [weekKey, list] of Object.entries(parsed.userData.weeklyTasks)) {
-      if (!WEEK_RE.test(weekKey) || !Array.isArray(list)) continue;
+      if (!isValidISOWeekKey(weekKey) || !Array.isArray(list)) continue;
       list.forEach((item, idx) => {
         if (!isPlainObject(item) || typeof item.text !== 'string' || !item.text.trim()) return;
         const text = item.text.trim();
@@ -224,7 +247,7 @@ function normalizeV3(parsed: BackupV3): ParsedBackupResult {
   const logsByDate: Record<string, DailyLog> = {};
   if (isPlainObject(parsed.userData.logsByDate)) {
     for (const [dateStr, raw] of Object.entries(parsed.userData.logsByDate)) {
-      if (!DATE_RE.test(dateStr) || !isPlainObject(raw)) continue;
+      if (!isValidDateStr(dateStr) || !isPlainObject(raw)) continue;
       const blank = createBlankDayLog(dateStr);
       const rawExtraSkill = typeof raw.extraSkillId === 'string' ? raw.extraSkillId : '';
       const mappedSkillId = rawExtraSkill ? (skillIdMap.get(rawExtraSkill) ?? null) : null;
@@ -244,13 +267,14 @@ function normalizeV3(parsed: BackupV3): ParsedBackupResult {
       if (isPlainObject(raw.customHabitValues)) {
         for (const [oldId, val] of Object.entries(raw.customHabitValues)) {
           const mappedId = customHabitIdMap.get(oldId) ?? oldId;
-          customHabitValues[mappedId] = Math.max(0, Number(val) || 0);
+          if (!isSafeRecordKey(mappedId)) continue;
+          customHabitValues[mappedId] = Math.min(100000, Math.max(0, Number(val) || 0));
         }
       }
 
       logsByDate[dateStr] = {
         ...blank,
-        waterL: Math.max(0, Number(raw.waterL) || 0),
+        waterL: Math.min(99.9, Math.max(0, Number(raw.waterL) || 0)),
         nutritionDone: Boolean(raw.nutritionDone),
         nutritionNote: typeof raw.nutritionNote === 'string' ? raw.nutritionNote : '',
         gymDone: Boolean(raw.gymDone),
@@ -278,7 +302,7 @@ function normalizeV3(parsed: BackupV3): ParsedBackupResult {
   const journalByDate: Record<string, JournalEntry> = {};
   if (isPlainObject(parsed.journalMap)) {
     for (const [dateStr, raw] of Object.entries(parsed.journalMap)) {
-      if (!DATE_RE.test(dateStr) || !isPlainObject(raw)) continue;
+      if (!isValidDateStr(dateStr) || !isPlainObject(raw)) continue;
       journalByDate[dateStr] = {
         entryDate: dateStr,
         mood: '',
@@ -326,10 +350,10 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
         id: newId,
         name: String(s.name).trim(),
         category: typeof s.category === 'string' && s.category ? s.category : 'Core',
-        targetDate: typeof s.targetDate === 'string' && DATE_RE.test(s.targetDate) ? s.targetDate : null,
+        targetDate: typeof s.targetDate === 'string' && isValidDateStr(s.targetDate) ? s.targetDate : null,
         notes: typeof s.notes === 'string' ? s.notes : '',
         completed: Boolean(s.completed),
-        completedAt: typeof s.completedAt === 'string' && DATE_RE.test(s.completedAt) ? s.completedAt : null,
+        completedAt: typeof s.completedAt === 'string' && isValidDateStr(s.completedAt) ? s.completedAt : null,
       };
     });
 
@@ -352,12 +376,14 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
 
   const logsByDate: Record<string, DailyLog> = {};
   for (const [d, raw] of Object.entries(ds.logsByDate)) {
-    if (!DATE_RE.test(d) || !isPlainObject(raw)) continue;
+    if (!isValidDateStr(d) || !isPlainObject(raw)) continue;
     const rawSkill = typeof raw.extraSkillId === 'string' ? raw.extraSkillId : '';
     const customHabitValues: Record<string, number> = {};
     if (isPlainObject(raw.customHabitValues)) {
       for (const [k, v] of Object.entries(raw.customHabitValues)) {
-        customHabitValues[customHabitIdMap.get(k) ?? k] = Math.max(0, Number(v) || 0);
+        const mappedKey = customHabitIdMap.get(k) ?? k;
+        if (!isSafeRecordKey(mappedKey)) continue;
+        customHabitValues[mappedKey] = Math.min(100000, Math.max(0, Number(v) || 0));
       }
     }
     const tasks: TaskItem[] = Array.isArray(raw.tasks)
@@ -373,7 +399,7 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
 
     logsByDate[d] = {
       ...createBlankDayLog(d),
-      waterL: Math.max(0, Number(raw.waterL) || 0),
+      waterL: Math.min(99.9, Math.max(0, Number(raw.waterL) || 0)),
       nutritionDone: Boolean(raw.nutritionDone),
       nutritionNote: typeof raw.nutritionNote === 'string' ? raw.nutritionNote : '',
       gymDone: Boolean(raw.gymDone),
@@ -381,15 +407,16 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
       gymNote: typeof raw.gymNote === 'string' ? raw.gymNote : '',
       sleepHours: Math.min(24, Math.max(0, Number(raw.sleepHours) || 0)),
       readingPages: Math.max(0, Math.round(Number(raw.readingPages) || 0)),
-      collegeMin: Math.max(0, Math.round(Number(raw.collegeMin) || 0)),
+      collegeMin: Math.min(1440, Math.max(0, Math.round(Number(raw.collegeMin) || 0))),
       collegeNote: typeof raw.collegeNote === 'string' ? raw.collegeNote : '',
-      extraMin: Math.max(0, Math.round(Number(raw.extraMin) || 0)),
+      extraMin: Math.min(1440, Math.max(0, Math.round(Number(raw.extraMin) || 0))),
       extraSkillId: rawSkill ? (skillIdMap.get(rawSkill) ?? null) : null,
       extraNote: typeof raw.extraNote === 'string' ? raw.extraNote : '',
-      meditationMin: Math.max(0, Math.round(Number(raw.meditationMin) || 0)),
-      phoneMin: Math.max(0, Math.round(Number(raw.phoneMin) || 0)),
+      meditationMin: Math.min(1440, Math.max(0, Math.round(Number(raw.meditationMin) || 0))),
+      phoneMin: Math.min(1440, Math.max(0, Math.round(Number(raw.phoneMin) || 0))),
       phoneLogged: Boolean(raw.phoneLogged),
       dayRating: Math.min(5, Math.max(0, Math.round(Number(raw.dayRating) || 0))),
+      energyLevel: Math.min(5, Math.max(0, Math.round(Number(raw.energyLevel) || 0))),
       mood: typeof raw.mood === 'string' ? raw.mood : '',
       dayNote: typeof raw.dayNote === 'string' ? raw.dayNote : '',
       tasks,
@@ -402,7 +429,7 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
       (t): t is Record<string, unknown> =>
         isPlainObject(t) &&
         typeof t.weekKey === 'string' &&
-        WEEK_RE.test(t.weekKey) &&
+        isValidISOWeekKey(t.weekKey) &&
         typeof t.text === 'string' &&
         t.text.trim().length > 0
     )
@@ -437,14 +464,14 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
         spineIdx: Math.max(0, Math.min(5, Math.round(Number(b.spineIdx) || 0))),
         rating: Math.max(0, Math.min(5, Math.round(Number(b.rating) || 0))),
         takeaway: typeof b.takeaway === 'string' ? b.takeaway : '',
-        finishedAt: typeof b.finishedAt === 'string' && DATE_RE.test(b.finishedAt) ? b.finishedAt : null,
+        finishedAt: typeof b.finishedAt === 'string' && isValidDateStr(b.finishedAt) ? b.finishedAt : null,
       };
     });
 
   const calendarBlocks: CalendarBlock[] = (Array.isArray(ds.calendarBlocks) ? ds.calendarBlocks : [])
     .filter((cb): cb is Record<string, unknown> => {
       if (!isPlainObject(cb)) return false;
-      if (typeof cb.blockDate !== 'string' || !DATE_RE.test(cb.blockDate)) return false;
+      if (typeof cb.blockDate !== 'string' || !isValidDateStr(cb.blockDate)) return false;
       if (typeof cb.title !== 'string' || !cb.title.trim()) return false;
       const s = Math.round(Number(cb.startMin));
       const e = Math.round(Number(cb.endMin));
@@ -507,7 +534,7 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
       position,
       title: String(raw.title).trim(),
       completed: Boolean(raw.completed),
-      completedAt: typeof raw.completedAt === 'string' && DATE_RE.test(raw.completedAt) ? raw.completedAt : null,
+      completedAt: typeof raw.completedAt === 'string' && isValidDateStr(raw.completedAt) ? raw.completedAt : null,
       memoryNote: typeof raw.memoryNote === 'string' ? raw.memoryNote : '',
     });
   }
@@ -515,7 +542,11 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
   const sundayResets: Record<string, SundayReset> = {};
   if (isPlainObject(ds.sundayResets)) {
     for (const [wk, raw] of Object.entries(ds.sundayResets)) {
-      if (!WEEK_RE.test(wk) || !isPlainObject(raw)) continue;
+      if (!isValidISOWeekKey(wk) || !isPlainObject(raw)) continue;
+      const validCompletedAt =
+        typeof raw.completedAt === 'string' && !Number.isNaN(Date.parse(raw.completedAt))
+          ? new Date(raw.completedAt).toISOString()
+          : null;
       sundayResets[wk] = {
         weekKey: wk,
         wins: typeof raw.wins === 'string' ? raw.wins : '',
@@ -524,7 +555,7 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
         topPriorities: Array.isArray(raw.topPriorities)
           ? raw.topPriorities.filter((x): x is string => typeof x === 'string')
           : [],
-        completedAt: typeof raw.completedAt === 'string' ? raw.completedAt : null,
+        completedAt: validCompletedAt,
       };
     }
   }
@@ -532,7 +563,7 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
   const journalByDate: Record<string, JournalEntry> = {};
   if (isPlainObject(ds.journalByDate)) {
     for (const [dt, raw] of Object.entries(ds.journalByDate)) {
-      if (!DATE_RE.test(dt) || !isPlainObject(raw)) continue;
+      if (!isValidDateStr(dt) || !isPlainObject(raw)) continue;
       journalByDate[dt] = {
         entryDate: dt,
         mood: typeof raw.mood === 'string' ? raw.mood : '',
@@ -550,9 +581,9 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
   const moneyEntries: MoneyEntry[] = (Array.isArray(ds.moneyEntries) ? ds.moneyEntries : [])
     .filter((m): m is Record<string, unknown> => {
       if (!isPlainObject(m)) return false;
-      if (typeof m.entryDate !== 'string' || !DATE_RE.test(m.entryDate)) return false;
+      if (typeof m.entryDate !== 'string' || !isValidDateStr(m.entryDate)) return false;
       const amt = Number(m.amount);
-      return Number.isFinite(amt) && amt >= 0;
+      return Number.isFinite(amt) && amt >= 0 && amt < 10000000000;
     })
     .map((m) => ({
       id: ensureUuid(m.id),
@@ -566,37 +597,38 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
   const savingsJars: SavingsJar[] = (Array.isArray(ds.savingsJars) ? ds.savingsJars : [])
     .filter((j): j is Record<string, unknown> => {
       if (!isPlainObject(j) || typeof j.name !== 'string' || !j.name.trim()) return false;
-      return Number(j.targetAmount) > 0;
+      const t = Number(j.targetAmount);
+      return Number.isFinite(t) && t > 0 && t < 10000000000;
     })
     .map((j) => ({
       id: ensureUuid(j.id),
       name: String(j.name).trim(),
       targetAmount: Number(Number(j.targetAmount).toFixed(2)),
-      currentAmount: Math.max(0, Number(Number(j.currentAmount || 0).toFixed(2))),
-      color: typeof j.color === 'string' && j.color ? j.color : '#4da87a',
+      currentAmount: Math.min(9999999999.99, Math.max(0, Number(Number(j.currentAmount || 0).toFixed(2)))),
+      color: typeof j.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(j.color) ? j.color : '#4da87a',
     }));
 
   const sourceUserId =
-    isPlainObject(ds.profile) && typeof ds.profile.userId === 'string' && ds.profile.userId
+    isPlainObject(ds.profile) && typeof ds.profile.userId === 'string' && UUID_RE.test(ds.profile.userId)
       ? ds.profile.userId
       : undefined;
 
   const data: NormalizedImportData = {
     sourceUserId,
     logsByDate,
-    customHabits,
-    weeklyTasks,
-    skills,
-    books,
-    calendarBlocks,
-    goals,
-    bucketListItems,
+    customHabits: dedupeById(customHabits),
+    weeklyTasks: dedupeById(weeklyTasks),
+    skills: dedupeById(skills),
+    books: dedupeById(books),
+    calendarBlocks: dedupeById(calendarBlocks),
+    goals: dedupeById(goals),
+    bucketListItems: dedupeById(bucketListItems),
     sundayResets,
     journalByDate,
-    moneyEntries,
-    savingsJars,
+    moneyEntries: dedupeById(moneyEntries),
+    savingsJars: dedupeById(savingsJars),
     noSpendDays: Array.isArray(ds.noSpendDays)
-      ? Array.from(new Set(ds.noSpendDays.filter((d): d is string => typeof d === 'string' && DATE_RE.test(d)))).sort()
+      ? Array.from(new Set(ds.noSpendDays.filter((d): d is string => typeof d === 'string' && isValidDateStr(d)))).sort()
       : [],
   };
 

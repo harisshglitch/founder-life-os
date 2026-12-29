@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -28,8 +28,18 @@ export function SundayResetView() {
   const [p1, setP1] = useState(existing?.topPriorities?.[0] ?? '');
   const [p2, setP2] = useState(existing?.topPriorities?.[1] ?? '');
   const [p3, setP3] = useState(existing?.topPriorities?.[2] ?? '');
+  // Tracks unsaved local typing so a background refresh never clobbers what the founder is writing
+  const dirtyRef = useRef(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
+  // Reset local fields whenever the viewed founder or week changes
+  useEffect(() => {
+    dirtyRef.current = false;
+    setDraftSavedAt(null);
+  }, [viewingUserId, weekKey]);
 
   useEffect(() => {
+    if (dirtyRef.current) return;
     setWins(existing?.wins ?? '');
     setSlipped(existing?.slipped ?? '');
     setAdjustments(existing?.adjustments ?? '');
@@ -37,6 +47,30 @@ export function SundayResetView() {
     setP2(existing?.topPriorities?.[1] ?? '');
     setP3(existing?.topPriorities?.[2] ?? '');
   }, [viewingUserId, weekKey, existing?.updatedAt, existing?.wins, existing?.slipped, existing?.adjustments, existing?.topPriorities]);
+
+  // Debounced draft auto-save (keeps completedAt untouched until the founder explicitly saves)
+  useEffect(() => {
+    if (isReadOnly || !dirtyRef.current) return;
+    const timer = window.setTimeout(() => {
+      saveSundayReset({
+        weekKey,
+        wins,
+        slipped,
+        adjustments,
+        topPriorities: [p1, p2, p3].map((x) => x.trim()).filter(Boolean),
+        completedAt: existing?.completedAt ?? null,
+      });
+      dirtyRef.current = false;
+      setDraftSavedAt(Date.now());
+    }, 900);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wins, slipped, adjustments, p1, p2, p3]);
+
+  const markDirty = <T,>(setter: (v: T) => void) => (v: T) => {
+    dirtyRef.current = true;
+    setter(v);
+  };
 
   const weekly = useMemo(
     () => computeWeeklyAnalytics(activeData.logsByDate, selectedDate),
@@ -53,6 +87,7 @@ export function SundayResetView() {
   const handleSave = (pushNextWeek: boolean) => {
     if (isReadOnly) return;
     const priorities = [p1, p2, p3].map((x) => x.trim()).filter(Boolean);
+    dirtyRef.current = false;
     saveSundayReset({
       weekKey,
       wins,
@@ -62,8 +97,24 @@ export function SundayResetView() {
       completedAt: new Date().toISOString(),
     });
     if (pushNextWeek && priorities.length > 0) {
-      priorities.forEach((p) => addWeeklyTask(nextWeekKey, p));
-      showToast(`Saved Sunday Reset and pushed ${priorities.length} priorities to ${nextWeekKey}.`);
+      // Never duplicate a priority that already exists in next week's tasks (case-insensitive)
+      const existingTexts = new Set(
+        activeData.weeklyTasks
+          .filter((t) => t.weekKey === nextWeekKey)
+          .map((t) => t.text.trim().toLowerCase())
+      );
+      const fresh = priorities.filter((p) => {
+        const k = p.toLowerCase();
+        if (existingTexts.has(k)) return false;
+        existingTexts.add(k);
+        return true;
+      });
+      fresh.forEach((p) => addWeeklyTask(nextWeekKey, p));
+      showToast(
+        fresh.length > 0
+          ? `Saved Sunday Reset and pushed ${fresh.length} ${fresh.length === 1 ? 'priority' : 'priorities'} to ${nextWeekKey}.`
+          : `Saved. These priorities are already in ${nextWeekKey}.`
+      );
     } else {
       showToast(`Saved Sunday Reset for ${weekKey}.`);
     }
@@ -77,6 +128,15 @@ export function SundayResetView() {
           Weekly Ritual · {weekKey}
         </p>
         <h1 className="font-editorial text-3xl font-semibold">Sunday Reset</h1>
+        {!isReadOnly && (
+          <p className="text-[11px] mt-0.5" role="status" style={{ color: 'var(--text-muted)' }}>
+            {existing?.completedAt
+              ? 'Reset saved for this week. Edits auto-save.'
+              : draftSavedAt
+                ? 'Draft auto-saved.'
+                : 'Drafts auto-save as you type.'}
+          </p>
+        )}
       </div>
 
       {/* Auto-computed Week Snapshot */}
@@ -119,7 +179,7 @@ export function SundayResetView() {
               disabled={isReadOnly}
               placeholder="What shipped, clicked, or stayed consistent?"
               value={wins}
-              onChange={(e) => setWins(e.target.value)}
+              onChange={(e) => markDirty(setWins)(e.target.value)}
               className="w-full p-3 rounded-xl border text-xs outline-none resize-none disabled:opacity-65"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />
@@ -131,7 +191,7 @@ export function SundayResetView() {
               disabled={isReadOnly}
               placeholder="Root causes, friction points, or energy leaks..."
               value={slipped}
-              onChange={(e) => setSlipped(e.target.value)}
+              onChange={(e) => markDirty(setSlipped)(e.target.value)}
               className="w-full p-3 rounded-xl border text-xs outline-none resize-none disabled:opacity-65"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />
@@ -143,7 +203,7 @@ export function SundayResetView() {
               disabled={isReadOnly}
               placeholder="Concrete system tweak to protect your #1 habit..."
               value={adjustments}
-              onChange={(e) => setAdjustments(e.target.value)}
+              onChange={(e) => markDirty(setAdjustments)(e.target.value)}
               className="w-full p-3 rounded-xl border text-xs outline-none resize-none disabled:opacity-65"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />
@@ -160,7 +220,7 @@ export function SundayResetView() {
               disabled={isReadOnly}
               placeholder="Priority 1 (Must ship)..."
               value={p1}
-              onChange={(e) => setP1(e.target.value)}
+              onChange={(e) => markDirty(setP1)(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none disabled:opacity-65"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />
@@ -168,7 +228,7 @@ export function SundayResetView() {
               disabled={isReadOnly}
               placeholder="Priority 2..."
               value={p2}
-              onChange={(e) => setP2(e.target.value)}
+              onChange={(e) => markDirty(setP2)(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none disabled:opacity-65"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />
@@ -176,7 +236,7 @@ export function SundayResetView() {
               disabled={isReadOnly}
               placeholder="Priority 3..."
               value={p3}
-              onChange={(e) => setP3(e.target.value)}
+              onChange={(e) => markDirty(setP3)(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none disabled:opacity-65"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             />

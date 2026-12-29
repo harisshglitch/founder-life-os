@@ -1,34 +1,52 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AppShell } from './components/AppShell';
 import { AuthGate } from './components/AuthGate';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { WorkspaceProvider } from './context/WorkspaceContext';
-import { CalendarView } from './features/calendar/CalendarView';
-import { GoalsView } from './features/goals/GoalsView';
-import { JournalView } from './features/journal/JournalView';
-import { LibrarySkillsView } from './features/library/LibrarySkillsView';
-import { MoneyView } from './features/money/MoneyView';
-import { ProgressView } from './features/progress/ProgressView';
-import { SundayResetView } from './features/reset/SundayResetView';
-import { YearInReviewView } from './features/review/YearInReviewView';
-import { SettingsView } from './features/settings/SettingsView';
-import { SquadView } from './features/squad/SquadView';
 import { NightCheckInModal } from './features/today/NightCheckInModal';
 import { TodayView } from './features/today/TodayView';
-import { WellnessView } from './features/wellness/WellnessView';
 import type { NavTab } from './types/domain';
+
+// Today is the landing view and stays in the main bundle; every other tab is code-split.
+const CalendarView = lazy(() => import('./features/calendar/CalendarView').then((m) => ({ default: m.CalendarView })));
+const GoalsView = lazy(() => import('./features/goals/GoalsView').then((m) => ({ default: m.GoalsView })));
+const JournalView = lazy(() => import('./features/journal/JournalView').then((m) => ({ default: m.JournalView })));
+const LibrarySkillsView = lazy(() =>
+  import('./features/library/LibrarySkillsView').then((m) => ({ default: m.LibrarySkillsView }))
+);
+const MoneyView = lazy(() => import('./features/money/MoneyView').then((m) => ({ default: m.MoneyView })));
+const ProgressView = lazy(() => import('./features/progress/ProgressView').then((m) => ({ default: m.ProgressView })));
+const SundayResetView = lazy(() =>
+  import('./features/reset/SundayResetView').then((m) => ({ default: m.SundayResetView }))
+);
+const YearInReviewView = lazy(() =>
+  import('./features/review/YearInReviewView').then((m) => ({ default: m.YearInReviewView }))
+);
+const SettingsView = lazy(() => import('./features/settings/SettingsView').then((m) => ({ default: m.SettingsView })));
+const SquadView = lazy(() => import('./features/squad/SquadView').then((m) => ({ default: m.SquadView })));
+const WellnessView = lazy(() => import('./features/wellness/WellnessView').then((m) => ({ default: m.WellnessView })));
+
+function ViewFallback() {
+  return (
+    <div role="status" className="py-16 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+      Loading...
+    </div>
+  );
+}
 
 function AuthenticatedWorkspace({
   userId,
   displayName,
   isLocalPreview,
   onSignOut,
+  onChangePassword,
 }: {
   userId: string;
   displayName: string;
   isLocalPreview: boolean;
   onSignOut: () => void;
+  onChangePassword?: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -86,17 +104,19 @@ function AuthenticatedWorkspace({
             onOpenLibrary={() => handleSelectTab('library')}
           />
         )}
-        {activeTab === 'calendar' && <CalendarView />}
-        {(activeTab === 'library' || activeTab === 'skills') && <LibrarySkillsView />}
-        {activeTab === 'wellness' && <WellnessView />}
-        {activeTab === 'goals' && <GoalsView />}
-        {activeTab === 'progress' && <ProgressView />}
-        {activeTab === 'reset' && <SundayResetView />}
-        {activeTab === 'review' && <YearInReviewView />}
-        {activeTab === 'money' && <MoneyView />}
-        {activeTab === 'journal' && <JournalView />}
-        {activeTab === 'squad' && <SquadView onViewToday={() => handleSelectTab('today')} />}
-        {activeTab === 'settings' && <SettingsView />}
+        <Suspense fallback={<ViewFallback />}>
+          {activeTab === 'calendar' && <CalendarView />}
+          {(activeTab === 'library' || activeTab === 'skills') && <LibrarySkillsView />}
+          {activeTab === 'wellness' && <WellnessView onOpenLibrary={() => handleSelectTab('library')} />}
+          {activeTab === 'goals' && <GoalsView />}
+          {activeTab === 'progress' && <ProgressView />}
+          {activeTab === 'reset' && <SundayResetView />}
+          {activeTab === 'review' && <YearInReviewView />}
+          {activeTab === 'money' && <MoneyView />}
+          {activeTab === 'journal' && <JournalView />}
+          {activeTab === 'squad' && <SquadView onViewToday={() => handleSelectTab('today')} />}
+          {activeTab === 'settings' && <SettingsView onChangePassword={onChangePassword} />}
+        </Suspense>
       </AppShell>
 
       <NightCheckInModal open={checkInOpen} onClose={() => setCheckInOpen(false)} />
@@ -114,6 +134,7 @@ function AppRouter() {
     signInWithGoogle,
     signInWithCredentials,
     signUpWithCredentials,
+    updatePassword,
     signOut,
     clearMessages,
   } = useAuth();
@@ -138,10 +159,12 @@ function AppRouter() {
 
     return (
       <AuthenticatedWorkspace
+        key={user.id}
         userId={user.id}
         displayName={displayName}
         isLocalPreview={false}
         onSignOut={() => void signOut()}
+        onChangePassword={updatePassword}
       />
     );
   }
@@ -149,6 +172,7 @@ function AppRouter() {
   if (localPreview) {
     return (
       <AuthenticatedWorkspace
+        key="local-preview-founder"
         userId="local-preview-founder"
         displayName="Founder"
         isLocalPreview

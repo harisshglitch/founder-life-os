@@ -13,7 +13,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icon-192.svg', 'icon-512.svg'],
+      includeAssets: ['favicon.svg', 'icon-192.svg', 'icon-512.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Founder Life OS',
         short_name: 'Founder OS',
@@ -24,16 +24,34 @@ export default defineConfig({
         start_url: basePath,
         scope: basePath,
         icons: [
-          { src: `${basePath}icon-192.svg`, sizes: '192x192', type: 'image/svg+xml' },
-          { src: `${basePath}icon-512.svg`, sizes: '512x512', type: 'image/svg+xml' },
+          { src: `${basePath}icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: `${basePath}icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: `${basePath}icon-512.svg`, sizes: '512x512', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: `${basePath}index.html`,
+        navigateFallbackDenylist: [/\/health$/],
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // Split heavy vendor libraries so no single chunk exceeds Vite's 500 kB warning budget
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\') || id.includes('scheduler')) {
+            return 'vendor-react';
+          }
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          return undefined;
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

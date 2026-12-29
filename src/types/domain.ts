@@ -94,6 +94,7 @@ export interface DailyLog {
   phoneMin: number;
   phoneLogged: boolean;
   dayRating: number;
+  energyLevel?: number;
   mood: string;
   dayNote: string;
   tasks: TaskItem[];

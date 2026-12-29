@@ -1,11 +1,13 @@
-import { Check } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Undo2 } from 'lucide-react';
 import { ProgressRing } from '../../components/ProgressRing';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { CORE_HABITS_META, MONTH_NAMES, THRESHOLDS } from '../../lib/constants';
+import { formatHumanDate, getSelectableYears, todayDateStr } from '../../lib/dates';
 import { getDayLogSafe, isCoreHabitMet, type MonthStats } from '../../lib/scoring';
-import type { CoreHabitId } from '../../types/domain';
+import type { CoreHabitId, DailyLog } from '../../types/domain';
 
 interface MonthlyMatrixSubTabProps {
   matrixMonth: number;
@@ -23,9 +25,23 @@ export function MonthlyMatrixSubTab({
   monthStats,
 }: MonthlyMatrixSubTabProps) {
   const { activeData, myProfile, isReadOnly, updateDayLog } = useWorkspace();
+  const todayStr = todayDateStr();
+  const yearOptions = getSelectableYears(Object.keys(activeData.logsByDate), [matrixYear]);
+
+  // 1-tap Undo so an accidental cell click never destroys above-minimum volume (e.g. 4.5 L, 240m)
+  const [lastUndo, setLastUndo] = useState<{ dateStr: string; label: string; prevLog: DailyLog } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+  }, []);
 
   const handleToggleCell = (dateStr: string, habitId: CoreHabitId) => {
-    if (isReadOnly) return;
+    if (isReadOnly || dateStr > todayStr) return;
+    const prevLog = getDayLogSafe(activeData.logsByDate, dateStr);
+    const meta = CORE_HABITS_META.find((h) => h.id === habitId);
+    setLastUndo({ dateStr, label: `${meta?.short ?? habitId} · ${formatHumanDate(dateStr)}`, prevLog });
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = window.setTimeout(() => setLastUndo(null), 8000);
     updateDayLog(dateStr, (log) => {
       const met = isCoreHabitMet(log, habitId);
       switch (habitId) {
@@ -54,6 +70,14 @@ export function MonthlyMatrixSubTab({
     playChime('tick', myProfile.soundMuted);
   };
 
+  const handleUndo = () => {
+    if (!lastUndo || isReadOnly) return;
+    const { dateStr, prevLog } = lastUndo;
+    updateDayLog(dateStr, () => prevLog);
+    setLastUndo(null);
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+  };
+
   return (
     <SurfaceCard className="p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -78,18 +102,37 @@ export function MonthlyMatrixSubTab({
             className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
-            {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+            {yearOptions.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
           </select>
         </div>
-        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          {isReadOnly
-            ? 'Read-only monthly habit matrix.'
-            : 'Click any cell to toggle that habit minimum for that exact date.'}
-        </p>
+        {lastUndo && !isReadOnly ? (
+          <div
+            role="status"
+            className="drawer-reveal flex items-center gap-2 px-3 py-1 rounded-full border text-[11px]"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+          >
+            <span className="max-w-[200px] truncate">Changed {lastUndo.label}</span>
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="tactile-btn font-semibold inline-flex items-center gap-1 hover:underline"
+              style={{ color: 'var(--accent)' }}
+            >
+              <Undo2 className="w-3 h-3" />
+              Undo
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            {isReadOnly
+              ? 'Read-only monthly habit matrix.'
+              : 'Tap a cell to mark that habit done or not done for that day.'}
+          </p>
+        )}
       </div>
 
       {/* Live Daily Progress Curve */}
@@ -170,7 +213,7 @@ export function MonthlyMatrixSubTab({
                     <td key={c.d} className="p-0.5 text-center">
                       <button
                         type="button"
-                        disabled={isReadOnly}
+                        disabled={isReadOnly || c.d > todayStr}
                         onClick={() => handleToggleCell(c.d, h.id)}
                         title={`${h.label} · ${c.d}`}
                         aria-label={`${h.label} on ${c.d}`}
@@ -179,6 +222,7 @@ export function MonthlyMatrixSubTab({
                           backgroundColor: c.met ? h.color : 'var(--bg-elevated)',
                           borderColor: c.met ? 'transparent' : 'var(--border-subtle)',
                           color: '#ffffff',
+                          opacity: c.d > todayStr ? 0.35 : 1,
                         }}
                       >
                         {c.met && <Check className="w-3 h-3 stroke-[3]" />}

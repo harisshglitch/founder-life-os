@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Award, Check, Plus, Trash2 } from 'lucide-react';
+import { Award, Check, Plus, Trash2, X } from 'lucide-react';
 import { HeroGlassSculpture } from '../../components/HeroGlassSculpture';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { makeUuid } from '../../lib/backup';
-import { todayDateStr } from '../../lib/dates';
+import { getSelectableYears, todayDateStr } from '../../lib/dates';
 import type { BucketListItem } from '../../types/domain';
 
 export function GoalsView() {
@@ -34,6 +34,16 @@ export function GoalsView() {
     .sort((a, b) => a.position - b.position);
   const bucketDone = yearBucket.filter((b) => b.completed).length;
   const yy = String(year).slice(-2);
+  const currentYear = new Date().getFullYear();
+  const yearOptions = getSelectableYears(
+    [],
+    [
+      ...activeData.goals.map((g) => g.year),
+      ...activeData.bucketListItems.map((b) => b.year),
+      year,
+      currentYear + 1,
+    ]
+  );
 
   const handleAddGoal = (e: FormEvent) => {
     e.preventDefault();
@@ -87,7 +97,7 @@ export function GoalsView() {
               className="px-3.5 py-1.5 rounded-xl border text-xs font-bold outline-none"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             >
-              {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+              {yearOptions.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
@@ -252,6 +262,29 @@ export function GoalsView() {
                       </span>
                       <span className={st.done ? 'line-through opacity-60' : ''}>{st.text}</span>
                     </button>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        aria-label={`Delete step ${st.text}`}
+                        onClick={() => {
+                          const nextSteps = g.nextSteps.filter((x) => x.id !== st.id);
+                          const pct =
+                            nextSteps.length > 0
+                              ? Math.round((nextSteps.filter((x) => x.done).length / nextSteps.length) * 100)
+                              : g.progressPct;
+                          upsertGoal({
+                            ...g,
+                            nextSteps,
+                            progressPct: pct,
+                            status: pct >= 100 ? 'completed' : 'active',
+                          });
+                        }}
+                        className="tactile-btn p-1 rounded-full shrink-0"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
                 ))}
 
@@ -332,15 +365,16 @@ export function GoalsView() {
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {yearBucket.map((item) => (
+            {yearBucket.map((item, idx) => (
               <div
                 key={item.id}
-                className="p-3.5 rounded-2xl border flex items-center justify-between gap-2 transition"
+                className="p-3.5 rounded-2xl border flex flex-col gap-2 transition"
                 style={{
                   background: item.completed ? 'var(--accent-soft)' : 'var(--bg-elevated)',
                   borderColor: item.completed ? 'var(--accent)' : 'var(--border-subtle)',
                 }}
               >
+               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={isReadOnly}
@@ -349,7 +383,11 @@ export function GoalsView() {
                     const updated: BucketListItem = {
                       ...item,
                       completed: nextDone,
-                      completedAt: nextDone ? todayDateStr() : null,
+                      completedAt: nextDone
+                        ? year < currentYear
+                          ? `${year}-12-31`
+                          : todayDateStr()
+                        : null,
                     };
                     upsertBucketItem(updated);
                     if (nextDone) {
@@ -367,7 +405,7 @@ export function GoalsView() {
                         : { borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }
                     }
                   >
-                    {item.completed ? <Award className="w-4 h-4" /> : item.position}
+                    {item.completed ? <Award className="w-4 h-4" /> : idx + 1}
                   </span>
                   <div className="min-w-0">
                     <p className={`text-xs font-semibold truncate ${item.completed ? 'line-through' : ''}`}>
@@ -389,6 +427,19 @@ export function GoalsView() {
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
+                )}
+               </div>
+                {item.completed && (isReadOnly ? item.memoryNote : true) && (
+                  <input
+                    aria-label={`Memory note for ${item.title}`}
+                    disabled={isReadOnly}
+                    maxLength={280}
+                    placeholder="Add a memory note..."
+                    value={item.memoryNote}
+                    onChange={(e) => upsertBucketItem({ ...item, memoryNote: e.target.value })}
+                    className="w-full px-2.5 py-1 rounded-lg border text-base sm:text-[11px] outline-none disabled:opacity-75"
+                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                  />
                 )}
               </div>
             ))}

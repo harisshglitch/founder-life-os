@@ -15,6 +15,18 @@ export const THRESHOLDS = {
   phoneMaxMin: 60,
 } as const;
 
+export const HABIT_COLORS: Record<CoreHabitId, string> = {
+  water: '#3698dc',
+  nutrition: '#2fb87a',
+  gym: '#e86a38',
+  sleep: '#8563e6',
+  reading: '#e08b32',
+  college: '#26a69a',
+  extra: '#df9d2e',
+  meditation: '#b05ce6',
+  phone: '#df5673',
+};
+
 export interface CoreHabitMeta {
   id: CoreHabitId;
   label: string;
@@ -25,15 +37,15 @@ export interface CoreHabitMeta {
 }
 
 export const CORE_HABITS_META: readonly CoreHabitMeta[] = [
-  { id: 'water', label: 'Water Intake', short: 'Water', rule: 'Min 3.0 L', unit: 'L', color: '#4c9ad4' },
-  { id: 'nutrition', label: 'Proper Nutrition', short: 'Nutrition', rule: 'Done / Not Done', unit: '', color: '#4da87a' },
-  { id: 'gym', label: 'Gym Workout', short: 'Gym', rule: 'Done / Not Done', unit: '', color: '#c9974c' },
-  { id: 'sleep', label: 'Sleep', short: 'Sleep', rule: 'Min 6.0 h', unit: 'h', color: '#8f72d4' },
-  { id: 'reading', label: 'Reading Books', short: 'Reading', rule: 'Min 10 pg', unit: 'pg', color: '#d48d3f' },
-  { id: 'college', label: 'College Study', short: 'College', rule: 'Min 1h (60m)', unit: 'm', color: '#449e93' },
-  { id: 'extra', label: 'Extra Learning', short: 'Extra', rule: 'Min 3h (180m)', unit: 'm', color: '#d9a43d' },
-  { id: 'meditation', label: 'Meditation', short: 'Meditate', rule: 'Min 10m', unit: 'm', color: '#b56bb5' },
-  { id: 'phone', label: 'Phone Usage', short: 'Phone ≤1h', rule: 'Max 1h (60m)', unit: 'm', color: '#cf5a5a' },
+  { id: 'water', label: 'Water Intake', short: 'Water', rule: 'Min 3.0 L', unit: 'L', color: HABIT_COLORS.water },
+  { id: 'nutrition', label: 'Proper Nutrition', short: 'Nutrition', rule: 'Done / Not Done', unit: '', color: HABIT_COLORS.nutrition },
+  { id: 'gym', label: 'Daily Fitness', short: 'Fitness', rule: 'Done / Not Done', unit: '', color: HABIT_COLORS.gym },
+  { id: 'sleep', label: 'Sleep', short: 'Sleep', rule: 'Min 6.0 h', unit: 'h', color: HABIT_COLORS.sleep },
+  { id: 'reading', label: 'Reading Books', short: 'Reading', rule: 'Min 10 pg', unit: 'pg', color: HABIT_COLORS.reading },
+  { id: 'college', label: 'College Study', short: 'College', rule: 'Min 1h (60m)', unit: 'm', color: HABIT_COLORS.college },
+  { id: 'extra', label: 'Extra Learning', short: 'Extra', rule: 'Min 3h (180m)', unit: 'm', color: HABIT_COLORS.extra },
+  { id: 'meditation', label: 'Meditation', short: 'Meditate', rule: 'Min 10m', unit: 'm', color: HABIT_COLORS.meditation },
+  { id: 'phone', label: 'Phone Usage', short: 'Phone ≤1h', rule: 'Max 1h (60m)', unit: 'm', color: HABIT_COLORS.phone },
 ] as const;
 
 export const GYM_SPLITS = [
@@ -43,15 +55,8 @@ export const GYM_SPLITS = [
   'Upper',
   'Lower',
   'Cardio',
+  'Mobility',
   'Full Body',
-] as const;
-
-export const SKILL_CATEGORIES = [
-  'Tech & Engineering',
-  'Business & Sales',
-  'Finance & Quant',
-  'Design & Product',
-  'Core',
 ] as const;
 
 export const BOOK_SPINES = [
@@ -67,12 +72,12 @@ export const CALENDAR_CATEGORIES: Record<
   CalendarCategory,
   { label: string; color: string }
 > = {
-  college: { label: 'College', color: '#449e93' },
-  extra: { label: 'Extra Learning', color: '#d9a43d' },
-  gym: { label: 'Gym', color: '#c9974c' },
-  deep_work: { label: 'Deep Work', color: '#4c9ad4' },
-  personal: { label: 'Personal', color: '#b56bb5' },
-  rest: { label: 'Rest', color: '#8f72d4' },
+  college: { label: 'College', color: HABIT_COLORS.college },
+  extra: { label: 'Extra Learning', color: HABIT_COLORS.extra },
+  gym: { label: 'Fitness', color: HABIT_COLORS.gym },
+  deep_work: { label: 'Deep Work', color: HABIT_COLORS.water },
+  personal: { label: 'Personal', color: HABIT_COLORS.meditation },
+  rest: { label: 'Rest', color: HABIT_COLORS.sleep },
 };
 
 export const MONEY_CATEGORIES = [
@@ -80,18 +85,10 @@ export const MONEY_CATEGORIES = [
   'Transport',
   'Books & Learning',
   'Tech & Tools',
-  'Health & Gym',
+  'Health & Fitness',
   'Rent & Bills',
   'Savings',
   'Other',
-] as const;
-
-export const MOOD_OPTIONS = [
-  { id: 'rough', label: 'Rough', emoji: '😣' },
-  { id: 'low', label: 'Low', emoji: '😕' },
-  { id: 'okay', label: 'Okay', emoji: '😐' },
-  { id: 'good', label: 'Good', emoji: '🙂' },
-  { id: 'great', label: 'Great', emoji: '😊' },
 ] as const;
 
 export const CURRENCIES = ['₹', '$', '€', '£'] as const;
@@ -170,6 +167,7 @@ export function createBlankDayLog(logDate: string): DailyLog {
     phoneMin: 0,
     phoneLogged: false,
     dayRating: 0,
+    energyLevel: 0,
     mood: '',
     dayNote: '',
     tasks: [],

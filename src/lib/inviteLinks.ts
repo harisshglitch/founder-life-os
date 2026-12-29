@@ -1,5 +1,5 @@
 const PENDING_JOIN_KEY = 'founder_os_pending_join_code';
-const SQUAD_CODE_RE = /^[A-Z0-9]{6}$/;
+const SQUAD_CODE_RE = /^[A-Z2-9]{6}$/;
 
 export function isLocalOrigin(urlOrOrigin: string): boolean {
   try {
@@ -22,6 +22,7 @@ export function getConfiguredPublicUrl(): string | null {
   if (!raw) return null;
   try {
     const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
     return u.toString();
   } catch {
     return null;

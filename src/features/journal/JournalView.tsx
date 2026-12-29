@@ -14,6 +14,7 @@ export function JournalView() {
     setSelectedDate,
     isReadOnly,
     saveJournalEntry,
+    updateDayLog,
   } = useWorkspace();
 
   const [query, setQuery] = useState('');
@@ -52,6 +53,8 @@ export function JournalView() {
     entry.threeGoodThings?.[1] ?? '',
     entry.threeGoodThings?.[2] ?? '',
   ];
+  // One mood per day: Journal and Today's "How do you feel?" read and write the same value
+  const effectiveMood = entry.mood || activeData.logsByDate[selectedDate]?.mood || '';
 
   return (
     <div className="space-y-4">
@@ -81,10 +84,13 @@ export function JournalView() {
               <span className="text-xs font-semibold block">How are you feeling?</span>
               <div className="max-w-sm">
                 <ClayMoodPicker
-                  value={entry.mood}
+                  value={effectiveMood}
                   disabled={isReadOnly}
                   idPrefix="journal"
-                  onChange={(moodId) => saveJournalEntry(selectedDate, { mood: moodId })}
+                  onChange={(moodId) => {
+                    saveJournalEntry(selectedDate, { mood: moodId });
+                    updateDayLog(selectedDate, { mood: moodId });
+                  }}
                 />
               </div>
             </div>

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Play, Sparkles } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { MONTH_NAMES } from '../../lib/constants';
+import { getSelectableYears } from '../../lib/dates';
 import { computeYearInReview } from '../../lib/scoring';
 
 export function YearInReviewView() {
@@ -27,7 +28,7 @@ export function YearInReviewView() {
     {
       kicker: 'Body & Recovery',
       title: 'Fuel, movement, and rest.',
-      value: `${stats.gymSessions} workouts`,
+      value: `${stats.gymSessions} fitness sessions`,
       detail: `${stats.totalWaterL} L water · ${stats.nutritionDays} clean nutrition days · ${stats.avgSleepHours}h average sleep`,
     },
     {
@@ -65,7 +66,7 @@ export function YearInReviewView() {
             className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
             style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
-            {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+            {getSelectableYears(Object.keys(activeData.logsByDate), [year]).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
@@ -145,7 +146,7 @@ export function YearInReviewView() {
             {[
               { label: 'Active Days', value: `${stats.activeDays}` },
               { label: 'Best Strong Streak', value: `${stats.strongDayStreak}d` },
-              { label: 'Gym Sessions', value: `${stats.gymSessions}` },
+              { label: 'Fitness Sessions', value: `${stats.gymSessions}` },
               { label: 'Water Logged', value: `${stats.totalWaterL} L` },
               { label: 'Extra Learning', value: `${stats.totalExtraHours} h` },
               { label: 'College Study', value: `${stats.totalCollegeHours} h` },

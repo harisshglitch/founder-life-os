@@ -117,6 +117,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     deleteCustomHabit,
     upsertCalendarBlock,
     deleteCalendarBlock,
+    saveJournalEntry,
   } = useWorkspace();
 
   // Active focus for the crystal-clear right-hand Habit Square Board
@@ -153,6 +154,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
   const [blockStart, setBlockStart] = useState('09:00');
   const [blockEnd, setBlockEnd] = useState('10:00');
   const [blockCat, setBlockCat] = useState<CalendarCategory>('deep_work');
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
 
   useEffect(() => {
     setLastUndo(null);
@@ -253,14 +255,14 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     {
       id: 'gym',
       kind: 'toggle',
-      title: 'Gym workout',
+      title: 'Fitness',
       rule: log.gymSplit ? log.gymSplit : 'Daily movement',
       valueLabel: log.gymDone ? 'Done today' : 'Not yet',
       met: log.gymDone,
       glowColor: HABIT_COLOR_MAP.gym,
       icon: Dumbbell,
       onIncrement: () =>
-        triggerAction('gym', 'Gym workout', () => {
+        triggerAction('gym', 'Fitness', () => {
           const prev = log.gymDone;
           const next = !prev;
           updateDayLog(selectedDate, { gymDone: next });
@@ -501,7 +503,12 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     e.preventDefault();
     if (isReadOnly || !blockTitle.trim()) return;
     const startMin = parseTimeToMin(blockStart);
-    const endMin = Math.max(startMin + 15, parseTimeToMin(blockEnd));
+    const endMin = parseTimeToMin(blockEnd);
+    if (!(endMin > startMin) || endMin > 1440) {
+      setScheduleError('End time must be after start time (same day).');
+      return;
+    }
+    setScheduleError(null);
     upsertCalendarBlock({
       blockDate: selectedDate,
       startMin,
@@ -979,7 +986,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                       min="0"
                       disabled={isReadOnly}
                       value={log.waterL}
-                      onChange={(e) => updateDayLog(selectedDate, { waterL: Math.max(0, Number(e.target.value) || 0) })}
+                      onChange={(e) => updateDayLog(selectedDate, { waterL: Math.min(99.9, Math.max(0, Number(e.target.value) || 0)) })}
                       className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
                       style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     />
@@ -1008,7 +1015,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                     </div>
                     <input
                       disabled={isReadOnly}
-                      placeholder="Optional workout note..."
+                      placeholder="Optional fitness note (run, yoga, sport...)"
                       value={log.gymNote}
                       onChange={(e) => updateDayLog(selectedDate, { gymNote: e.target.value })}
                       className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
@@ -1074,7 +1081,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         min="0"
                         disabled={isReadOnly}
                         value={log.collegeMin}
-                        onChange={(e) => updateDayLog(selectedDate, { collegeMin: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+                        onChange={(e) => updateDayLog(selectedDate, { collegeMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                         className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
                         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       />
@@ -1104,7 +1111,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         min="0"
                         disabled={isReadOnly}
                         value={log.extraMin}
-                        onChange={(e) => updateDayLog(selectedDate, { extraMin: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+                        onChange={(e) => updateDayLog(selectedDate, { extraMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                         className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
                         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       />
@@ -1118,12 +1125,14 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
                         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       >
-                        <option value="">Link to active skill (optional)</option>
-                        {skills.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
+                        <option value="">Link to a skill (optional)</option>
+                        {[...skills]
+                          .sort((a, b) => Number(a.completed) - Number(b.completed))
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.completed ? `${s.name} (mastered)` : s.name}
+                            </option>
+                          ))}
                       </select>
                     )}
                     <input
@@ -1151,7 +1160,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         min="0"
                         disabled={isReadOnly}
                         value={log.readingPages}
-                        onChange={(e) => updateDayLog(selectedDate, { readingPages: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+                        onChange={(e) => updateDayLog(selectedDate, { readingPages: Math.min(100000, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                         className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
                         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       />
@@ -1180,7 +1189,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                       min="0"
                       disabled={isReadOnly}
                       value={log.meditationMin}
-                      onChange={(e) => updateDayLog(selectedDate, { meditationMin: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+                      onChange={(e) => updateDayLog(selectedDate, { meditationMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                       className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
                       style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     />
@@ -1211,13 +1220,19 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
           <MoodRatingCard
             mood={log.mood}
             dayRating={log.dayRating}
+            energyLevel={log.energyLevel ?? 0}
             dayNote={log.dayNote}
             disabled={isReadOnly}
-            onChangeMood={(moodId) => updateDayLog(selectedDate, { mood: moodId })}
+            onChangeMood={(moodId) => {
+              updateDayLog(selectedDate, { mood: moodId });
+              // Keep an existing Journal entry's mood in sync (one mood per day)
+              if (activeData.journalByDate[selectedDate]) saveJournalEntry(selectedDate, { mood: moodId });
+            }}
             onChangeRating={(rating) => {
               updateDayLog(selectedDate, { dayRating: rating });
               playChime('tick', myProfile.soundMuted);
             }}
+            onChangeEnergy={(energyLevel) => updateDayLog(selectedDate, { energyLevel })}
             onChangeNote={(dayNote) => updateDayLog(selectedDate, { dayNote })}
           />
         </div>
@@ -1375,8 +1390,9 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                       addCustomHabit({
                         name: customForm.name.trim(),
                         habitType: customForm.habitType,
-                        unit: customForm.unit.trim(),
-                        target: Math.max(1, Number(customForm.target) || 1),
+                        unit: customForm.habitType === 'counter' ? customForm.unit.trim() : '',
+                        target:
+                          customForm.habitType === 'counter' ? Math.max(1, Number(customForm.target) || 1) : 1,
                       });
                       setCustomForm({ name: '', habitType: 'check', unit: '', target: 1 });
                       setShowCustomForm(false);
@@ -1392,6 +1408,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                       style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     />
                     <select
+                      aria-label="Bonus habit type"
                       value={customForm.habitType}
                       onChange={(e) =>
                         setCustomForm({ ...customForm, habitType: e.target.value as 'check' | 'counter' })
@@ -1409,6 +1426,35 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                     >
                       Save
                     </button>
+                    {customForm.habitType === 'counter' && (
+                      <>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="1"
+                          aria-label="Daily target"
+                          placeholder="Target"
+                          value={customForm.target}
+                          onChange={(e) =>
+                            setCustomForm({
+                              ...customForm,
+                              target: Math.max(1, Math.min(100000, Math.round(Number(e.target.value) || 1))),
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-xl border text-base sm:text-xs tabular-nums outline-none"
+                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                        />
+                        <input
+                          aria-label="Unit"
+                          placeholder="Unit (e.g. reps)"
+                          maxLength={16}
+                          value={customForm.unit}
+                          onChange={(e) => setCustomForm({ ...customForm, unit: e.target.value })}
+                          className="col-span-2 px-3 py-1.5 rounded-xl border text-base sm:text-xs outline-none"
+                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                        />
+                      </>
+                    )}
                   </form>
                 )}
 
@@ -1465,6 +1511,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                                 </button>
                                 <span className="text-xs font-semibold tabular-nums">
                                   {val}/{ch.target}
+                                  {ch.unit ? ` ${ch.unit}` : ''}
                                 </span>
                                 <button
                                   type="button"
@@ -1519,7 +1566,10 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                       type="time"
                       aria-label="Block start time"
                       value={blockStart}
-                      onChange={(e) => setBlockStart(e.target.value)}
+                      onChange={(e) => {
+                        setBlockStart(e.target.value);
+                        setScheduleError(null);
+                      }}
                       className="px-2.5 py-2 rounded-xl border text-xs tabular-nums outline-none"
                       style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     />
@@ -1527,7 +1577,10 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                       type="time"
                       aria-label="Block end time"
                       value={blockEnd}
-                      onChange={(e) => setBlockEnd(e.target.value)}
+                      onChange={(e) => {
+                        setBlockEnd(e.target.value);
+                        setScheduleError(null);
+                      }}
                       className="px-2.5 py-2 rounded-xl border text-xs tabular-nums outline-none"
                       style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     />
@@ -1564,6 +1617,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                         </button>
                       ))}
                     </div>
+                    {scheduleError && (
+                      <p role="alert" className="col-span-2 text-[11px] font-medium" style={{ color: 'var(--danger)' }}>
+                        {scheduleError}
+                      </p>
+                    )}
                   </form>
                 )}
 

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { CORE_HABITS_META, THRESHOLDS, type CoreHabitMeta } from '../../lib/constants';
+import { CORE_HABITS_META, HABIT_COLORS, THRESHOLDS, type CoreHabitMeta } from '../../lib/constants';
 import {
   formatHumanDate,
   formatShortDay,
@@ -28,6 +28,7 @@ import {
   getWeekDatesMonSun,
   parseDateStr,
   shiftDateStr,
+  todayDateStr,
 } from '../../lib/dates';
 import {
   FOUNDER_CURVE_COLORS,
@@ -49,18 +50,6 @@ type TrackingScope = 'self' | 'squad';
 interface PerHabitTrackingSubTabProps {
   monthStats: MonthStats;
 }
-
-const HABIT_COLORS: Record<CoreHabitId, string> = {
-  water: '#3698dc',
-  nutrition: '#2fb87a',
-  gym: '#eb6e3d',
-  sleep: '#8a68f0',
-  reading: '#e68f35',
-  college: '#26afa3',
-  extra: '#e5ac2e',
-  meditation: '#c164eb',
-  phone: '#e85678',
-};
 
 const HABIT_ICONS: Record<CoreHabitId, LucideIcon> = {
   water: Droplets,
@@ -319,14 +308,18 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
 
   const primaryFounder = squadFounders[0];
   const logsByDate = primaryFounder?.dataset.logsByDate ?? activeData.logsByDate;
-  const peerLogsList = useMemo(
-    () => squadFounders.slice(1).map((f) => f.dataset.logsByDate),
+  // Each peer keeps their own founder color so a shared box shows exactly WHO completed it
+  const peerFounders = useMemo(
+    () => squadFounders.slice(1).map((f) => ({ color: f.color, logsByDate: f.dataset.logsByDate })),
     [squadFounders]
   );
+  const todayStr = todayDateStr();
 
-  // Shared 18-week grid calendar columns & month headers
+  // Shared 18-week grid anchored to the real today (only shifts back for very old selected dates)
   const { weekCols, monthHeaders } = useMemo(() => {
-    const thisWeek = getWeekDatesMonSun(selectedDate);
+    const windowStart = shiftDateStr(getWeekDatesMonSun(todayStr)[0], -(GRID_WEEKS - 1) * 7);
+    const anchor = selectedDate < windowStart ? selectedDate : todayStr;
+    const thisWeek = getWeekDatesMonSun(anchor);
     const cols: string[][] = [];
     for (let w = GRID_WEEKS - 1; w >= 0; w--) {
       const monday = shiftDateStr(thisWeek[0], -w * 7);
@@ -347,7 +340,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
       }
     });
     return { weekCols: cols, monthHeaders: headers };
-  }, [selectedDate]);
+  }, [selectedDate, todayStr]);
 
   const curDates = useMemo(() => getLastNDates(selectedDate, windowDays, 0), [selectedDate, windowDays]);
   const prevDates = useMemo(() => getLastNDates(selectedDate, windowDays, windowDays), [selectedDate, windowDays]);
@@ -909,7 +902,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
 
             const isSelectedDeep = deepDive?.id === rec.meta.id;
             const hoveredBoxDate = boxHoverByHabit[rec.meta.id];
-            const inspectDate = hoveredBoxDate && hoveredBoxDate <= selectedDate ? hoveredBoxDate : selectedDate;
+            const inspectDate = hoveredBoxDate && hoveredBoxDate <= todayStr ? hoveredBoxDate : selectedDate;
             const inspectLog = getDayLogSafe(logsByDate, inspectDate);
 
             // Edge-to-edge curve geometry (460 x 88)
@@ -1201,7 +1194,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
                           onClick={(e) => {
                             const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-square-date]');
                             const dStr = cell?.dataset.squareDate;
-                            if (dStr && dStr <= selectedDate) setSelectedDate(dStr);
+                            if (dStr && dStr <= todayStr) setSelectedDate(dStr);
                           }}
                           className="grid gap-[3px]"
                           style={{
@@ -1212,7 +1205,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
                         >
                           {weekCols.flatMap((week) =>
                             week.map((dateStr) => {
-                              const isFuture = dateStr > selectedDate;
+                              const isFuture = dateStr > todayStr;
                               const isSelected = dateStr === selectedDate;
                               const dayLog = getDayLogSafe(logsByDate, dateStr);
                               const met = !isFuture && isCoreHabitMet(dayLog, rec.meta.id);
@@ -1222,12 +1215,17 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
                                 rec.meta.id === 'phone' &&
                                 dayLog.phoneLogged &&
                                 dayLog.phoneMin > THRESHOLDS.phoneMaxMin;
-                              const peerMet =
-                                scope === 'squad' &&
-                                !isFuture &&
-                                peerLogsList.some((pLogs) =>
-                                  isCoreHabitMet(getDayLogSafe(pLogs, dateStr), rec.meta.id)
-                                );
+                              const peerColors =
+                                scope === 'squad' && !isFuture
+                                  ? peerFounders
+                                      .filter((p) => isCoreHabitMet(getDayLogSafe(p.logsByDate, dateStr), rec.meta.id))
+                                      .map((p) => p.color)
+                                  : [];
+                              const peerMet = peerColors.length > 0;
+                              const peerFill =
+                                peerColors.length >= 2
+                                  ? `linear-gradient(180deg, ${peerColors[0]} 0% 50%, ${peerColors[1]} 50% 100%)`
+                                  : peerColors[0] ?? 'transparent';
 
                               let bg = 'var(--grid-sq-empty)';
                               let border = '1px solid var(--grid-sq-border)';
@@ -1237,7 +1235,10 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
                                 bg = 'var(--danger)';
                                 border = '1px solid var(--danger)';
                               } else if (met && peerMet) {
-                                bg = `linear-gradient(90deg, ${rec.color} 0% 47%, rgba(255,255,255,0.4) 47% 53%, ${FOUNDER_CURVE_COLORS[1]} 53% 100%)`;
+                                bg =
+                                  peerColors.length >= 2
+                                    ? `linear-gradient(90deg, ${rec.color} 0% 50%, ${peerColors[0]} 50% 75%, ${peerColors[1]} 75% 100%)`
+                                    : `linear-gradient(90deg, ${rec.color} 0% 50%, ${peerColors[0]} 50% 100%)`;
                                 border = `1px solid ${rec.color}`;
                                 shadow = `0 1px 5px color-mix(in srgb, ${rec.color} 45%, transparent)`;
                               } else if (met) {
@@ -1245,7 +1246,10 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
                                 border = `1px solid ${rec.color}`;
                                 shadow = `inset 0 1px 0 rgba(255,255,255,0.38), 0 1px 5px color-mix(in srgb, ${rec.color} 42%, transparent)`;
                               } else if (peerMet) {
-                                bg = `linear-gradient(90deg, var(--grid-sq-empty) 0% 47%, ${FOUNDER_CURVE_COLORS[1]} 53% 100%)`;
+                                bg =
+                                  peerColors.length >= 2
+                                    ? `linear-gradient(90deg, var(--grid-sq-empty) 0% 50%, ${peerColors[0]} 50% 75%, ${peerColors[1]} 75% 100%)`
+                                    : `linear-gradient(90deg, var(--grid-sq-empty) 0% 50%, ${peerFill} 50% 100%)`;
                               } else if (vol > 0) {
                                 bg = `color-mix(in srgb, ${rec.color} 36%, var(--bg-surface))`;
                                 border = `1px solid color-mix(in srgb, ${rec.color} 55%, transparent)`;

@@ -28,10 +28,10 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { copyTextReliably, playChime } from '../lib/audio';
-import { getLastNDates } from '../lib/dates';
 import { buildSquadInviteUrl } from '../lib/inviteLinks';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
 import type { NavTab, ThemeId } from '../types/domain';
+import { ConfirmDialog } from './ConfirmDialog';
 import { Toast } from './Toast';
 
 interface AppShellProps {
@@ -100,14 +100,17 @@ export function AppShell({
     syncStatus,
     selectedDate,
     myProfile,
+    myData,
     activeProfile,
-    activeData,
     squad,
     squadMembers,
     datasetsByUser,
     toast,
     showToast,
     updateProfile,
+    pendingSquadSwitchCode,
+    confirmSquadSwitch,
+    cancelSquadSwitch,
   } = useWorkspace();
 
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -121,14 +124,18 @@ export function AppShell({
       return;
     }
     const { url, isLocalOnly } = buildSquadInviteUrl(squad.code);
-    await copyTextReliably(url);
+    const ok = await copyTextReliably(url);
+    if (!ok) {
+      showToast(`Could not copy automatically. Share this link: ${url}`);
+      return;
+    }
     playChime('tick', myProfile.soundMuted);
     setCopiedInvite(true);
     window.setTimeout(() => setCopiedInvite(false), 2200);
     showToast(
       isLocalOnly
         ? `Copied link (${squad.code}) — localhost only works on this PC until deployed online.`
-        : `Invite link copied! Share with your 2 friends to claim seats.`
+        : `Invite link copied. Share it with your 2 friends to claim their seats.`
     );
   };
 
@@ -162,12 +169,13 @@ export function AppShell({
     return [currentUserId, ...others];
   }, [squadMembers, currentUserId]);
 
+  // Lifetime XP is always the signed-in founder's own progress (never the squadmate being viewed)
   const xpStats = useMemo(() => {
-    const xp = getLastNDates(selectedDate, 30, 0).reduce((sum, dStr) => {
-      return sum + evaluateDay(getDayLogSafe(activeData.logsByDate, dStr)).metCount * 15;
+    const xp = Object.keys(myData.logsByDate).reduce((sum, dStr) => {
+      return sum + evaluateDay(getDayLogSafe(myData.logsByDate, dStr)).metCount * 15;
     }, 0);
     return { xp, level: Math.max(1, Math.floor(xp / 100) + 1) };
-  }, [activeData.logsByDate, selectedDate]);
+  }, [myData.logsByDate]);
 
   const isMoreActive =
     !PRIMARY_NAV_ITEMS.some((p) => p.matchTabs.includes(activeTab));
@@ -176,7 +184,21 @@ export function AppShell({
     <div className="min-h-screen w-full flex flex-col">
       <Toast message={toast} />
 
-      {/* SLEEK FULL-WIDTH FROSTED TOP NAVIGATION BAR — 4 CLEAN ITEMS: TODAY | LIBRARY & SKILLS | SQUAD | MORE */}
+      <ConfirmDialog
+        open={Boolean(pendingSquadSwitchCode)}
+        title={`Switch to Squad ${pendingSquadSwitchCode ?? ''}?`}
+        description={
+          squad
+            ? `You are currently in Squad ${squad.code}. Joining ${pendingSquadSwitchCode ?? ''} leaves it and shares read-only tracker access with the new squad. Your own data stays intact.`
+            : `Joining shares read-only tracker access with Squad ${pendingSquadSwitchCode ?? ''}. Your own data stays intact.`
+        }
+        confirmLabel="Switch squad"
+        cancelLabel="Stay here"
+        onConfirm={() => void confirmSquadSwitch()}
+        onClose={cancelSquadSwitch}
+      />
+
+      {/* SLEEK FULL-WIDTH FROSTED TOP NAVIGATION BAR — 5 CLEAN ITEMS: TODAY | TRACKING | LIBRARY & SKILLS | SQUAD | MORE */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-xl"
         style={{
@@ -319,7 +341,7 @@ export function AppShell({
                 borderColor: 'var(--border-subtle)',
                 color: 'var(--text-primary)',
               }}
-              title="30-day habit experience"
+              title="Lifetime habit experience"
             >
               <Sparkles className="w-3 h-3" style={{ color: 'var(--accent)' }} />
               Lv.{xpStats.level}
@@ -536,7 +558,7 @@ export function AppShell({
         <div className="flex-1">{children}</div>
       </main>
 
-      {/* MOBILE BOTTOM NAV — 4 CLEAN ITEMS: TODAY | LIBRARY & SKILLS | SQUAD | MORE */}
+      {/* MOBILE BOTTOM NAV — 5 CLEAN ITEMS: TODAY | TRACKING | LIBRARY | SQUAD | MORE */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-2 flex items-center justify-around"

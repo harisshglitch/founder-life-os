@@ -6,7 +6,7 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { MONEY_CATEGORIES, MONTH_NAMES } from '../../lib/constants';
-import { getMonthDates, parseDateStr } from '../../lib/dates';
+import { getMonthDates, getSelectableYears, parseDateStr } from '../../lib/dates';
 import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 import type { MoneyEntryType } from '../../types/domain';
 
@@ -67,6 +67,18 @@ export function MoneyView() {
 
   const noSpendSet = useMemo(() => new Set(activeData.noSpendDays), [activeData.noSpendDays]);
   const monthNoSpendCount = monthDates.filter((d) => noSpendSet.has(d)).length;
+  // Days with a logged expense, so a "no-spend" mark that contradicts a real expense is visible
+  const expenseDaySet = useMemo(
+    () => new Set(monthEntries.filter((e) => e.entryType === 'expense').map((e) => e.entryDate)),
+    [monthEntries]
+  );
+  // Monday-first calendar offset (0 = Monday ... 6 = Sunday)
+  const leadingBlanks = monthDates.length > 0 ? (parseDateStr(monthDates[0]).getDay() + 6) % 7 : 0;
+  const yearOptions = useMemo(
+    () => getSelectableYears(activeData.moneyEntries.map((m) => m.entryDate), [year]),
+    [activeData.moneyEntries, year]
+  );
+  const MAX_JAR_AMOUNT = 9_999_999_999;
 
   // Enforce privacy screen when viewing a squadmate who keeps Money private
   if (isReadOnly && !activeProfile.shareMoney) {
@@ -146,7 +158,7 @@ export function MoneyView() {
               className="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             >
-              {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+              {yearOptions.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
@@ -318,17 +330,36 @@ export function MoneyView() {
                       <input
                         type="number"
                         min="1"
+                        aria-label={`Amount for ${jar.name}`}
                         value={dep}
                         onChange={(e) => setDepositInputs((prev) => ({ ...prev, [jar.id]: e.target.value }))}
-                        className="flex-1 px-2.5 py-1 rounded-lg border text-xs tabular-nums outline-none"
+                        className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border text-xs tabular-nums outline-none"
                         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
                       />
                       <button
                         type="button"
+                        aria-label={`Withdraw from ${jar.name}`}
+                        disabled={jar.currentAmount <= 0}
                         onClick={() => {
                           const amt = Math.max(0, Number(dep) || 0);
                           if (!amt) return;
-                          upsertSavingsJar({ ...jar, currentAmount: jar.currentAmount + amt });
+                          const next = Math.max(0, Number((jar.currentAmount - amt).toFixed(2)));
+                          upsertSavingsJar({ ...jar, currentAmount: next });
+                          playChime('tick', myProfile.soundMuted);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold border disabled:opacity-40"
+                        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                      >
+                        - Withdraw
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Add to ${jar.name}`}
+                        onClick={() => {
+                          const amt = Math.max(0, Number(dep) || 0);
+                          if (!amt) return;
+                          const next = Math.min(MAX_JAR_AMOUNT, Number((jar.currentAmount + amt).toFixed(2)));
+                          upsertSavingsJar({ ...jar, currentAmount: next });
                           playChime('tick', myProfile.soundMuted);
                         }}
                         className="px-3 py-1 rounded-lg text-xs font-bold"
@@ -479,30 +510,61 @@ export function MoneyView() {
               : `Tap any day in ${MONTH_NAMES[month0]} to mark it as a zero-spend day.`}
           </p>
           <div className="grid grid-cols-7 gap-2">
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((wd) => (
+              <span
+                key={wd}
+                aria-hidden="true"
+                className="text-center text-[10px] font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {wd}
+              </span>
+            ))}
+            {Array.from({ length: leadingBlanks }, (_, i) => (
+              <span key={`blank-${i}`} aria-hidden="true" />
+            ))}
             {monthDates.map((d, idx) => {
               const marked = noSpendSet.has(d);
+              const hasExpense = expenseDaySet.has(d);
               return (
                 <button
                   key={d}
                   type="button"
                   disabled={isReadOnly}
+                  aria-label={`${d}${marked ? ' no-spend day' : ''}${hasExpense ? ', has expenses' : ''}`}
+                  title={hasExpense ? 'An expense is logged on this day' : undefined}
                   onClick={() => {
                     toggleNoSpendDay(d);
                     playChime('tick', myProfile.soundMuted);
                   }}
-                  className={`tactile-btn aspect-square rounded-xl border text-xs font-bold tabular-nums flex flex-col items-center justify-center gap-0.5 transition disabled:cursor-default ${marked ? 'met-pop' : ''}`}
+                  className={`tactile-btn relative aspect-square rounded-xl border text-xs font-bold tabular-nums flex flex-col items-center justify-center gap-0.5 transition disabled:cursor-default ${marked ? 'met-pop' : ''}`}
                   style={
                     marked
-                      ? { background: 'var(--success-soft)', borderColor: 'var(--success)', color: 'var(--success)' }
+                      ? {
+                          background: 'var(--success-soft)',
+                          borderColor: hasExpense ? 'var(--warning)' : 'var(--success)',
+                          color: 'var(--success)',
+                        }
                       : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
                   }
                 >
                   {marked && <Heart className="w-3 h-3 fill-current" />}
                   <span>{idx + 1}</span>
+                  {hasExpense && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full"
+                      style={{ background: 'var(--warning)' }}
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
+          <p className="text-[10px] flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+            <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: 'var(--warning)' }} />
+            Dot = an expense is logged that day
+          </p>
         </SurfaceCard>
       </div>
     </div>

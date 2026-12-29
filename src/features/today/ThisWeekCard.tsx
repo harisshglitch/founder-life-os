@@ -12,7 +12,7 @@ interface ThisWeekCardProps {
 
 const KEY_TRACKS: Array<{ id: CoreHabitId; label: string }> = [
   { id: 'water', label: 'Water 3L' },
-  { id: 'gym', label: 'Gym' },
+  { id: 'gym', label: 'Fitness' },
   { id: 'college', label: 'College 1h' },
   { id: 'extra', label: 'Extra 3h' },
 ];

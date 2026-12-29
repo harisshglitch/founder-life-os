@@ -24,11 +24,29 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// CSP: app JS/CSS are same-origin; Google Fonts CSS/fonts; Supabase REST + Realtime (wss).
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
+
 function sendSecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 }
 
 function resolveSafePath(urlPathname) {
@@ -81,7 +99,16 @@ export function createAppServer() {
   let filePath = candidate;
   let isFallback = false;
 
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  const statSafe = (p) => {
+    try {
+      return fs.statSync(p);
+    } catch {
+      return null;
+    }
+  };
+
+  const candidateStat = statSafe(filePath);
+  if (!candidateStat || candidateStat.isDirectory()) {
     // Only fall back to index.html for extensionless SPA routes (not missing .js/.css assets)
     if (path.extname(reqUrl.pathname)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -92,7 +119,7 @@ export function createAppServer() {
     isFallback = true;
   }
 
-  if (!fs.existsSync(filePath)) {
+  if (!statSafe(filePath)) {
     res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Build output not found. Run npm run build.');
     return;
@@ -117,7 +144,13 @@ export function createAppServer() {
     return;
   }
 
-    fs.createReadStream(filePath).pipe(res);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end();
+    });
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
   });
 }
 

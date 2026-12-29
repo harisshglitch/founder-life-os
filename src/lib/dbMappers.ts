@@ -103,6 +103,7 @@ export function rowToDailyLog(r: Row): DailyLog {
     phoneMin: Number(r.phone_min) || 0,
     phoneLogged: Boolean(r.phone_logged),
     dayRating: Number(r.day_rating) || 0,
+    energyLevel: Number(r.energy_level) || 0,
     mood: typeof r.mood === 'string' ? r.mood : '',
     dayNote: typeof r.day_note === 'string' ? r.day_note : '',
     tasks: Array.isArray(r.tasks) ? (r.tasks as TaskItem[]) : [],
@@ -115,29 +116,32 @@ export function rowToDailyLog(r: Row): DailyLog {
 }
 
 export function dailyLogToRow(userId: string, log: DailyLog): Row {
+  const clampInt = (v: unknown, max = 100000) =>
+    Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
   return {
     user_id: userId,
     log_date: log.logDate,
-    water_l: Number(log.waterL) || 0,
+    water_l: Math.min(99.9, Math.max(0, Number((Number(log.waterL) || 0).toFixed(2)))),
     nutrition_done: Boolean(log.nutritionDone),
-    nutrition_note: log.nutritionNote || '',
+    nutrition_note: (log.nutritionNote || '').slice(0, 500),
     gym_done: Boolean(log.gymDone),
-    gym_split: log.gymSplit || '',
-    gym_note: log.gymNote || '',
+    gym_split: (log.gymSplit || '').slice(0, 60),
+    gym_note: (log.gymNote || '').slice(0, 500),
     sleep_hours: Math.min(24, Math.max(0, Number(log.sleepHours) || 0)),
-    reading_pages: Math.max(0, Math.round(Number(log.readingPages) || 0)),
-    college_min: Math.max(0, Math.round(Number(log.collegeMin) || 0)),
-    college_note: log.collegeNote || '',
-    extra_min: Math.max(0, Math.round(Number(log.extraMin) || 0)),
+    reading_pages: clampInt(log.readingPages),
+    college_min: clampInt(log.collegeMin, 1440),
+    college_note: (log.collegeNote || '').slice(0, 500),
+    extra_min: clampInt(log.extraMin, 1440),
     extra_skill_id: log.extraSkillId || null,
-    extra_note: log.extraNote || '',
-    meditation_min: Math.max(0, Math.round(Number(log.meditationMin) || 0)),
-    phone_min: Math.max(0, Math.round(Number(log.phoneMin) || 0)),
+    extra_note: (log.extraNote || '').slice(0, 500),
+    meditation_min: clampInt(log.meditationMin, 1440),
+    phone_min: clampInt(log.phoneMin, 1440),
     phone_logged: Boolean(log.phoneLogged),
     day_rating: Math.min(5, Math.max(0, Math.round(Number(log.dayRating) || 0))),
-    mood: log.mood || '',
-    day_note: log.dayNote || '',
-    tasks: log.tasks || [],
+    energy_level: Math.min(5, Math.max(0, Math.round(Number(log.energyLevel) || 0))),
+    mood: (log.mood || '').slice(0, 40),
+    day_note: (log.dayNote || '').slice(0, 1000),
+    tasks: (log.tasks || []).slice(0, 100),
     custom_habit_values: log.customHabitValues || {},
     updated_at: new Date().toISOString(),
   };
@@ -409,14 +413,15 @@ export function rowToMoneyEntry(r: Row): MoneyEntry {
 }
 
 export function moneyEntryToRow(userId: string, m: MoneyEntry): Row {
+  const safeAmt = Number.isFinite(Number(m.amount)) ? Math.min(9999999999.99, Math.max(0, Number(m.amount))) : 0;
   return {
     id: m.id,
     user_id: userId,
     entry_date: m.entryDate,
     entry_type: m.entryType,
-    amount: Number(m.amount) || 0,
+    amount: Number(safeAmt.toFixed(2)),
     category: m.category || 'Other',
-    note: m.note || '',
+    note: (m.note || '').slice(0, 500),
   };
 }
 
@@ -427,18 +432,24 @@ export function rowToSavingsJar(r: Row): SavingsJar {
     name: String(r.name),
     targetAmount: Math.max(1, Number(r.target_amount) || 100),
     currentAmount: Math.max(0, Number(r.current_amount) || 0),
-    color: typeof r.color === 'string' ? r.color : '#4da87a',
+    color: typeof r.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(r.color) ? r.color : '#4da87a',
   };
 }
 
 export function savingsJarToRow(userId: string, j: SavingsJar): Row {
+  const safeTarget = Number.isFinite(Number(j.targetAmount))
+    ? Math.min(9999999999.99, Math.max(1, Number(j.targetAmount)))
+    : 100;
+  const safeCur = Number.isFinite(Number(j.currentAmount))
+    ? Math.min(9999999999.99, Math.max(0, Number(j.currentAmount)))
+    : 0;
   return {
     id: j.id,
     user_id: userId,
-    name: j.name,
-    target_amount: Math.max(1, Number(j.targetAmount) || 100),
-    current_amount: Math.max(0, Number(j.currentAmount) || 0),
-    color: j.color || '#4da87a',
+    name: j.name.slice(0, 120),
+    target_amount: Number(safeTarget.toFixed(2)),
+    current_amount: Number(safeCur.toFixed(2)),
+    color: /^#[0-9a-fA-F]{3,8}$/.test(j.color || '') ? j.color : '#4da87a',
     updated_at: new Date().toISOString(),
   };
 }

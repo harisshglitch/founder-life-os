@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Download, ShieldCheck, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Download, KeyRound, ShieldCheck, Upload } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -7,7 +7,100 @@ import { exportV4Backup, parseBackupJson, type ParsedBackupResult } from '../../
 import { CURRENCIES, THEMES_META } from '../../lib/constants';
 import { todayDateStr } from '../../lib/dates';
 
-export function SettingsView() {
+const MAX_IMPORT_BYTES = 8 * 1024 * 1024; // 8 MB guard against freezing the tab on huge files
+
+interface SettingsViewProps {
+  /** Provided by the authenticated app shell; omitted in local preview / tests. */
+  onChangePassword?: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+}
+
+function ChangePasswordCard({
+  onChangePassword,
+  onDone,
+}: {
+  onChangePassword: NonNullable<SettingsViewProps['onChangePassword']>;
+  onDone: (msg: string) => void;
+}) {
+  const [pwd, setPwd] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (pwd.length < 6) return setError('Use at least 6 characters.');
+    if (pwd.length > 128) return setError('Use at most 128 characters.');
+    if (pwd !== confirm) return setError('Passwords do not match.');
+    setBusy(true);
+    try {
+      const res = await onChangePassword(pwd);
+      if (!res.ok) {
+        setError(res.error || 'Could not update password.');
+        return;
+      }
+      setPwd('');
+      setConfirm('');
+      onDone('Password updated. Use it next time you sign in.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SurfaceCard className="p-5 space-y-3">
+      <div className="flex items-center gap-2">
+        <KeyRound className="w-5 h-5" style={{ color: 'var(--accent)' }} />
+        <h2 className="font-editorial text-xl font-semibold">Change password</h2>
+      </div>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" noValidate>
+        <div>
+          <label htmlFor="settings-new-password" className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>
+            New password
+          </label>
+          <input
+            id="settings-new-password"
+            type="password"
+            autoComplete="new-password"
+            value={pwd}
+            onChange={(e) => setPwd(e.target.value)}
+            className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          />
+        </div>
+        <div>
+          <label htmlFor="settings-confirm-password" className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>
+            Confirm new password
+          </label>
+          <input
+            id="settings-confirm-password"
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={busy}
+          className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-60"
+          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+        >
+          {busy ? 'Updating...' : 'Update password'}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>
+          {error}
+        </p>
+      )}
+    </SurfaceCard>
+  );
+}
+
+export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
   const { myProfile, myData, syncStatus, updateProfile, importBackupData, showToast } = useWorkspace();
   const [nameDraft, setNameDraft] = useState(myProfile.displayName);
   const [nameDirty, setNameDirty] = useState(false);
@@ -27,9 +120,15 @@ export function SettingsView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `founder-life-os-${(myProfile.displayName || 'backup').toLowerCase().replace(/\s+/g, '-')}-${todayDateStr()}.json`;
+    const safeName = (myProfile.displayName || 'backup')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'backup';
+    a.download = `founder-life-os-${safeName}-${todayDateStr()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Revoking synchronously can cancel the download in some browsers
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast('Full v4 JSON backup downloaded.');
   };
 
@@ -37,6 +136,11 @@ export function SettingsView() {
     setImportError(null);
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      setImportError('Backup file is larger than 8 MB. Choose a Founder Life OS .json backup.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const res = parseBackupJson(String(reader.result || ''));
@@ -46,6 +150,7 @@ export function SettingsView() {
         setPendingImport(res);
       }
     };
+    reader.onerror = () => setImportError('Could not read that file.');
     reader.readAsText(file);
     e.target.value = '';
   };
@@ -159,14 +264,19 @@ export function SettingsView() {
         <h2 className="font-editorial text-xl font-semibold">Profile &amp; Preferences</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>
+            <label htmlFor="settings-display-name" className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>
               Display Name
             </label>
             <input
+              id="settings-display-name"
+              maxLength={40}
               value={nameDraft}
               onChange={(e) => {
                 setNameDirty(true);
                 setNameDraft(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
               }}
               onBlur={() => {
                 setNameDirty(false);
@@ -209,6 +319,8 @@ export function SettingsView() {
           </label>
         </div>
       </SurfaceCard>
+
+      {onChangePassword && <ChangePasswordCard onChangePassword={onChangePassword} onDone={showToast} />}
 
       {/* Multi-Year Backup & Gemini v3 Migration */}
       <SurfaceCard className="p-5 space-y-4">

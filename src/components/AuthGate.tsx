@@ -11,7 +11,12 @@ interface AuthGateProps {
   googleEnabled: boolean;
   onGoogleSignIn: () => Promise<void>;
   onCredentialsSignIn: (identifier: string, password: string) => Promise<boolean>;
-  onCredentialsSignUp: (displayName: string, identifier: string, password: string) => Promise<boolean>;
+  onCredentialsSignUp: (
+    displayName: string,
+    identifier: string,
+    password: string,
+    inviteCode?: string
+  ) => Promise<boolean>;
   onClearMessages: () => void;
   onEnterLocalPreview?: () => void;
 }
@@ -28,6 +33,7 @@ export function AuthGate({
 }: AuthGateProps) {
   const [inviteCode] = useState<string | null>(() => peekPendingJoinCode());
   const [mode, setMode] = useState<'login' | 'signup'>(() => (inviteCode ? 'signup' : 'login'));
+  const [inviteInput, setInviteInput] = useState<string>(() => inviteCode ?? '');
   const [displayName, setDisplayName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -61,6 +67,11 @@ export function AuthGate({
         setLocalError('Passwords do not match.');
         return;
       }
+      const cleanInvite = inviteInput.trim().toUpperCase();
+      if (cleanInvite && !/^[A-Z2-9]{6}$/.test(cleanInvite)) {
+        setLocalError('Squad invite code must be 6 letters/numbers, e.g. CS6GC9.');
+        return;
+      }
     }
 
     setBusy(true);
@@ -68,7 +79,8 @@ export function AuthGate({
       if (mode === 'login') {
         await onCredentialsSignIn(identifier, password);
       } else {
-        await onCredentialsSignUp(displayName, identifier, password);
+        const cleanInvite = inviteInput.trim().toUpperCase();
+        await onCredentialsSignUp(displayName, identifier, password, cleanInvite || undefined);
       }
     } finally {
       setBusy(false);
@@ -100,8 +112,8 @@ export function AuthGate({
         <div>
           <h1 className="font-editorial text-3xl font-semibold">Founder Life OS</h1>
           <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            Private 3-founder habit tracker and life planner. Create your Username + Password once—all
-            3 seats auto-link read-only with cloud memory across devices.
+            Private 3-founder habit tracker and life planner. Create your account once with an invite
+            code, then sign in from any device with cloud memory.
           </p>
         </div>
 
@@ -264,6 +276,36 @@ export function AuthGate({
           {mode === 'signup' && (
             <div>
               <label
+                htmlFor="auth-invite-code"
+                className="block text-[11px] font-semibold mb-1"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Squad Invite Code
+              </label>
+              <input
+                id="auth-invite-code"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={6}
+                placeholder="e.g. CS6GC9"
+                value={inviteInput}
+                onChange={(e) =>
+                  setInviteInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono-num tracking-[0.2em] uppercase outline-none"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              />
+              <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                Required to join an existing squad. Opening a friend&apos;s invite link fills this in.
+              </p>
+            </div>
+          )}
+
+          {mode === 'signup' && (
+            <div>
+              <label
                 htmlFor="auth-confirm-password"
                 className="block text-[11px] font-semibold mb-1"
                 style={{ color: 'var(--text-muted)' }}
@@ -360,7 +402,7 @@ export function AuthGate({
         )}
 
         <p className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
-          Multi-year cloud memory · 3-founder cap &amp; read-only squad isolation enforced by Postgres RLS
+          Multi-year cloud memory · Invite-gated 3-founder cap · Read-only squad view enforced by the database
         </p>
 
         {onEnterLocalPreview && (

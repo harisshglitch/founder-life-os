@@ -5,10 +5,12 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 interface MoodRatingCardProps {
   mood: string;
   dayRating: number;
+  energyLevel?: number;
   dayNote: string;
   disabled: boolean;
   onChangeMood: (moodId: string) => void;
   onChangeRating: (rating: number) => void;
+  onChangeEnergy?: (level: number) => void;
   onChangeNote: (note: string) => void;
 }
 
@@ -17,14 +19,17 @@ const ENERGY_LABELS = ['Unrated', 'Drained', 'Low', 'Steady', 'Energized', 'Peak
 export function MoodRatingCard({
   mood,
   dayRating,
+  energyLevel = 0,
   dayNote,
   disabled,
   onChangeMood,
   onChangeRating,
+  onChangeEnergy,
   onChangeNote,
 }: MoodRatingCardProps) {
   const activeMood = CLAY_MOODS.find((m) => m.id === mood);
   const clampedRating = Math.min(5, Math.max(0, Math.round(dayRating || 0)));
+  const clampedEnergy = Math.min(5, Math.max(0, Math.round(energyLevel || 0)));
 
   return (
     <SurfaceCard bento tilt3d tileIndex={3} className="p-5 space-y-4 rounded-[24px]">
@@ -56,7 +61,7 @@ export function MoodRatingCard({
             How&apos;s your energy?
           </label>
           <span className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
-            {ENERGY_LABELS[clampedRating]}
+            {ENERGY_LABELS[clampedEnergy]}
           </span>
         </div>
 
@@ -66,9 +71,10 @@ export function MoodRatingCard({
           min="0"
           max="5"
           step="1"
-          disabled={disabled}
-          value={clampedRating}
-          onChange={(e) => onChangeRating(Number(e.target.value))}
+          disabled={disabled || !onChangeEnergy}
+          value={clampedEnergy}
+          aria-valuetext={ENERGY_LABELS[clampedEnergy]}
+          onChange={(e) => onChangeEnergy?.(Number(e.target.value))}
           className="energy-slider w-full disabled:opacity-60"
         />
 
@@ -83,7 +89,7 @@ export function MoodRatingCard({
                 type="button"
                 disabled={disabled}
                 aria-label={`Day rating ${n}`}
-                onClick={() => onChangeRating(n)}
+                onClick={() => onChangeRating(n === clampedRating ? 0 : n)}
                 className="tactile-btn p-0.5 disabled:opacity-60"
               >
                 <Star

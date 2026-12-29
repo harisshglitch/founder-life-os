@@ -1,10 +1,23 @@
+// One shared AudioContext for the whole app. Browsers cap concurrent contexts (~6 in Chrome),
+// so creating a new one per tap eventually fails silently and leaks audio threads.
+let sharedCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (sharedCtx && sharedCtx.state !== 'closed') return sharedCtx;
+  const AudioCtx =
+    window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  sharedCtx = new AudioCtx();
+  return sharedCtx;
+}
+
 export function playChime(type: 'tick' | 'celebrate' | 'warn' = 'tick', muted = false): void {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
     const now = ctx.currentTime;
     const freqs =
       type === 'celebrate'

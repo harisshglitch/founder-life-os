@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Flame } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
-import { THRESHOLDS } from '../../lib/constants';
+import { HABIT_COLORS, THRESHOLDS } from '../../lib/constants';
 import {
   formatHumanDate,
   getLastNDates,
   getWeekDatesMonSun,
   parseDateStr,
   shiftDateStr,
+  todayDateStr,
 } from '../../lib/dates';
 import {
   evaluateDay,
@@ -20,22 +21,16 @@ import type { CoreHabitId, DailyLog } from '../../types/domain';
 
 export type SquareBoardFocus = 'all' | CoreHabitId;
 
-export const HABIT_COLOR_MAP: Record<CoreHabitId, string> = {
-  water: '#3698dc',
-  gym: '#e86a38',
-  nutrition: '#34b078',
-  sleep: '#8563e6',
-  college: '#29a49b',
-  extra: '#df9d2e',
-  reading: '#46b868',
-  meditation: '#a85ce6',
-  phone: '#df5673',
-};
+/** Canonical habit palette (single source of truth lives in lib/constants). */
+export const HABIT_COLOR_MAP: Record<CoreHabitId, string> = HABIT_COLORS;
+
+/** A day counts toward the "All 9" streak once at least 7 of 9 core habits are met (matches Week strip & Squad). */
+const ALL_STREAK_MIN_MET = 7;
 
 const HABIT_PILLS: Array<{ id: SquareBoardFocus; label: string; color: string }> = [
   { id: 'all', label: 'All 9', color: 'var(--accent)' },
   { id: 'water', label: 'Water', color: HABIT_COLOR_MAP.water },
-  { id: 'gym', label: 'Gym', color: HABIT_COLOR_MAP.gym },
+  { id: 'gym', label: 'Fitness', color: HABIT_COLOR_MAP.gym },
   { id: 'nutrition', label: 'Nutrition', color: HABIT_COLOR_MAP.nutrition },
   { id: 'sleep', label: 'Sleep', color: HABIT_COLOR_MAP.sleep },
   { id: 'college', label: 'College', color: HABIT_COLOR_MAP.college },
@@ -107,8 +102,14 @@ export function HabitSquareBoard({
   const activeMeta = HABIT_PILLS.find((p) => p.id === focus) ?? HABIT_PILLS[0];
   const activeColor = focus === 'all' ? 'var(--success)' : activeMeta.color;
 
+  const todayStr = todayDateStr();
+
   const { weekCols, monthHeaders, pct30d, streak } = useMemo(() => {
-    const thisWeek = getWeekDatesMonSun(selectedDate);
+    // Anchor the grid to the real today so picking a past square never hides/greys today.
+    // Only shift back when the selected date is older than the visible window.
+    const windowStart = shiftDateStr(getWeekDatesMonSun(todayStr)[0], -(BOARD_WEEKS - 1) * 7);
+    const anchor = selectedDate < windowStart ? selectedDate : todayStr;
+    const thisWeek = getWeekDatesMonSun(anchor);
     const cols: string[][] = [];
     for (let w = BOARD_WEEKS - 1; w >= 0; w--) {
       const monday = shiftDateStr(thisWeek[0], -w * 7);
@@ -143,11 +144,16 @@ export function HabitSquareBoard({
 
     const isMetForFocus = (dStr: string) => {
       const dayLog = getDayLogSafe(logsByDate, dStr);
-      return focus === 'all' ? evaluateDay(dayLog).metCount >= 5 : isCoreHabitMet(dayLog, focus);
+      return focus === 'all'
+        ? evaluateDay(dayLog).metCount >= ALL_STREAK_MIN_MET
+        : isCoreHabitMet(dayLog, focus);
     };
 
+    // Grace: an unfinished *today* does not break the streak yet; past days are judged strictly.
     let curStreak = 0;
-    let cursor = isMetForFocus(selectedDate) ? selectedDate : shiftDateStr(selectedDate, -1);
+    const allowGrace = selectedDate >= todayStr;
+    let cursor =
+      isMetForFocus(selectedDate) || !allowGrace ? selectedDate : shiftDateStr(selectedDate, -1);
     for (let i = 0; i < 365; i++) {
       if (isMetForFocus(cursor)) {
         curStreak += 1;
@@ -163,9 +169,9 @@ export function HabitSquareBoard({
       pct30d: Math.round(score30 / 30),
       streak: curStreak,
     };
-  }, [focus, logsByDate, selectedDate]);
+  }, [focus, logsByDate, selectedDate, todayStr]);
 
-  const inspectDate = hoveredDate && hoveredDate <= selectedDate ? hoveredDate : selectedDate;
+  const inspectDate = hoveredDate && hoveredDate <= todayStr ? hoveredDate : selectedDate;
   const inspectLog = getDayLogSafe(logsByDate, inspectDate);
 
   return (
@@ -270,7 +276,7 @@ export function HabitSquareBoard({
               onClick={(e) => {
                 const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-square-date]');
                 const dateStr = cell?.dataset.squareDate;
-                if (dateStr && dateStr <= selectedDate) {
+                if (dateStr && dateStr <= todayStr) {
                   onSelectDate(dateStr);
                 }
               }}
@@ -283,7 +289,7 @@ export function HabitSquareBoard({
             >
               {weekCols.flatMap((week) =>
                 week.map((dateStr) => {
-                  const isFuture = dateStr > selectedDate;
+                  const isFuture = dateStr > todayStr;
                   const isSelected = dateStr === selectedDate;
                   const dayLog = getDayLogSafe(logsByDate, dateStr);
 

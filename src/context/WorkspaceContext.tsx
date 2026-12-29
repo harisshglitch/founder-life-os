@@ -40,7 +40,7 @@ import {
   sundayResetToRow,
   weeklyTaskToRow,
 } from '../lib/dbMappers';
-import { idbRead, idbWrite } from '../lib/idbCache';
+import { idbDelete, idbRead, idbWrite } from '../lib/idbCache';
 import { clearPendingJoinCode, peekPendingJoinCode } from '../lib/inviteLinks';
 import { deterministicUuid, makeUuid, type NormalizedImportData } from '../lib/backup';
 import { supabase } from '../lib/supabase';
@@ -65,6 +65,16 @@ import type {
 
 export type SyncStatus = 'Cloud Synced' | 'Syncing...' | 'Offline Cached';
 
+export interface OutboxOp {
+  key: string;
+  table: string;
+  action: 'upsert' | 'delete';
+  row?: Record<string, unknown>;
+  onConflict?: string;
+  match?: Record<string, string>;
+  updatedAt: number;
+}
+
 export interface WorkspaceContextValue {
   currentUserId: string;
   viewingUserId: string;
@@ -83,6 +93,9 @@ export interface WorkspaceContextValue {
   datasetsByUser: Record<string, UserDataset>;
   toast: string | null;
   showToast: (msg: string) => void;
+  pendingSquadSwitchCode: string | null;
+  confirmSquadSwitch: () => Promise<void>;
+  cancelSquadSwitch: () => void;
 
   // Mutators (strictly guarded by !isReadOnly + Postgres RLS)
   updateProfile: (patch: Partial<Profile>) => void;
@@ -119,6 +132,50 @@ export interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+const REALTIME_TABLES = [
+  'profiles',
+  'squads',
+  'squad_members',
+  'daily_logs',
+  'custom_habits',
+  'weekly_tasks',
+  'skills',
+  'books',
+  'calendar_blocks',
+  'goals',
+  'bucket_list_items',
+  'sunday_resets',
+  'journal_entries',
+  'money_entries',
+  'savings_jars',
+  'money_no_spend_days',
+] as const;
+
+const UNSAFE_OBJ_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
+async function upsertChunked(
+  table: string,
+  rows: Record<string, unknown>[],
+  onConflict?: string
+): Promise<void> {
+  if (!supabase || rows.length === 0) return;
+  const CHUNK = 200;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const slice = rows.slice(i, i + CHUNK);
+    const { error } = await supabase
+      .from(table)
+      .upsert(slice, onConflict ? { onConflict } : undefined);
+    if (error) throw new Error(error.message);
+  }
+}
 
 export function createEmptyDataset(userId: string, displayName = 'Founder'): UserDataset {
   return {
@@ -183,16 +240,19 @@ export function WorkspaceProvider({
     disableCloudSync || !supabase ? 'Offline Cached' : 'Cloud Synced'
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [pendingSquadSwitchCode, setPendingSquadSwitchCode] = useState<string | null>(null);
 
-  const pendingFlushersRef = useRef<Map<string, { timer: ReturnType<typeof setTimeout>; fn: () => Promise<void> }>>(
-    new Map()
-  );
-  const failedSyncsRef = useRef<Map<string, () => Promise<void>>>(new Map());
+  const pendingFlushersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const outboxRef = useRef<Map<string, OutboxOp>>(new Map());
   const mutationSeqRef = useRef(0);
   const cloudHydratedRef = useRef(false);
+  const needsPostFlushRefreshRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const datasetsRef = useRef(datasetsByUser);
   datasetsRef.current = datasetsByUser;
+
+  const outboxStorageKey = `outbox_${currentUserId}`;
+  const datasetStorageKey = `dataset_${currentUserId}`;
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -209,80 +269,150 @@ export function WorkspaceProvider({
     [currentUserId]
   );
 
-  // Schedule debounced Supabase writes + retry queue on failure
-  const scheduleSync = useCallback(
-    (key: string, fn: () => Promise<void>) => {
+  const persistOutbox = useCallback(() => {
+    if (disableCloudSync) return;
+    if (outboxRef.current.size === 0) {
+      void idbDelete(outboxStorageKey);
+    } else {
+      void idbWrite(outboxStorageKey, Array.from(outboxRef.current.values()));
+    }
+  }, [disableCloudSync, outboxStorageKey]);
+
+  const executeOutboxOp = useCallback(async (op: OutboxOp): Promise<void> => {
+    if (!supabase) return;
+    if (op.action === 'upsert' && op.row) {
+      const { error } = await supabase
+        .from(op.table)
+        .upsert(op.row, op.onConflict ? { onConflict: op.onConflict } : undefined);
+      if (error) throw error;
+    } else if (op.action === 'delete' && op.match) {
+      const entries = Object.entries(op.match);
+      if (entries.length === 0) return;
+      // Chain .eq() across all match keys (e.g. id + user_id, or user_id + log_date)
+      let query: unknown = supabase.from(op.table).delete();
+      for (const [col, val] of entries) {
+        query = (query as { eq: (c: string, v: string) => unknown }).eq(col, val);
+      }
+      const { error } = (await (query as Promise<{ error: { message: string } | null }>)) ?? { error: null };
+      if (error) throw error;
+    }
+  }, []);
+
+  const replayOutboxOps = useCallback(async (): Promise<boolean> => {
+    if (disableCloudSync || !supabase) return false;
+
+    // Load any durable persisted offline ops from IndexedDB before flushing
+    const persisted = await idbRead<OutboxOp[]>(outboxStorageKey);
+    const hadPersisted = Array.isArray(persisted) && persisted.length > 0;
+    if (hadPersisted) {
+      for (const item of persisted) {
+        if (!item || typeof item.key !== 'string') continue;
+        const cur = outboxRef.current.get(item.key);
+        if (!cur || item.updatedAt > cur.updatedAt) {
+          outboxRef.current.set(item.key, item);
+        }
+      }
+    }
+
+    if (outboxRef.current.size === 0) return true;
+
+    setSyncStatus('Syncing...');
+    const entries = Array.from(outboxRef.current.values()).sort((a, b) => a.updatedAt - b.updatedAt);
+    for (const op of entries) {
+      // Skip if a timer is still debouncing a newer edit on this key
+      if (pendingFlushersRef.current.has(op.key)) continue;
+      try {
+        await executeOutboxOp(op);
+        const latest = outboxRef.current.get(op.key);
+        if (latest && latest.updatedAt === op.updatedAt) {
+          outboxRef.current.delete(op.key);
+        }
+      } catch {
+        // Keep in durable outbox for next online retry
+      }
+    }
+
+    if (hadPersisted || outboxRef.current.size > 0) {
+      persistOutbox();
+    }
+
+    if (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0) {
+      setSyncStatus('Cloud Synced');
+      return true;
+    }
+    if (outboxRef.current.size > 0) {
+      setSyncStatus('Offline Cached');
+    }
+    return false;
+  }, [disableCloudSync, executeOutboxOp, outboxStorageKey, persistOutbox]);
+
+  // Enqueue a serializable mutation into the durable IndexedDB outbox + debounced cloud writer
+  const enqueueSyncOp = useCallback(
+    (op: Omit<OutboxOp, 'updatedAt'>) => {
       if (disableCloudSync || !supabase) {
         setSyncStatus('Offline Cached');
         return;
       }
+      const stamped: OutboxOp = { ...op, updatedAt: Date.now() + mutationSeqRef.current };
+      outboxRef.current.set(stamped.key, stamped);
+      persistOutbox();
       setSyncStatus('Syncing...');
-      failedSyncsRef.current.delete(key);
-      const existing = pendingFlushersRef.current.get(key);
-      if (existing) clearTimeout(existing.timer);
+
+      const existingTimer = pendingFlushersRef.current.get(stamped.key);
+      if (existingTimer) clearTimeout(existingTimer);
+
       const timer = setTimeout(async () => {
-        pendingFlushersRef.current.delete(key);
+        pendingFlushersRef.current.delete(stamped.key);
+        const current = outboxRef.current.get(stamped.key);
+        if (!current || current.updatedAt !== stamped.updatedAt) return;
         try {
-          await fn();
-          if (pendingFlushersRef.current.size === 0 && failedSyncsRef.current.size === 0) {
+          await executeOutboxOp(current);
+          const after = outboxRef.current.get(stamped.key);
+          if (after && after.updatedAt === current.updatedAt) {
+            outboxRef.current.delete(stamped.key);
+            persistOutbox();
+          }
+          if (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0) {
             setSyncStatus('Cloud Synced');
           }
         } catch {
-          failedSyncsRef.current.set(key, fn);
           setSyncStatus('Offline Cached');
         }
       }, 600);
-      pendingFlushersRef.current.set(key, { timer, fn });
+
+      pendingFlushersRef.current.set(stamped.key, timer);
     },
-    [disableCloudSync]
+    [disableCloudSync, executeOutboxOp, persistOutbox]
   );
 
-  const retryFailedSyncs = useCallback(async () => {
-    if (disableCloudSync || !supabase || failedSyncsRef.current.size === 0) return;
-    const entries = Array.from(failedSyncsRef.current.entries());
-    setSyncStatus('Syncing...');
-    for (const [key, fn] of entries) {
-      try {
-        await fn();
-        failedSyncsRef.current.delete(key);
-      } catch {
-        // Keep in queue for next reconnect
-      }
-    }
-    if (pendingFlushersRef.current.size === 0 && failedSyncsRef.current.size === 0) {
-      setSyncStatus('Cloud Synced');
-    } else if (failedSyncsRef.current.size > 0) {
-      setSyncStatus('Offline Cached');
-    }
-  }, [disableCloudSync]);
-
   const flushPendingNow = useCallback(() => {
-    pendingFlushersRef.current.forEach((entry, key) => {
-      clearTimeout(entry.timer);
-      pendingFlushersRef.current.delete(key);
-      void entry.fn().catch(() => {
-        failedSyncsRef.current.set(key, entry.fn);
-      });
-    });
-  }, []);
+    pendingFlushersRef.current.forEach((timer) => clearTimeout(timer));
+    pendingFlushersRef.current.clear();
+    if (outboxRef.current.size > 0) {
+      persistOutbox();
+      void replayOutboxOps();
+    }
+  }, [persistOutbox, replayOutboxOps]);
 
   useEffect(() => {
     const onHide = () => flushPendingNow();
-    const onOnline = () => void retryFailedSyncs();
-    window.addEventListener('pagehide', onHide);
-    window.addEventListener('online', onOnline);
+    const onOnline = () => void replayOutboxOps();
     const onVis = () => {
       if (document.visibilityState === 'hidden') flushPendingNow();
     };
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVis);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      pendingFlushersRef.current.forEach((t) => clearTimeout(t));
+      pendingFlushersRef.current.clear();
     };
-  }, [flushPendingNow, retryFailedSyncs]);
+  }, [flushPendingNow, replayOutboxOps]);
 
-  // Helper to update my dataset & mirror to IndexedDB
   const mutateMyData = useCallback(
     (updater: (prev: UserDataset) => UserDataset): UserDataset => {
       mutationSeqRef.current += 1;
@@ -290,33 +420,25 @@ export function WorkspaceProvider({
       const next = updater(current);
       datasetsRef.current = { ...datasetsRef.current, [currentUserId]: next };
       setDatasetsByUser((prevMap) => ({ ...prevMap, [currentUserId]: next }));
-      void idbWrite(`dataset_${currentUserId}`, next);
+      void idbWrite(datasetStorageKey, next);
       return next;
     },
-    [currentUserId, initialDisplayName]
+    [currentUserId, datasetStorageKey, initialDisplayName]
   );
 
-  // Hydrate everything from Supabase with pagination + strict error checking + race guard
-  const refreshAll = useCallback(async () => {
-    if (disableCloudSync || !supabase) {
-      setLoadingData(false);
-      return;
-    }
-
-    await retryFailedSyncs();
-    const sb = supabase;
-    const seqAtStart = mutationSeqRef.current;
-
-    const fetchAllRows = async (
+  const fetchTablePaginated = useCallback(
+    async (
       table: string,
-      orderCol?: string,
-      ascending = true
+      orders: Array<{ col: string; ascending: boolean }>
     ): Promise<Record<string, unknown>[]> => {
+      if (!supabase) return [];
       const PAGE = 1000;
       const out: Record<string, unknown>[] = [];
       for (let from = 0; ; from += PAGE) {
-        let q = sb.from(table).select('*');
-        if (orderCol) q = q.order(orderCol, { ascending });
+        let q = supabase.from(table).select('*');
+        for (const ord of orders) {
+          q = q.order(ord.col, { ascending: ord.ascending });
+        }
         const { data, error } = await q.range(from, from + PAGE - 1);
         if (error) throw error;
         const rows = (data ?? []) as Record<string, unknown>[];
@@ -324,7 +446,20 @@ export function WorkspaceProvider({
         if (rows.length < PAGE) break;
       }
       return out;
-    };
+    },
+    []
+  );
+
+  // Hydrate everything from Supabase after replaying any durable offline outbox mutations
+  const refreshAll = useCallback(async () => {
+    if (disableCloudSync || !supabase) {
+      setLoadingData(false);
+      return;
+    }
+
+    const outboxClean = await replayOutboxOps();
+    const sb = supabase;
+    const seqAtStart = mutationSeqRef.current;
 
     try {
       const [
@@ -345,22 +480,64 @@ export function WorkspaceProvider({
         jarsRows,
         noSpendRows,
       ] = await Promise.all([
-        fetchAllRows('profiles'),
-        fetchAllRows('squads'),
-        fetchAllRows('squad_members'),
-        fetchAllRows('daily_logs'),
-        fetchAllRows('custom_habits', 'sort_order', true),
-        fetchAllRows('weekly_tasks', 'sort_order', true),
-        fetchAllRows('skills', 'created_at', false),
-        fetchAllRows('books', 'created_at', false),
-        fetchAllRows('calendar_blocks', 'start_min', true),
-        fetchAllRows('goals', 'quarter', true),
-        fetchAllRows('bucket_list_items', 'position', true),
-        fetchAllRows('sunday_resets'),
-        fetchAllRows('journal_entries'),
-        fetchAllRows('money_entries', 'entry_date', false),
-        fetchAllRows('savings_jars', 'created_at', true),
-        fetchAllRows('money_no_spend_days'),
+        fetchTablePaginated('profiles', [{ col: 'user_id', ascending: true }]),
+        fetchTablePaginated('squads', [{ col: 'id', ascending: true }]),
+        fetchTablePaginated('squad_members', [
+          { col: 'squad_id', ascending: true },
+          { col: 'user_id', ascending: true },
+        ]),
+        fetchTablePaginated('daily_logs', [
+          { col: 'user_id', ascending: true },
+          { col: 'log_date', ascending: false },
+        ]),
+        fetchTablePaginated('custom_habits', [
+          { col: 'sort_order', ascending: true },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('weekly_tasks', [
+          { col: 'sort_order', ascending: true },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('skills', [
+          { col: 'created_at', ascending: false },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('books', [
+          { col: 'created_at', ascending: false },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('calendar_blocks', [
+          { col: 'start_min', ascending: true },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('goals', [
+          { col: 'quarter', ascending: true },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('bucket_list_items', [
+          { col: 'position', ascending: true },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('sunday_resets', [
+          { col: 'user_id', ascending: true },
+          { col: 'week_key', ascending: false },
+        ]),
+        fetchTablePaginated('journal_entries', [
+          { col: 'user_id', ascending: true },
+          { col: 'entry_date', ascending: false },
+        ]),
+        fetchTablePaginated('money_entries', [
+          { col: 'entry_date', ascending: false },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('savings_jars', [
+          { col: 'created_at', ascending: true },
+          { col: 'id', ascending: true },
+        ]),
+        fetchTablePaginated('money_no_spend_days', [
+          { col: 'user_id', ascending: true },
+          { col: 'log_date', ascending: false },
+        ]),
       ]);
 
       const nextMap: Record<string, UserDataset> = {};
@@ -433,11 +610,12 @@ export function WorkspaceProvider({
         if (upErr) throw upErr;
       }
 
-      // Guard against overwriting in-flight local edits (Finding #2)
+      // Preserve local dataset whenever in-flight or unflushed offline outbox mutations exist (SYNC-1 & Finding #2)
       const hasLocalEdits =
+        !outboxClean ||
         mutationSeqRef.current !== seqAtStart ||
         pendingFlushersRef.current.size > 0 ||
-        failedSyncsRef.current.size > 0;
+        outboxRef.current.size > 0;
       if (hasLocalEdits && datasetsRef.current[currentUserId]) {
         nextMap[currentUserId] = datasetsRef.current[currentUserId];
       }
@@ -451,8 +629,10 @@ export function WorkspaceProvider({
       datasetsRef.current = nextMap;
       setDatasetsByUser(nextMap);
       if (!hasLocalEdits) {
-        void idbWrite(`dataset_${currentUserId}`, nextMap[currentUserId]);
+        void idbWrite(datasetStorageKey, nextMap[currentUserId]);
         setSyncStatus('Cloud Synced');
+      } else if (outboxRef.current.size > 0) {
+        setSyncStatus('Offline Cached');
       }
 
       setViewingUserIdState((cur) => (nextMap[cur] ? cur : currentUserId));
@@ -461,14 +641,90 @@ export function WorkspaceProvider({
     } finally {
       setLoadingData(false);
     }
-  }, [currentUserId, disableCloudSync, initialDisplayName, retryFailedSyncs]);
+  }, [currentUserId, datasetStorageKey, disableCloudSync, fetchTablePaginated, initialDisplayName, replayOutboxOps]);
 
-  // Initial cache read + cloud hydrate + Realtime live squad sync
+  // Targeted single-table refresh for Realtime events (16x lighter than re-fetching all 16 tables)
+  const refreshDirtyTables = useCallback(
+    async (tables: ReadonlySet<string>) => {
+      if (disableCloudSync || !supabase || !cloudHydratedRef.current || tables.size === 0) return;
+      if (
+        tables.has('squads') ||
+        tables.has('squad_members') ||
+        tables.has('profiles') ||
+        tables.size >= 5
+      ) {
+        await refreshAll();
+        return;
+      }
+
+      try {
+        const patchFns: Array<(base: Record<string, UserDataset>) => void> = [];
+
+        if (tables.has('daily_logs')) {
+          const rows = await fetchTablePaginated('daily_logs', [
+            { col: 'user_id', ascending: true },
+            { col: 'log_date', ascending: false },
+          ]);
+          patchFns.push((map) => {
+            Object.keys(map).forEach((uid) => {
+              if (uid !== currentUserId || (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0)) {
+                map[uid] = { ...map[uid], logsByDate: {} };
+              }
+            });
+            for (const r of rows) {
+              const l = rowToDailyLog(r);
+              if (!l.userId || !map[l.userId]) continue;
+              if (l.userId === currentUserId && (pendingFlushersRef.current.size > 0 || outboxRef.current.size > 0)) {
+                continue;
+              }
+              map[l.userId].logsByDate[l.logDate] = l;
+            }
+          });
+        }
+
+        if (
+          tables.has('skills') ||
+          tables.has('books') ||
+          tables.has('goals') ||
+          tables.has('custom_habits') ||
+          tables.has('weekly_tasks') ||
+          tables.has('calendar_blocks') ||
+          tables.has('bucket_list_items') ||
+          tables.has('sunday_resets') ||
+          tables.has('journal_entries') ||
+          tables.has('money_entries') ||
+          tables.has('savings_jars') ||
+          tables.has('money_no_spend_days')
+        ) {
+          await refreshAll();
+          return;
+        }
+
+        if (patchFns.length > 0) {
+          const nextMap: Record<string, UserDataset> = {};
+          for (const [uid, ds] of Object.entries(datasetsRef.current)) {
+            nextMap[uid] = { ...ds };
+          }
+          for (const fn of patchFns) fn(nextMap);
+          datasetsRef.current = nextMap;
+          setDatasetsByUser(nextMap);
+          if (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0 && nextMap[currentUserId]) {
+            void idbWrite(datasetStorageKey, nextMap[currentUserId]);
+          }
+        }
+      } catch {
+        // Keep cached state intact on transient Realtime fetch hiccup
+      }
+    },
+    [currentUserId, datasetStorageKey, disableCloudSync, fetchTablePaginated, refreshAll]
+  );
+
+  // Initial cache read + cloud hydrate + Realtime live squad sync across all 16 workspace tables
   useEffect(() => {
     if (disableCloudSync) return;
     let active = true;
 
-    idbRead<UserDataset>(`dataset_${currentUserId}`).then((cached) => {
+    idbRead<UserDataset>(datasetStorageKey).then((cached) => {
       if (
         active &&
         !cloudHydratedRef.current &&
@@ -486,31 +742,40 @@ export function WorkspaceProvider({
     const sb = supabase;
     if (!sb) return;
     let rtTimer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleRefresh = () => {
+    const dirtyTables = new Set<string>();
+
+    const scheduleRealtimeFlush = (delayMs = 850) => {
       if (rtTimer) clearTimeout(rtTimer);
       rtTimer = setTimeout(() => {
-        if (pendingFlushersRef.current.size === 0) {
-          void refreshAll();
+        if (!active) return;
+        // Reschedule instead of dropping updates if a local debounce write is still in flight
+        if (pendingFlushersRef.current.size > 0) {
+          needsPostFlushRefreshRef.current = true;
+          scheduleRealtimeFlush(700);
+          return;
         }
-      }, 900);
+        needsPostFlushRefreshRef.current = false;
+        const snapshot = new Set(dirtyTables);
+        dirtyTables.clear();
+        void refreshDirtyTables(snapshot);
+      }, delayMs);
     };
 
-    const channel = sb
-      .channel(`squad-live-${currentUserId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_logs' }, scheduleRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, scheduleRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'squad_members' }, scheduleRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'skills' }, scheduleRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, scheduleRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, scheduleRefresh)
-      .subscribe();
+    let channel = sb.channel(`squad-live-${currentUserId}`);
+    for (const tbl of REALTIME_TABLES) {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: tbl }, () => {
+        dirtyTables.add(tbl);
+        scheduleRealtimeFlush();
+      });
+    }
+    channel.subscribe();
 
     return () => {
       active = false;
       if (rtTimer) clearTimeout(rtTimer);
       void sb.removeChannel(channel);
     };
-  }, [currentUserId, disableCloudSync, refreshAll]);
+  }, [currentUserId, datasetStorageKey, disableCloudSync, refreshAll, refreshDirtyTables]);
 
   // ================= GUARDED MUTATORS =================
   const updateProfile = useCallback(
@@ -519,15 +784,14 @@ export function WorkspaceProvider({
         ...prev,
         profile: { ...prev.profile, ...patch, userId: currentUserId },
       }));
-      const nextProfile = nextDs.profile;
-      scheduleSync('profile', async () => {
-        if (supabase) {
-          const { error } = await supabase.from('profiles').upsert(profileToRow(nextProfile));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: 'profile',
+        table: 'profiles',
+        action: 'upsert',
+        row: profileToRow(nextDs.profile),
       });
     },
-    [currentUserId, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, mutateMyData]
   );
 
   const updateDayLog = useCallback(
@@ -535,26 +799,34 @@ export function WorkspaceProvider({
       if (isReadOnly) return;
       const nextDs = mutateMyData((prev) => {
         const cur = prev.logsByDate[dateStr] ?? createBlankDayLog(dateStr);
-        const nextLog =
+        const rawNext =
           typeof patchOrFn === 'function'
             ? { ...patchOrFn(cur), logDate: dateStr }
             : { ...cur, ...patchOrFn, logDate: dateStr };
+        const nextLog: DailyLog = {
+          ...rawNext,
+          waterL: Math.min(99.9, Math.max(0, Number(rawNext.waterL) || 0)),
+          sleepHours: Math.min(24, Math.max(0, Number(rawNext.sleepHours) || 0)),
+          dayRating: Math.min(5, Math.max(0, Math.round(Number(rawNext.dayRating) || 0))),
+          energyLevel: Math.min(5, Math.max(0, Math.round(Number(rawNext.energyLevel) || 0))),
+        };
         return {
           ...prev,
           logsByDate: { ...prev.logsByDate, [dateStr]: nextLog },
         };
       });
       const nextLog = nextDs.logsByDate[dateStr];
-      scheduleSync(`log_${dateStr}`, async () => {
-        if (supabase && nextLog) {
-          const { error } = await supabase
-            .from('daily_logs')
-            .upsert(dailyLogToRow(currentUserId, nextLog), { onConflict: 'user_id,log_date' });
-          if (error) throw error;
-        }
-      });
+      if (nextLog) {
+        enqueueSyncOp({
+          key: `log:${dateStr}`,
+          table: 'daily_logs',
+          action: 'upsert',
+          row: dailyLogToRow(currentUserId, nextLog),
+          onConflict: 'user_id,log_date',
+        });
+      }
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const addCustomHabit = useCallback(
@@ -569,14 +841,16 @@ export function WorkspaceProvider({
         ],
       }));
       const created = nextDs.customHabits.find((h) => h.id === id);
-      scheduleSync(`ch_add_${id}`, async () => {
-        if (supabase && created) {
-          const { error } = await supabase.from('custom_habits').insert(customHabitToRow(currentUserId, created));
-          if (error) throw error;
-        }
-      });
+      if (created) {
+        enqueueSyncOp({
+          key: `ch:${id}`,
+          table: 'custom_habits',
+          action: 'upsert',
+          row: customHabitToRow(currentUserId, created),
+        });
+      }
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteCustomHabit = useCallback(
@@ -586,14 +860,14 @@ export function WorkspaceProvider({
         ...prev,
         customHabits: prev.customHabits.filter((h) => h.id !== id),
       }));
-      scheduleSync(`ch_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('custom_habits').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `ch:${id}`,
+        table: 'custom_habits',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const addWeeklyTask = useCallback(
@@ -613,14 +887,16 @@ export function WorkspaceProvider({
         return { ...prev, weeklyTasks: [...prev.weeklyTasks, created] };
       });
       const created = nextDs.weeklyTasks.find((t) => t.id === id);
-      scheduleSync(`wt_add_${id}`, async () => {
-        if (supabase && created) {
-          const { error } = await supabase.from('weekly_tasks').insert(weeklyTaskToRow(currentUserId, created));
-          if (error) throw error;
-        }
-      });
+      if (created) {
+        enqueueSyncOp({
+          key: `wt:${id}`,
+          table: 'weekly_tasks',
+          action: 'upsert',
+          row: weeklyTaskToRow(currentUserId, created),
+        });
+      }
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const toggleWeeklyTask = useCallback(
@@ -631,14 +907,16 @@ export function WorkspaceProvider({
         weeklyTasks: prev.weeklyTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
       }));
       const updated = nextDs.weeklyTasks.find((t) => t.id === id);
-      scheduleSync(`wt_tog_${id}`, async () => {
-        if (supabase && updated) {
-          const { error } = await supabase.from('weekly_tasks').update({ done: updated.done }).eq('id', id);
-          if (error) throw error;
-        }
-      });
+      if (updated) {
+        enqueueSyncOp({
+          key: `wt:${id}`,
+          table: 'weekly_tasks',
+          action: 'upsert',
+          row: weeklyTaskToRow(currentUserId, updated),
+        });
+      }
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteWeeklyTask = useCallback(
@@ -648,14 +926,14 @@ export function WorkspaceProvider({
         ...prev,
         weeklyTasks: prev.weeklyTasks.filter((t) => t.id !== id),
       }));
-      scheduleSync(`wt_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('weekly_tasks').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `wt:${id}`,
+        table: 'weekly_tasks',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const upsertSkill = useCallback(
@@ -671,14 +949,14 @@ export function WorkspaceProvider({
             : [finalSkill, ...prev.skills],
         };
       });
-      scheduleSync(`sk_${finalSkill.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('skills').upsert(skillToRow(currentUserId, finalSkill));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `sk:${finalSkill.id}`,
+        table: 'skills',
+        action: 'upsert',
+        row: skillToRow(currentUserId, finalSkill),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const toggleSkill = useCallback(
@@ -689,18 +967,20 @@ export function WorkspaceProvider({
         skills: prev.skills.map((s) => {
           if (s.id !== id) return s;
           const nextDone = !s.completed;
-          return { ...s, completed: nextDone, completedAt: nextDone ? todayDateStr() : null };
+          return { ...s, completed: nextDone, completedAt: nextDone ? selectedDate : null };
         }),
       }));
       const updated = nextDs.skills.find((s) => s.id === id);
-      scheduleSync(`sk_${id}`, async () => {
-        if (supabase && updated) {
-          const { error } = await supabase.from('skills').upsert(skillToRow(currentUserId, updated));
-          if (error) throw error;
-        }
-      });
+      if (updated) {
+        enqueueSyncOp({
+          key: `sk:${id}`,
+          table: 'skills',
+          action: 'upsert',
+          row: skillToRow(currentUserId, updated),
+        });
+      }
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData, selectedDate]
   );
 
   const deleteSkill = useCallback(
@@ -710,14 +990,14 @@ export function WorkspaceProvider({
         ...prev,
         skills: prev.skills.filter((s) => s.id !== id),
       }));
-      scheduleSync(`sk_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('skills').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `sk:${id}`,
+        table: 'skills',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const upsertBook = useCallback(
@@ -733,14 +1013,14 @@ export function WorkspaceProvider({
             : [finalBook, ...prev.books],
         };
       });
-      scheduleSync(`bk_${finalBook.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('books').upsert(bookToRow(currentUserId, finalBook));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `bk:${finalBook.id}`,
+        table: 'books',
+        action: 'upsert',
+        row: bookToRow(currentUserId, finalBook),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const adjustBookPages = useCallback(
@@ -784,43 +1064,54 @@ export function WorkspaceProvider({
       if (computedDelta !== 0) {
         const updatedBook = nextDs.books.find((b) => b.id === bookId);
         const updatedLog = nextDs.logsByDate[dateStr];
-        scheduleSync(`bk_${bookId}`, async () => {
-          if (supabase && updatedBook) {
-            const { error } = await supabase.from('books').upsert(bookToRow(currentUserId, updatedBook));
-            if (error) throw error;
-          }
-        });
-        scheduleSync(`log_${dateStr}`, async () => {
-          if (supabase && updatedLog) {
-            const { error } = await supabase
-              .from('daily_logs')
-              .upsert(dailyLogToRow(currentUserId, updatedLog), { onConflict: 'user_id,log_date' });
-            if (error) throw error;
-          }
-        });
+        if (updatedBook) {
+          enqueueSyncOp({
+            key: `bk:${bookId}`,
+            table: 'books',
+            action: 'upsert',
+            row: bookToRow(currentUserId, updatedBook),
+          });
+        }
+        if (updatedLog) {
+          enqueueSyncOp({
+            key: `log:${dateStr}`,
+            table: 'daily_logs',
+            action: 'upsert',
+            row: dailyLogToRow(currentUserId, updatedLog),
+            onConflict: 'user_id,log_date',
+          });
+        }
       }
       return { actualDelta: computedDelta, newlyFinished: computedNewlyFinished };
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteBook = useCallback(
     (id: string) => {
       if (isReadOnly) return;
       mutateMyData((prev) => ({ ...prev, books: prev.books.filter((b) => b.id !== id) }));
-      scheduleSync(`bk_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('books').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `bk:${id}`,
+        table: 'books',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const upsertCalendarBlock = useCallback(
     (block: Omit<CalendarBlock, 'id'> & { id?: string }) => {
-      if (isReadOnly || !block.title.trim() || block.endMin <= block.startMin) return;
+      if (
+        isReadOnly ||
+        !block.title.trim() ||
+        block.startMin < 0 ||
+        block.endMin <= block.startMin ||
+        block.endMin > 1440
+      ) {
+        return;
+      }
       const finalBlock: CalendarBlock = { ...block, id: block.id || makeUuid(), userId: currentUserId };
       mutateMyData((prev) => {
         const exists = prev.calendarBlocks.some((b) => b.id === finalBlock.id);
@@ -830,16 +1121,14 @@ export function WorkspaceProvider({
         list.sort((a, b) => a.startMin - b.startMin);
         return { ...prev, calendarBlocks: list };
       });
-      scheduleSync(`cb_${finalBlock.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase
-            .from('calendar_blocks')
-            .upsert(calendarBlockToRow(currentUserId, finalBlock));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `cb:${finalBlock.id}`,
+        table: 'calendar_blocks',
+        action: 'upsert',
+        row: calendarBlockToRow(currentUserId, finalBlock),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteCalendarBlock = useCallback(
@@ -849,14 +1138,14 @@ export function WorkspaceProvider({
         ...prev,
         calendarBlocks: prev.calendarBlocks.filter((b) => b.id !== id),
       }));
-      scheduleSync(`cb_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('calendar_blocks').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `cb:${id}`,
+        table: 'calendar_blocks',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const upsertGoal = useCallback(
@@ -872,28 +1161,28 @@ export function WorkspaceProvider({
             : [...prev.goals, finalGoal],
         };
       });
-      scheduleSync(`gl_${finalGoal.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('goals').upsert(goalToRow(currentUserId, finalGoal));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `gl:${finalGoal.id}`,
+        table: 'goals',
+        action: 'upsert',
+        row: goalToRow(currentUserId, finalGoal),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteGoal = useCallback(
     (id: string) => {
       if (isReadOnly) return;
       mutateMyData((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
-      scheduleSync(`gl_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('goals').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `gl:${id}`,
+        table: 'goals',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const upsertBucketItem = useCallback(
@@ -908,16 +1197,14 @@ export function WorkspaceProvider({
         list.sort((a, b) => a.position - b.position);
         return { ...prev, bucketListItems: list };
       });
-      scheduleSync(`bl_${finalItem.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase
-            .from('bucket_list_items')
-            .upsert(bucketItemToRow(currentUserId, finalItem));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `bl:${finalItem.id}`,
+        table: 'bucket_list_items',
+        action: 'upsert',
+        row: bucketItemToRow(currentUserId, finalItem),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteBucketItem = useCallback(
@@ -927,14 +1214,14 @@ export function WorkspaceProvider({
         ...prev,
         bucketListItems: prev.bucketListItems.filter((b) => b.id !== id),
       }));
-      scheduleSync(`bl_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('bucket_list_items').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `bl:${id}`,
+        table: 'bucket_list_items',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const saveSundayReset = useCallback(
@@ -944,16 +1231,15 @@ export function WorkspaceProvider({
         ...prev,
         sundayResets: { ...prev.sundayResets, [reset.weekKey]: reset },
       }));
-      scheduleSync(`sr_${reset.weekKey}`, async () => {
-        if (supabase) {
-          const { error } = await supabase
-            .from('sunday_resets')
-            .upsert(sundayResetToRow(currentUserId, reset), { onConflict: 'user_id,week_key' });
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `sr:${reset.weekKey}`,
+        table: 'sunday_resets',
+        action: 'upsert',
+        row: sundayResetToRow(currentUserId, reset),
+        onConflict: 'user_id,week_key',
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const saveJournalEntry = useCallback(
@@ -962,7 +1248,7 @@ export function WorkspaceProvider({
       const nextDs = mutateMyData((prev) => {
         const cur = prev.journalByDate[dateStr] ?? {
           entryDate: dateStr,
-          mood: '',
+          mood: prev.logsByDate[dateStr]?.mood ?? '',
           needle: '',
           lesson: '',
           priority: '',
@@ -976,34 +1262,37 @@ export function WorkspaceProvider({
         };
       });
       const nextEntry = nextDs.journalByDate[dateStr];
-      scheduleSync(`jr_${dateStr}`, async () => {
-        if (supabase && nextEntry) {
-          const { error } = await supabase
-            .from('journal_entries')
-            .upsert(journalToRow(currentUserId, nextEntry), { onConflict: 'user_id,entry_date' });
-          if (error) throw error;
-        }
-      });
+      if (nextEntry) {
+        enqueueSyncOp({
+          key: `jr:${dateStr}`,
+          table: 'journal_entries',
+          action: 'upsert',
+          row: journalToRow(currentUserId, nextEntry),
+          onConflict: 'user_id,entry_date',
+        });
+      }
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const addMoneyEntry = useCallback(
     (entry: Omit<MoneyEntry, 'id'>) => {
-      if (isReadOnly || entry.amount < 0) return;
+      if (isReadOnly || !Number.isFinite(entry.amount) || entry.amount < 0 || entry.amount >= 10000000000) {
+        return;
+      }
       const created: MoneyEntry = { ...entry, id: makeUuid(), userId: currentUserId };
       mutateMyData((prev) => ({
         ...prev,
         moneyEntries: [created, ...prev.moneyEntries],
       }));
-      scheduleSync(`mn_${created.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('money_entries').insert(moneyEntryToRow(currentUserId, created));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `mn:${created.id}`,
+        table: 'money_entries',
+        action: 'upsert',
+        row: moneyEntryToRow(currentUserId, created),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteMoneyEntry = useCallback(
@@ -1013,20 +1302,28 @@ export function WorkspaceProvider({
         ...prev,
         moneyEntries: prev.moneyEntries.filter((m) => m.id !== id),
       }));
-      scheduleSync(`mn_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('money_entries').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `mn:${id}`,
+        table: 'money_entries',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const upsertSavingsJar = useCallback(
     (jar: Omit<SavingsJar, 'id'> & { id?: string }) => {
-      if (isReadOnly || !jar.name.trim()) return;
-      const finalJar: SavingsJar = { ...jar, id: jar.id || makeUuid(), userId: currentUserId };
+      if (isReadOnly || !jar.name.trim() || !Number.isFinite(jar.targetAmount) || jar.targetAmount <= 0) {
+        return;
+      }
+      const finalJar: SavingsJar = {
+        ...jar,
+        id: jar.id || makeUuid(),
+        userId: currentUserId,
+        targetAmount: Math.min(9999999999.99, jar.targetAmount),
+        currentAmount: Math.min(9999999999.99, Math.max(0, Number(jar.currentAmount) || 0)),
+      };
       mutateMyData((prev) => {
         const exists = prev.savingsJars.some((j) => j.id === finalJar.id);
         return {
@@ -1036,14 +1333,14 @@ export function WorkspaceProvider({
             : [...prev.savingsJars, finalJar],
         };
       });
-      scheduleSync(`jar_${finalJar.id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('savings_jars').upsert(savingsJarToRow(currentUserId, finalJar));
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `jar:${finalJar.id}`,
+        table: 'savings_jars',
+        action: 'upsert',
+        row: savingsJarToRow(currentUserId, finalJar),
       });
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const deleteSavingsJar = useCallback(
@@ -1053,14 +1350,14 @@ export function WorkspaceProvider({
         ...prev,
         savingsJars: prev.savingsJars.filter((j) => j.id !== id),
       }));
-      scheduleSync(`jar_del_${id}`, async () => {
-        if (supabase) {
-          const { error } = await supabase.from('savings_jars').delete().eq('id', id);
-          if (error) throw error;
-        }
+      enqueueSyncOp({
+        key: `jar:${id}`,
+        table: 'savings_jars',
+        action: 'delete',
+        match: { id, user_id: currentUserId },
       });
     },
-    [isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const toggleNoSpendDay = useCallback(
@@ -1076,24 +1373,24 @@ export function WorkspaceProvider({
         };
       });
       const added = nextDs.noSpendDays.includes(dateStr);
-      scheduleSync(`nospend_${dateStr}`, async () => {
-        if (!supabase) return;
-        if (added) {
-          const { error } = await supabase
-            .from('money_no_spend_days')
-            .upsert({ user_id: currentUserId, log_date: dateStr }, { onConflict: 'user_id,log_date' });
-          if (error) throw error;
-        } else {
-          const { error } = await supabase
-            .from('money_no_spend_days')
-            .delete()
-            .eq('user_id', currentUserId)
-            .eq('log_date', dateStr);
-          if (error) throw error;
-        }
-      });
+      if (added) {
+        enqueueSyncOp({
+          key: `nospend:${dateStr}`,
+          table: 'money_no_spend_days',
+          action: 'upsert',
+          row: { user_id: currentUserId, log_date: dateStr },
+          onConflict: 'user_id,log_date',
+        });
+      } else {
+        enqueueSyncOp({
+          key: `nospend:${dateStr}`,
+          table: 'money_no_spend_days',
+          action: 'delete',
+          match: { user_id: currentUserId, log_date: dateStr },
+        });
+      }
     },
-    [currentUserId, isReadOnly, mutateMyData, scheduleSync]
+    [currentUserId, enqueueSyncOp, isReadOnly, mutateMyData]
   );
 
   const createSquad = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
@@ -1108,28 +1405,50 @@ export function WorkspaceProvider({
   const joinSquad = useCallback(
     async (code: string): Promise<{ ok: boolean; error?: string }> => {
       if (!supabase) return { ok: false, error: 'Cloud sync unavailable.' };
-      const { error } = await supabase.rpc('join_squad', { p_code: code.trim().toUpperCase() });
+      const clean = code.trim().toUpperCase();
+      const { error } = await supabase.rpc('join_squad', { p_code: clean });
       if (error) return { ok: false, error: error.message };
       await refreshAll();
-      showToast(`Joined squad ${code.trim().toUpperCase()}. All your personal data is preserved.`);
+      showToast(`Joined squad ${clean}. All your personal data is preserved.`);
       return { ok: true };
     },
     [refreshAll, showToast]
   );
 
-  // Automatically process ?join=SQUADCODE invite links once initial workspace hydration completes
+  // Safely handle ?join=SQUADCODE invite links:
+  // - If already in that squad (e.g. right after invite-gated signup), clear silently.
+  // - If user has no squad yet, join automatically.
+  // - If user is ALREADY in a DIFFERENT squad, require explicit confirmation to prevent 1-click cross-squad exfiltration (SEC-C3).
   useEffect(() => {
     if (loadingData || disableCloudSync || !supabase) return;
     const pendingCode = peekPendingJoinCode();
     if (!pendingCode) return;
     clearPendingJoinCode();
     if (squad?.code === pendingCode) return;
+    if (squad && squad.code !== pendingCode) {
+      setPendingSquadSwitchCode(pendingCode);
+      return;
+    }
     void joinSquad(pendingCode).then((res) => {
       if (!res.ok && res.error) {
         showToast(res.error);
       }
     });
-  }, [disableCloudSync, joinSquad, loadingData, showToast, squad?.code]);
+  }, [disableCloudSync, joinSquad, loadingData, showToast, squad]);
+
+  const confirmSquadSwitch = useCallback(async () => {
+    const code = pendingSquadSwitchCode;
+    setPendingSquadSwitchCode(null);
+    if (!code) return;
+    const res = await joinSquad(code);
+    if (!res.ok && res.error) {
+      showToast(res.error);
+    }
+  }, [joinSquad, pendingSquadSwitchCode, showToast]);
+
+  const cancelSquadSwitch = useCallback(() => {
+    setPendingSquadSwitchCode(null);
+  }, []);
 
   const leaveSquad = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     if (!supabase) return { ok: false, error: 'Cloud sync unavailable.' };
@@ -1145,14 +1464,20 @@ export function WorkspaceProvider({
     async (rawData: NormalizedImportData): Promise<{ ok: boolean; error?: string }> => {
       if (isReadOnly) return { ok: false, error: 'Cannot import while viewing a squadmate.' };
 
-      // Cancel pending debounced writes so stale pre-import edits cannot overwrite imported rows
-      pendingFlushersRef.current.forEach((entry) => clearTimeout(entry.timer));
+      // Preserve any pending profile privacy-toggle write instead of dropping it (SEC-H5)
+      const pendingProfileOp = outboxRef.current.get('profile');
+      pendingFlushersRef.current.forEach((timer) => clearTimeout(timer));
       pendingFlushersRef.current.clear();
+      outboxRef.current.clear();
+      if (pendingProfileOp) {
+        outboxRef.current.set('profile', pendingProfileOp);
+        await executeOutboxOp(pendingProfileOp).then(() => {
+          outboxRef.current.delete('profile');
+        }).catch(() => {});
+      }
+      persistOutbox();
 
-      // Re-key foreign UUIDs deterministically per user so cross-account imports never collide under RLS
-      // while repeated imports of the same legacy v3 backup remain idempotent.
       const ownedDs = datasetsRef.current[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);
-      const isSameAccount = Boolean(rawData.sourceUserId && rawData.sourceUserId === currentUserId);
       const ownedSkillIds = new Set(ownedDs.skills.map((s) => s.id));
       const ownedHabitIds = new Set(ownedDs.customHabits.map((c) => c.id));
       const ownedBookIds = new Set(ownedDs.books.map((b) => b.id));
@@ -1163,8 +1488,9 @@ export function WorkspaceProvider({
       const ownedJarIds = new Set(ownedDs.savingsJars.map((j) => j.id));
       const ownedBucketByYearPos = new Map(ownedDs.bucketListItems.map((b) => [`${b.year}:${b.position}`, b.id]));
 
+      // Always remap unrecognized foreign UUIDs deterministically per user so cross-user PK collisions never fail RLS (L-8)
       const resolveId = (kind: string, rawId: string, ownedSet: Set<string>): string => {
-        if (isSameAccount || ownedSet.has(rawId)) return rawId;
+        if (ownedSet.has(rawId)) return rawId;
         return deterministicUuid(`import:${currentUserId}:${kind}`, rawId);
       };
 
@@ -1213,14 +1539,17 @@ export function WorkspaceProvider({
       const bucketListItems = rawData.bucketListItems.map((b) => {
         const key = `${b.year}:${b.position}`;
         const existingId = ownedBucketByYearPos.get(key);
-        const id = existingId ?? (isSameAccount ? b.id : deterministicUuid(`import:${currentUserId}:bucket`, `${key}:${b.id}`));
+        const id = existingId ?? deterministicUuid(`import:${currentUserId}:bucket`, `${key}:${b.id}`);
         return { ...b, id, userId: currentUserId };
       });
       const logsByDate: Record<string, DailyLog> = {};
       for (const [d, log] of Object.entries(rawData.logsByDate)) {
         const remappedCustom: Record<string, number> = {};
         for (const [k, v] of Object.entries(log.customHabitValues || {})) {
-          remappedCustom[habitRemap.get(k) ?? k] = v;
+          const nextKey = habitRemap.get(k) ?? k;
+          if (!UNSAFE_OBJ_KEYS.has(nextKey) && nextKey.length <= 64) {
+            remappedCustom[nextKey] = v;
+          }
         }
         logsByDate[d] = {
           ...log,
@@ -1284,84 +1613,39 @@ export function WorkspaceProvider({
       if (supabase && !disableCloudSync) {
         setSyncStatus('Syncing...');
         try {
-          const check = (res: { error: { message: string } | null }) => {
-            if (res.error) throw new Error(res.error.message);
-          };
-          if (data.skills.length) {
-            check(await supabase.from('skills').upsert(data.skills.map((s) => skillToRow(currentUserId, s))));
-          }
-          const logRows = Object.values(data.logsByDate).map((l) => dailyLogToRow(currentUserId, l));
-          if (logRows.length) {
-            check(await supabase.from('daily_logs').upsert(logRows, { onConflict: 'user_id,log_date' }));
-          }
-          if (data.customHabits.length) {
-            check(
-              await supabase
-                .from('custom_habits')
-                .upsert(data.customHabits.map((c) => customHabitToRow(currentUserId, c)))
-            );
-          }
-          if (data.weeklyTasks.length) {
-            check(
-              await supabase
-                .from('weekly_tasks')
-                .upsert(data.weeklyTasks.map((w) => weeklyTaskToRow(currentUserId, w)))
-            );
-          }
-          if (data.books.length) {
-            check(await supabase.from('books').upsert(data.books.map((b) => bookToRow(currentUserId, b))));
-          }
-          if (data.calendarBlocks.length) {
-            check(
-              await supabase
-                .from('calendar_blocks')
-                .upsert(data.calendarBlocks.map((c) => calendarBlockToRow(currentUserId, c)))
-            );
-          }
-          if (data.goals.length) {
-            check(await supabase.from('goals').upsert(data.goals.map((g) => goalToRow(currentUserId, g))));
-          }
-          if (data.bucketListItems.length) {
-            check(
-              await supabase
-                .from('bucket_list_items')
-                .upsert(data.bucketListItems.map((b) => bucketItemToRow(currentUserId, b)), {
-                  onConflict: 'user_id,year,position',
-                })
-            );
-          }
-          const resetRows = Object.values(data.sundayResets).map((r) => sundayResetToRow(currentUserId, r));
-          if (resetRows.length) {
-            check(await supabase.from('sunday_resets').upsert(resetRows, { onConflict: 'user_id,week_key' }));
-          }
-          const jRows = Object.values(data.journalByDate).map((j) => journalToRow(currentUserId, j));
-          if (jRows.length) {
-            check(await supabase.from('journal_entries').upsert(jRows, { onConflict: 'user_id,entry_date' }));
-          }
-          if (data.moneyEntries.length) {
-            check(
-              await supabase
-                .from('money_entries')
-                .upsert(data.moneyEntries.map((m) => moneyEntryToRow(currentUserId, m)))
-            );
-          }
-          if (data.savingsJars.length) {
-            check(
-              await supabase
-                .from('savings_jars')
-                .upsert(data.savingsJars.map((j) => savingsJarToRow(currentUserId, j)))
-            );
-          }
-          if (data.noSpendDays.length) {
-            check(
-              await supabase
-                .from('money_no_spend_days')
-                .upsert(
-                  data.noSpendDays.map((d) => ({ user_id: currentUserId, log_date: d })),
-                  { onConflict: 'user_id,log_date' }
-                )
-            );
-          }
+          await upsertChunked('skills', data.skills.map((s) => skillToRow(currentUserId, s)));
+          await upsertChunked(
+            'daily_logs',
+            Object.values(data.logsByDate).map((l) => dailyLogToRow(currentUserId, l)),
+            'user_id,log_date'
+          );
+          await upsertChunked('custom_habits', data.customHabits.map((c) => customHabitToRow(currentUserId, c)));
+          await upsertChunked('weekly_tasks', data.weeklyTasks.map((w) => weeklyTaskToRow(currentUserId, w)));
+          await upsertChunked('books', data.books.map((b) => bookToRow(currentUserId, b)));
+          await upsertChunked('calendar_blocks', data.calendarBlocks.map((c) => calendarBlockToRow(currentUserId, c)));
+          await upsertChunked('goals', data.goals.map((g) => goalToRow(currentUserId, g)));
+          await upsertChunked(
+            'bucket_list_items',
+            data.bucketListItems.map((b) => bucketItemToRow(currentUserId, b)),
+            'user_id,year,position'
+          );
+          await upsertChunked(
+            'sunday_resets',
+            Object.values(data.sundayResets).map((r) => sundayResetToRow(currentUserId, r)),
+            'user_id,week_key'
+          );
+          await upsertChunked(
+            'journal_entries',
+            Object.values(data.journalByDate).map((j) => journalToRow(currentUserId, j)),
+            'user_id,entry_date'
+          );
+          await upsertChunked('money_entries', data.moneyEntries.map((m) => moneyEntryToRow(currentUserId, m)));
+          await upsertChunked('savings_jars', data.savingsJars.map((j) => savingsJarToRow(currentUserId, j)));
+          await upsertChunked(
+            'money_no_spend_days',
+            data.noSpendDays.map((d) => ({ user_id: currentUserId, log_date: d })),
+            'user_id,log_date'
+          );
           setSyncStatus('Cloud Synced');
         } catch (err) {
           setSyncStatus('Offline Cached');
@@ -1371,7 +1655,7 @@ export function WorkspaceProvider({
       showToast('Backup restored and synced.');
       return { ok: true };
     },
-    [currentUserId, disableCloudSync, initialDisplayName, isReadOnly, mutateMyData, showToast]
+    [currentUserId, disableCloudSync, executeOutboxOp, initialDisplayName, isReadOnly, mutateMyData, persistOutbox, showToast]
   );
 
   const myData = datasetsByUser[currentUserId] ?? createEmptyDataset(currentUserId, initialDisplayName);
@@ -1396,6 +1680,9 @@ export function WorkspaceProvider({
       datasetsByUser,
       toast,
       showToast,
+      pendingSquadSwitchCode,
+      confirmSquadSwitch,
+      cancelSquadSwitch,
       updateProfile,
       updateDayLog,
       addCustomHabit,
@@ -1443,6 +1730,9 @@ export function WorkspaceProvider({
       datasetsByUser,
       toast,
       showToast,
+      pendingSquadSwitchCode,
+      confirmSquadSwitch,
+      cancelSquadSwitch,
       updateProfile,
       updateDayLog,
       addCustomHabit,
