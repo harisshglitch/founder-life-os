@@ -7,11 +7,13 @@ import {
   Cpu,
   Dumbbell,
   GraduationCap,
+  Languages,
   Minus,
   Moon,
   Plus,
   SlidersHorizontal,
   Smartphone,
+  Snowflake,
   Trash2,
   Undo2,
   Utensils,
@@ -33,6 +35,7 @@ import {
 } from '../../lib/dates';
 import {
   calcDeltaPct,
+  computeConsistencyInsights,
   evaluateDay,
   formatMinsToHm,
   getDayLogSafe,
@@ -184,6 +187,11 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
     () => calcDeltaPct(todayEval.volumeScore, yesterdayEval.volumeScore),
     [todayEval.volumeScore, yesterdayEval.volumeScore]
   );
+  const consistency = useMemo(
+    () => computeConsistencyInsights(activeData.logsByDate, selectedDate, 30),
+    [activeData.logsByDate, selectedDate]
+  );
+  const atRiskSet = useMemo(() => new Set(consistency.atRiskToday), [consistency.atRiskToday]);
 
   const peerLogsList = useMemo(() => {
     const activeUid = activeProfile.userId || currentUserId;
@@ -220,6 +228,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
   const readingMet = isCoreHabitMet(log, 'reading');
   const collegeMet = isCoreHabitMet(log, 'college');
   const extraMet = isCoreHabitMet(log, 'extra');
+  const languageMet = isCoreHabitMet(log, 'language');
   const medMet = isCoreHabitMet(log, 'meditation');
   const phoneMet = isCoreHabitMet(log, 'phone');
   const phoneExceeded = log.phoneLogged && log.phoneMin > THRESHOLDS.phoneMaxMin;
@@ -268,6 +277,24 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
           updateDayLog(selectedDate, { gymDone: next });
           if (next) playChime('tick', myProfile.soundMuted);
           return { chipLabel: next ? 'Done' : 'Unmarked', undoPatch: { gymDone: prev }, crossedGoal: next };
+        }),
+    },
+    {
+      id: 'coldShower',
+      kind: 'toggle',
+      title: 'Cold shower',
+      rule: 'Daily cold exposure',
+      valueLabel: log.coldShowerDone ? 'Done today' : 'Not yet',
+      met: Boolean(log.coldShowerDone),
+      glowColor: HABIT_COLOR_MAP.coldShower,
+      icon: Snowflake,
+      onIncrement: () =>
+        triggerAction('coldShower', 'Cold shower', () => {
+          const prev = Boolean(log.coldShowerDone);
+          const next = !prev;
+          updateDayLog(selectedDate, { coldShowerDone: next });
+          if (next) playChime('tick', myProfile.soundMuted);
+          return { chipLabel: next ? 'Done' : 'Unmarked', undoPatch: { coldShowerDone: prev }, crossedGoal: next };
         }),
     },
     {
@@ -370,6 +397,34 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
           const next = Math.max(0, prev - 15);
           updateDayLog(selectedDate, { extraMin: next });
           return { chipLabel: '-15m', undoPatch: { extraMin: prev }, crossedGoal: false };
+        }),
+    },
+    {
+      id: 'language',
+      kind: 'stepper',
+      title: 'New language',
+      rule: log.languageNote ? log.languageNote : 'Min 15m',
+      valueLabel: `${formatMinsToHm(log.languageMin || 0)} / 15m`,
+      stepLabel: '5m',
+      met: languageMet,
+      canDecrement: (log.languageMin || 0) > 0,
+      glowColor: HABIT_COLOR_MAP.language,
+      icon: Languages,
+      onIncrement: () =>
+        triggerAction('language', 'New language', () => {
+          const prev = log.languageMin || 0;
+          const next = Math.min(1440, prev + 5);
+          updateDayLog(selectedDate, { languageMin: next });
+          const crossedGoal = next >= THRESHOLDS.languageMin && prev < THRESHOLDS.languageMin;
+          if (crossedGoal) playChime('celebrate', myProfile.soundMuted);
+          return { chipLabel: '+5m', undoPatch: { languageMin: prev }, crossedGoal };
+        }),
+      onDecrement: () =>
+        triggerAction('language', 'New language', () => {
+          const prev = log.languageMin || 0;
+          const next = Math.max(0, prev - 5);
+          updateDayLog(selectedDate, { languageMin: next });
+          return { chipLabel: '-5m', undoPatch: { languageMin: prev }, crossedGoal: false };
         }),
     },
     {
@@ -633,6 +688,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
               waterL={log.waterL}
               disabled={isReadOnly}
               selected={squareFocus === 'water'}
+              neverMissTwice={atRiskSet.has('water')}
               onSelectHabit={() => setSquareFocus('water')}
               adjustOpen={editingHabit === 'water'}
               onToggleAdjust={() => setEditingHabit((cur) => (cur === 'water' ? null : 'water'))}
@@ -669,7 +725,10 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                 <div>
                   <h2 className="font-editorial text-xl font-semibold leading-tight">Daily habits</h2>
                   <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                    {todayEval.metCount} of {todayEval.totalCore} done ({todayEval.corePct}%) · Click any row to view its full squares
+                    {todayEval.metCount} of {todayEval.totalCore} done ({todayEval.corePct}%)
+                    {atRiskSet.size > 0
+                      ? ` · ${atRiskSet.size} missed yesterday — protect them today`
+                      : ' · Click any row to view its full squares'}
                   </p>
                 </div>
 
@@ -790,7 +849,21 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                           <Icon className="w-4 h-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-[13px] font-semibold leading-tight truncate">{row.title}</p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-[13px] font-semibold leading-tight truncate">{row.title}</p>
+                            {atRiskSet.has(row.id) && !row.met && (
+                              <span
+                                title="Missed yesterday — don't miss twice"
+                                className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold shrink-0"
+                                style={{
+                                  background: 'color-mix(in srgb, var(--warning) 16%, transparent)',
+                                  color: 'var(--warning)',
+                                }}
+                              >
+                                2nd day
+                              </span>
+                            )}
+                          </div>
                           <p
                             className="text-[11px] font-medium tabular-nums truncate"
                             style={{
@@ -1024,6 +1097,47 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
                   </div>
                 )}
 
+                {editingHabit === 'coldShower' && (
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Daily cold shower (2–5 min). Use the Mark / Done button on the row to log today.
+                  </p>
+                )}
+
+                {editingHabit === 'language' && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label htmlFor="exact-language-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        Exact minutes:
+                      </label>
+                      <input
+                        id="exact-language-input"
+                        type="number"
+                        inputMode="numeric"
+                        aria-label="New language minutes"
+                        min="0"
+                        max="1440"
+                        disabled={isReadOnly}
+                        value={log.languageMin || 0}
+                        onChange={(e) =>
+                          updateDayLog(selectedDate, {
+                            languageMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                          })
+                        }
+                        className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
+                        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                      />
+                    </div>
+                    <input
+                      disabled={isReadOnly}
+                      placeholder="Language & focus (e.g. Spanish · 20m speaking)..."
+                      value={log.languageNote || ''}
+                      onChange={(e) => updateDayLog(selectedDate, { languageNote: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+                )}
+
                 {editingHabit === 'nutrition' && (
                   <input
                     disabled={isReadOnly}
@@ -1221,6 +1335,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
             mood={log.mood}
             dayRating={log.dayRating}
             energyLevel={log.energyLevel ?? 0}
+            slipReason={log.slipReason ?? ''}
             dayNote={log.dayNote}
             disabled={isReadOnly}
             onChangeMood={(moodId) => {
@@ -1233,6 +1348,7 @@ export function TodayView({ onOpenCheckIn, onOpenLibrary }: TodayViewProps) {
               playChime('tick', myProfile.soundMuted);
             }}
             onChangeEnergy={(energyLevel) => updateDayLog(selectedDate, { energyLevel })}
+            onChangeSlipReason={(slipReason) => updateDayLog(selectedDate, { slipReason })}
             onChangeNote={(dayNote) => updateDayLog(selectedDate, { dayNote })}
           />
         </div>

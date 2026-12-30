@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { STRONG_DAY_MIN_MET } from '../lib/constants';
 import { parseDateStr, shiftDateStr, toDateStr, todayDateStr } from '../lib/dates';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
 import type { DailyLog } from '../types/domain';
@@ -89,7 +90,7 @@ export function WeekStrip({ selectedDate, logsByDate, onSelectDate }: WeekStripP
               className="w-1.5 h-1.5 rounded-full mt-0.5"
               style={{
                 background:
-                  d.metCount >= 7
+                  d.metCount >= STRONG_DAY_MIN_MET
                     ? 'var(--success)'
                     : d.metCount > 0
                       ? 'var(--accent)'

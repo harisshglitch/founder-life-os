@@ -21,7 +21,7 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
 
     const list = screen.getByTestId('habits-tracker-list');
     const habitEls = list.querySelectorAll('[data-habit-id]');
-    expect(habitEls).toHaveLength(9);
+    expect(habitEls).toHaveLength(11);
     // Drink water cup card is the very first habit item
     expect(habitEls[0].getAttribute('data-habit-id')).toBe('water');
 
@@ -133,9 +133,9 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
         <NightCheckInModal open onClose={vi.fn()} />
       </WorkspaceProvider>
     );
-    expect(screen.getByText(/STEP 1 OF 10/i)).toBeInTheDocument();
+    expect(screen.getByText(/STEP 1 OF 12/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    expect(screen.getByText(/STEP 2 OF 10/i)).toBeInTheDocument();
+    expect(screen.getByText(/STEP 2 OF 12/i)).toBeInTheDocument();
   });
 });
 

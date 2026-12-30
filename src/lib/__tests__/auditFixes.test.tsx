@@ -115,13 +115,13 @@ describe('A-to-Z audit fix regression suite', () => {
     expect(onSelect).toHaveBeenCalledWith(today);
   });
 
-  it('CONTRA-3: Life balance ring shows the same 9-habit % as Today', () => {
+  it('CONTRA-3: Life balance ring shows the same 11-habit % as Today', () => {
     const today = todayDateStr();
-    // 3 of 9 met: water, fitness, nutrition -> 33%
+    // 3 of 11 met: water, fitness, nutrition -> Math.round(3/11 * 100) = 27%, Body 3/5 · 60%
     const log = { ...createBlankDayLog(today), waterL: 3, gymDone: true, nutritionDone: true };
     render(<LifeBalanceCard selectedDate={today} logsByDate={{ [today]: log }} />);
-    expect(screen.getByText('33%')).toBeInTheDocument();
-    expect(screen.getByText(/3\/4 · 75%/)).toBeInTheDocument();
+    expect(screen.getByText('27%')).toBeInTheDocument();
+    expect(screen.getByText(/3\/5 · 60%/)).toBeInTheDocument();
   });
 
   it('BUG-2: an untouched "Set Page" submit never wipes book progress', () => {

@@ -15,6 +15,7 @@ import type {
   MoneyEntry,
   SavingsJar,
   Skill,
+  SlipReasonId,
   SundayReset,
   TaskItem,
   UserDataset,
@@ -90,6 +91,15 @@ const VALID_CAL_CATS: ReadonlySet<string> = new Set([
   'deep_work',
   'personal',
   'rest',
+]);
+const VALID_SLIP_REASONS: ReadonlySet<string> = new Set([
+  '',
+  'college_load',
+  'low_sleep',
+  'phone',
+  'low_energy',
+  'over_scoped',
+  'external',
 ]);
 
 export function makeUuid(): string {
@@ -405,6 +415,7 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
       gymDone: Boolean(raw.gymDone),
       gymSplit: typeof raw.gymSplit === 'string' ? raw.gymSplit : '',
       gymNote: typeof raw.gymNote === 'string' ? raw.gymNote : '',
+      coldShowerDone: Boolean(raw.coldShowerDone),
       sleepHours: Math.min(24, Math.max(0, Number(raw.sleepHours) || 0)),
       readingPages: Math.max(0, Math.round(Number(raw.readingPages) || 0)),
       collegeMin: Math.min(1440, Math.max(0, Math.round(Number(raw.collegeMin) || 0))),
@@ -412,12 +423,17 @@ function normalizeV4(parsed: BackupV4): ParsedBackupResult {
       extraMin: Math.min(1440, Math.max(0, Math.round(Number(raw.extraMin) || 0))),
       extraSkillId: rawSkill ? (skillIdMap.get(rawSkill) ?? null) : null,
       extraNote: typeof raw.extraNote === 'string' ? raw.extraNote : '',
+      languageMin: Math.min(1440, Math.max(0, Math.round(Number(raw.languageMin) || 0))),
+      languageNote: typeof raw.languageNote === 'string' ? raw.languageNote.slice(0, 500) : '',
       meditationMin: Math.min(1440, Math.max(0, Math.round(Number(raw.meditationMin) || 0))),
       phoneMin: Math.min(1440, Math.max(0, Math.round(Number(raw.phoneMin) || 0))),
       phoneLogged: Boolean(raw.phoneLogged),
       dayRating: Math.min(5, Math.max(0, Math.round(Number(raw.dayRating) || 0))),
       energyLevel: Math.min(5, Math.max(0, Math.round(Number(raw.energyLevel) || 0))),
       mood: typeof raw.mood === 'string' ? raw.mood : '',
+      slipReason: (typeof raw.slipReason === 'string' && VALID_SLIP_REASONS.has(raw.slipReason)
+        ? raw.slipReason
+        : '') as SlipReasonId,
       dayNote: typeof raw.dayNote === 'string' ? raw.dayNote : '',
       tasks,
       customHabitValues,

@@ -223,18 +223,18 @@ export function SquadView({ onViewToday }: SquadViewProps) {
                   </div>
                   <div className="p-2.5 rounded-xl" style={{ background: 'var(--bg-elevated)' }}>
                     <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                      {days}D Avg · Streak
+                      {days}D Avg · 30D Steady
                     </p>
-                    <p className="font-bold tabular-nums">
-                      {item.currentAvgCorePct}% · {item.strongStreak}d
+                    <p className="font-bold tabular-nums" title="30-day Never-Miss-Twice consistency">
+                      {item.currentAvgCorePct}% · {item.consistencyPct30d !== null ? `${item.consistencyPct30d}%` : '--'}
                     </p>
                   </div>
                   <div className="p-2.5 rounded-xl" style={{ background: 'var(--bg-elevated)' }}>
                     <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                      Skills Mastered
+                      Streak · Skills
                     </p>
                     <p className="font-bold tabular-nums">
-                      {item.skillsMastered} / {item.skillsTotal}
+                      {item.strongStreak}d · {item.skillsMastered}/{item.skillsTotal}
                     </p>
                   </div>
                   <div className="p-2.5 rounded-xl" style={{ background: 'var(--bg-elevated)' }}>
@@ -294,7 +294,9 @@ export function SquadView({ onViewToday }: SquadViewProps) {
           <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
             Everything Listed · Today &amp; Last 7 Days
           </p>
-          <h2 className="font-editorial text-2xl font-semibold">All 3 Founders · 9 Core Habits</h2>
+          <h2 className="font-editorial text-2xl font-semibold">
+            All 3 Founders · {CORE_HABITS_META.length} Core Habits
+          </h2>
         </div>
 
         <div className="overflow-x-auto">

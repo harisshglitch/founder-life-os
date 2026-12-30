@@ -4,7 +4,7 @@ import { WorkspaceProvider, createEmptyDataset } from '../../../context/Workspac
 import { TodayView } from '../TodayView';
 
 describe('TodayView grouped horizontal habit rows with direct +/- steppers and 1-tap undo', () => {
-  it('renders 9 grouped rows with zero default inputs, direct +/- and toggle controls, 1-tap undo, and single adjust drawer', () => {
+  it('renders 11 grouped rows with zero default inputs, direct +/- and toggle controls, 1-tap undo, and single adjust drawer', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -17,7 +17,7 @@ describe('TodayView grouped horizontal habit rows with direct +/- steppers and 1
     );
 
     const list = screen.getByTestId('habits-tracker-list');
-    expect(list.querySelectorAll('[data-habit-id]')).toHaveLength(9);
+    expect(list.querySelectorAll('[data-habit-id]')).toHaveLength(11);
     expect(list.querySelectorAll('input')).toHaveLength(0);
     expect(screen.queryByTestId('habit-inline-editor')).not.toBeInTheDocument();
 

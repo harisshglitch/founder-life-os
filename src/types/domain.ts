@@ -4,12 +4,23 @@ export type CoreHabitId =
   | 'water'
   | 'nutrition'
   | 'gym'
+  | 'coldShower'
   | 'sleep'
   | 'reading'
   | 'college'
   | 'extra'
+  | 'language'
   | 'meditation'
   | 'phone';
+
+export type SlipReasonId =
+  | ''
+  | 'college_load'
+  | 'low_sleep'
+  | 'phone'
+  | 'low_energy'
+  | 'over_scoped'
+  | 'external';
 
 export type NavTab =
   | 'today'
@@ -83,6 +94,7 @@ export interface DailyLog {
   gymDone: boolean;
   gymSplit: string;
   gymNote: string;
+  coldShowerDone?: boolean;
   sleepHours: number;
   readingPages: number;
   collegeMin: number;
@@ -90,12 +102,15 @@ export interface DailyLog {
   extraMin: number;
   extraSkillId: string | null;
   extraNote: string;
+  languageMin?: number;
+  languageNote?: string;
   meditationMin: number;
   phoneMin: number;
   phoneLogged: boolean;
   dayRating: number;
   energyLevel?: number;
   mood: string;
+  slipReason?: SlipReasonId;
   dayNote: string;
   tasks: TaskItem[];
   customHabitValues: Record<string, number>;

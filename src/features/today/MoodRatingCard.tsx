@@ -1,16 +1,20 @@
 import { Star } from 'lucide-react';
 import { CLAY_MOODS, ClayMoodPicker } from '../../components/ClayMoodPicker';
 import { SurfaceCard } from '../../components/SurfaceCard';
+import { SLIP_REASONS } from '../../lib/constants';
+import type { SlipReasonId } from '../../types/domain';
 
 interface MoodRatingCardProps {
   mood: string;
   dayRating: number;
   energyLevel?: number;
+  slipReason?: SlipReasonId;
   dayNote: string;
   disabled: boolean;
   onChangeMood: (moodId: string) => void;
   onChangeRating: (rating: number) => void;
   onChangeEnergy?: (level: number) => void;
+  onChangeSlipReason?: (reason: SlipReasonId) => void;
   onChangeNote: (note: string) => void;
 }
 
@@ -20,11 +24,13 @@ export function MoodRatingCard({
   mood,
   dayRating,
   energyLevel = 0,
+  slipReason = '',
   dayNote,
   disabled,
   onChangeMood,
   onChangeRating,
   onChangeEnergy,
+  onChangeSlipReason,
   onChangeNote,
 }: MoodRatingCardProps) {
   const activeMood = CLAY_MOODS.find((m) => m.id === mood);
@@ -104,6 +110,56 @@ export function MoodRatingCard({
           </div>
         </div>
       </div>
+
+      {onChangeSlipReason && (
+        <div className="pt-2.5 border-t space-y-2 relative z-10" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+              Main friction today (optional)
+            </span>
+            {slipReason && !disabled && (
+              <button
+                type="button"
+                onClick={() => onChangeSlipReason('')}
+                className="text-[10px] font-semibold hover:underline"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Main friction today">
+            {SLIP_REASONS.map((r) => {
+              const active = slipReason === r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={active}
+                  onClick={() => onChangeSlipReason(active ? '' : r.id)}
+                  className="tactile-btn px-2.5 py-1 rounded-full text-[11px] font-medium border disabled:opacity-60"
+                  style={
+                    active
+                      ? {
+                          background: 'color-mix(in srgb, var(--warning) 18%, var(--bg-elevated))',
+                          borderColor: 'var(--warning)',
+                          color: 'var(--text-primary)',
+                        }
+                      : {
+                          background: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-muted)',
+                        }
+                  }
+                >
+                  {r.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <input
         disabled={disabled}

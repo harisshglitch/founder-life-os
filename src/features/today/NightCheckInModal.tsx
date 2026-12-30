@@ -6,8 +6,10 @@ import {
   Droplets,
   Dumbbell,
   GraduationCap,
+  Languages,
   Moon,
   Smartphone,
+  Snowflake,
   Star,
   Utensils,
   X,
@@ -15,6 +17,7 @@ import {
 import { ProgressRing } from '../../components/ProgressRing';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
+import { SLIP_REASONS } from '../../lib/constants';
 import { formatHumanDate } from '../../lib/dates';
 import { evaluateDay, formatMinsToHm, getDayLogSafe } from '../../lib/scoring';
 
@@ -22,6 +25,8 @@ interface NightCheckInModalProps {
   open: boolean;
   onClose: () => void;
 }
+
+const TOTAL_STEPS = 12;
 
 export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
   const { activeData, selectedDate, isReadOnly, myProfile, updateDayLog } = useWorkspace();
@@ -48,7 +53,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
         tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       if (e.key === 'ArrowRight' || (e.key === 'Enter' && !isInteractiveTarget)) {
         e.preventDefault();
-        setStep((s) => Math.min(10, s + 1));
+        setStep((s) => Math.min(TOTAL_STEPS, s + 1));
       } else if (e.key === 'ArrowLeft' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         setStep((s) => Math.max(0, s - 1));
@@ -78,10 +83,10 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
-              60S NIGHT CHECK-IN · STEP {Math.min(step + 1, 10)} OF 10
+              60S NIGHT CHECK-IN · STEP {Math.min(step + 1, TOTAL_STEPS)} OF {TOTAL_STEPS}
             </p>
             <h1 id={titleId} className="font-editorial text-2xl font-semibold mt-0.5">
-              {step >= 10 ? 'Day Closed' : formatHumanDate(selectedDate)}
+              {step >= TOTAL_STEPS ? 'Day Closed' : formatHumanDate(selectedDate)}
             </h1>
           </div>
           <button
@@ -99,7 +104,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
         <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-elevated)' }}>
           <div
             className="h-full transition-all duration-300"
-            style={{ width: `${Math.min(100, ((step + 1) / 10) * 100)}%`, background: 'var(--accent)' }}
+            style={{ width: `${Math.min(100, ((step + 1) / TOTAL_STEPS) * 100)}%`, background: 'var(--accent)' }}
           />
         </div>
 
@@ -176,6 +181,28 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
 
           {step === 3 && (
             <>
+              <Snowflake className="w-8 h-8" style={{ color: '#1497b8' }} />
+              <h2 className="font-editorial text-xl">Cold Shower Completed?</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  updateDayLog(selectedDate, { coldShowerDone: !log.coldShowerDone });
+                  playChime('tick', myProfile.soundMuted);
+                }}
+                className="px-6 py-3 rounded-xl text-sm font-bold border"
+                style={
+                  log.coldShowerDone
+                    ? { background: 'var(--success)', color: '#fff', borderColor: 'var(--success)' }
+                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }
+                }
+              >
+                {log.coldShowerDone ? 'Cold Shower Done' : 'Mark Cold Shower Done'}
+              </button>
+            </>
+          )}
+
+          {step === 4 && (
+            <>
               <Moon className="w-8 h-8" style={{ color: '#8f72d4' }} />
               <h2 className="font-editorial text-xl">Sleep Hours (Min 6.0 h)</h2>
               <div className="flex items-center gap-3">
@@ -200,7 +227,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <>
               <BookMarked className="w-8 h-8" style={{ color: '#d48d3f' }} />
               <h2 className="font-editorial text-xl">Pages Read Today (Min 10 pg)</h2>
@@ -226,7 +253,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step === 5 && (
+          {step === 6 && (
             <>
               <GraduationCap className="w-8 h-8" style={{ color: '#449e93' }} />
               <h2 className="font-editorial text-xl">College Study (Min 1h)</h2>
@@ -252,7 +279,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step === 6 && (
+          {step === 7 && (
             <>
               <Cpu className="w-8 h-8" style={{ color: '#d9a43d' }} />
               <h2 className="font-editorial text-xl">Extra Learning / Startup Skills (Min 3h)</h2>
@@ -278,7 +305,37 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step === 7 && (
+          {step === 8 && (
+            <>
+              <Languages className="w-8 h-8" style={{ color: '#d95fa8' }} />
+              <h2 className="font-editorial text-xl">New Language Practice (Min 15m)</h2>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => updateDayLog(selectedDate, { languageMin: Math.max(0, (log.languageMin || 0) - 5) })}
+                  className="px-4 py-2 rounded-xl text-sm font-bold"
+                  style={{ background: 'var(--bg-elevated)' }}
+                >
+                  -5m
+                </button>
+                <span className="font-editorial text-3xl tabular-nums w-24">
+                  {formatMinsToHm(log.languageMin || 0)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDayLog(selectedDate, { languageMin: Math.min(1440, (log.languageMin || 0) + 5) })
+                  }
+                  className="px-4 py-2 rounded-xl text-sm font-bold"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                >
+                  +5m
+                </button>
+              </div>
+            </>
+          )}
+
+          {step === 9 && (
             <>
               <Brain className="w-8 h-8" style={{ color: '#b56bb5' }} />
               <h2 className="font-editorial text-xl">Meditation (Min 10m)</h2>
@@ -304,7 +361,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step === 8 && (
+          {step === 10 && (
             <>
               <Smartphone className="w-8 h-8" style={{ color: 'var(--danger)' }} />
               <h2 className="font-editorial text-xl">Phone Usage (Max 1h)</h2>
@@ -342,7 +399,7 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step === 9 && (
+          {step === 11 && (
             <>
               <Star className="w-8 h-8" style={{ color: 'var(--accent)' }} />
               <h2 className="font-editorial text-xl">Rate Your Entire Day</h2>
@@ -371,13 +428,40 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
             </>
           )}
 
-          {step >= 10 && (
+          {step >= TOTAL_STEPS && (
             <>
               <ProgressRing pct={ev.corePct} size={92} stroke={8} color="var(--success)" />
               <p className="text-sm">
                 <strong>{ev.metCount} / {ev.totalCore}</strong> core habits met · Volume Score{' '}
                 <strong style={{ color: 'var(--accent)' }}>{ev.volumeScore}</strong>
               </p>
+              {ev.metCount < ev.totalCore && (
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Main friction today? (optional)
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {SLIP_REASONS.map((r) => {
+                      const active = (log.slipReason || '') === r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => updateDayLog(selectedDate, { slipReason: active ? '' : r.id })}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-medium border"
+                          style={
+                            active
+                              ? { background: 'color-mix(in srgb, var(--warning) 18%, var(--bg-elevated))', borderColor: 'var(--warning)' }
+                              : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                          }
+                        >
+                          {r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 Use arrow keys or Esc anytime. Rest well and build again tomorrow.
               </p>
@@ -395,17 +479,17 @@ export function NightCheckInModal({ open, onClose }: NightCheckInModalProps) {
           >
             Back
           </button>
-          {step < 10 ? (
+          {step < TOTAL_STEPS ? (
             <button
               type="button"
               onClick={() => {
-                if (step === 9) playChime('celebrate', myProfile.soundMuted);
+                if (step === TOTAL_STEPS - 1) playChime('celebrate', myProfile.soundMuted);
                 setStep((s) => s + 1);
               }}
               className="px-5 py-2 rounded-xl text-xs font-bold"
               style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
             >
-              {step === 9 ? 'Finish Check-In' : 'Next'}
+              {step === TOTAL_STEPS - 1 ? 'Finish Check-In' : 'Next'}
             </button>
           ) : (
             <button

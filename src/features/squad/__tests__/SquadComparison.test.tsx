@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkspaceProvider, createEmptyDataset } from '../../../context/WorkspaceContext';
 import { createBlankDayLog } from '../../../lib/constants';
-import { shiftDateStr } from '../../../lib/dates';
+import { shiftDateStr, todayDateStr } from '../../../lib/dates';
 import { computeSquadComparison } from '../../../lib/scoring';
 import { SquadView } from '../SquadView';
 
@@ -12,10 +12,12 @@ function makeStrongLog(dateStr: string) {
     waterL: 3.5,
     nutritionDone: true,
     gymDone: true,
+    coldShowerDone: true,
     sleepHours: 7.5,
     readingPages: 15,
     collegeMin: 90,
     extraMin: 210,
+    languageMin: 20,
     meditationMin: 15,
     phoneMin: 35,
     phoneLogged: true,
@@ -32,7 +34,7 @@ function makeLightLog(dateStr: string) {
 }
 
 describe('3-Founder comparison curve and Improving/Declining analytics', () => {
-  const anchor = '2026-12-26';
+  const anchor = todayDateStr();
 
   function buildThreeFounders() {
     const a = createEmptyDataset('u1', 'Harissh');
@@ -118,8 +120,10 @@ describe('3-Founder comparison curve and Improving/Declining analytics', () => {
     fireEvent.click(screen.getByRole('button', { name: '14D' }));
     fireEvent.click(screen.getByRole('button', { name: /volume/i }));
 
-    // All-9-habits comparison table lists core habits side by side
-    expect(screen.getByText(/all 3 founders · 9 core habits/i)).toBeInTheDocument();
+    // All-11-habits comparison table lists core habits side by side
+    expect(screen.getByText(/all 3 founders · 11 core habits/i)).toBeInTheDocument();
+    expect(screen.getByText(/cold shower/i)).toBeInTheDocument();
+    expect(screen.getByText(/new language/i)).toBeInTheDocument();
     expect(screen.getByText(/water intake/i)).toBeInTheDocument();
     expect(screen.getByText(/extra learning/i)).toBeInTheDocument();
     expect(screen.getByText(/phone usage/i)).toBeInTheDocument();

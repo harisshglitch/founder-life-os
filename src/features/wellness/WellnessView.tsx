@@ -90,6 +90,7 @@ export function WellnessView({ onOpenLibrary }: WellnessViewProps) {
             mood={log.mood}
             dayRating={log.dayRating}
             energyLevel={log.energyLevel ?? 0}
+            slipReason={log.slipReason ?? ''}
             dayNote={log.dayNote}
             disabled={isReadOnly}
             onChangeMood={(moodId) => updateDayLog(selectedDate, { mood: moodId })}
@@ -98,6 +99,7 @@ export function WellnessView({ onOpenLibrary }: WellnessViewProps) {
               playChime('tick', myProfile.soundMuted);
             }}
             onChangeEnergy={(energyLevel) => updateDayLog(selectedDate, { energyLevel })}
+            onChangeSlipReason={(slipReason) => updateDayLog(selectedDate, { slipReason })}
             onChangeNote={(dayNote) => updateDayLog(selectedDate, { dayNote })}
           />
         </div>

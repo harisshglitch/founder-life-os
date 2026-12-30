@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import { Check, Trash2 } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Check, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { ProgressRing } from '../../components/ProgressRing';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { MONTH_NAMES } from '../../lib/constants';
 import { getISOWeekKey } from '../../lib/dates';
 import {
+  computeConsistencyInsights,
   formatMinsToHm,
   type DayEvaluation,
   type MonthStats,
@@ -37,6 +38,11 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
   const skillsPct = activeData.skills.length
     ? Math.round((masteredCount / activeData.skills.length) * 100)
     : 0;
+
+  const insights = useMemo(
+    () => computeConsistencyInsights(activeData.logsByDate, selectedDate, 30),
+    [activeData.logsByDate, selectedDate]
+  );
 
   const handleAddWeekly = (e: FormEvent) => {
     e.preventDefault();
@@ -133,7 +139,9 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
           <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
             {weekly.habitList.map((h) => {
               const fmtRaw = (val: number) => {
-                if (h.id === 'college' || h.id === 'extra' || h.id === 'phone') return formatMinsToHm(val);
+                if (h.id === 'college' || h.id === 'extra' || h.id === 'language' || h.id === 'phone') {
+                  return formatMinsToHm(val);
+                }
                 if (h.id === 'water') return `${val.toFixed(1)}L`;
                 if (h.id === 'sleep') return `${val.toFixed(1)}h`;
                 if (h.id === 'reading') return `${val} pg`;
@@ -191,7 +199,7 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
           ) : (
             <SurfaceCard className="p-5 space-y-1">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--success)' }}>
-                All 9 Core Habits Strong
+                All {todayEval.totalCore} Core Habits Strong
               </p>
               <h2 className="font-editorial text-xl font-semibold">Every habit is at 80% or above</h2>
             </SurfaceCard>
@@ -318,6 +326,185 @@ export function StatusSubTab({ todayEval, weekly, monthStats, matrixMonth }: Sta
           </SurfaceCard>
         </div>
       </div>
+
+      {/* Consistency & Bottleneck Insights (Never-Miss-Twice + Slip Reasons + 14-Day Patterns) */}
+      <SurfaceCard data-testid="consistency-bottleneck-insights" className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+              Anti-Inconsistency Engine · Rolling 30D
+            </p>
+            <h2 className="font-editorial text-xl font-semibold">Consistency &amp; Bottleneck Insights</h2>
+          </div>
+          {insights.neverMissTwicePct !== null && (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tabular-nums"
+              style={{
+                background:
+                  insights.neverMissTwicePct >= 80
+                    ? 'var(--success-soft)'
+                    : 'color-mix(in srgb, var(--warning) 16%, transparent)',
+                color: insights.neverMissTwicePct >= 80 ? 'var(--success)' : 'var(--warning)',
+              }}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {insights.neverMissTwicePct}% Never-Miss-Twice
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              Never-Miss-Twice Rate
+            </p>
+            <p className="font-editorial text-2xl font-bold mt-1 tabular-nums">
+              {insights.neverMissTwicePct !== null ? `${insights.neverMissTwicePct}%` : '--'}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              {insights.evaluatedDays >= 2
+                ? `${insights.doubleMissCount} repeat misses across ${insights.evaluatedDays} elapsed days`
+                : 'Log 2+ days to measure consecutive misses'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              Most Repeated Miss
+            </p>
+            <p className="font-editorial text-2xl font-bold mt-1 truncate">
+              {insights.worstRepeatMissHabit ? insights.worstRepeatMissHabit.short : 'None'}
+            </p>
+            <p className="text-[11px] mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {insights.worstRepeatMissHabit
+                ? `${insights.worstRepeatMissHabit.doubleMisses} back-to-back misses in 30D`
+                : 'Zero 2-day drops recorded'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              Top Slip Reason (30D)
+            </p>
+            <p className="font-editorial text-2xl font-bold mt-1 truncate">
+              {insights.topSlipReasons[0] ? insights.topSlipReasons[0].label : '--'}
+            </p>
+            <p className="text-[11px] mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {insights.topSlipReasons[0]
+                ? `Tagged on ${insights.topSlipReasons[0].count} ${insights.topSlipReasons[0].count === 1 ? 'day' : 'days'}`
+                : 'Tag friction in Today -> How do you feel?'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* 30D Slip Reasons Breakdown */}
+          <div className="p-4 rounded-2xl border space-y-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+              Logged Friction Breakdown (30D)
+            </p>
+            {insights.topSlipReasons.length === 0 ? (
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                No slip reasons tagged yet. On any off-day, tap one friction chip under &ldquo;How do you feel?&rdquo; on Today to spot what breaks consistency.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {insights.topSlipReasons.map((r) => {
+                  const maxCount = insights.topSlipReasons[0].count;
+                  const widthPct = Math.max(12, Math.round((r.count / maxCount) * 100));
+                  return (
+                    <div key={r.id} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between tabular-nums">
+                        <span className="font-medium">{r.label}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>
+                          {r.count} {r.count === 1 ? 'day' : 'days'}
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+                        <div className="h-full rounded-full" style={{ width: `${widthPct}%`, background: 'var(--warning)' }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 14-Day Cross-Habit Keystone Patterns */}
+          <div className="p-4 rounded-2xl border space-y-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+              Keystone Habits &amp; Cross-Metric Patterns (90D)
+            </p>
+            {!insights.correlationsUnlocked ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-xs font-medium">
+                  <Lock className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                  <span>
+                    Log {insights.correlationMinDays - insights.activeDays90} more active{' '}
+                    {insights.correlationMinDays - insights.activeDays90 === 1 ? 'day' : 'days'} to unlock 14-day pattern insights
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${Math.min(100, Math.round((insights.activeDays90 / insights.correlationMinDays) * 100))}%`,
+                      background: 'var(--accent)',
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  {insights.activeDays90} / {insights.correlationMinDays} active days logged (hidden until 14 days to avoid small-sample noise)
+                </p>
+              </div>
+            ) : insights.keystonePatterns.length === 0 && !insights.sleepExtraPattern ? (
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Not enough variation yet (each pattern requires at least 3 met days and 3 missed days in the last 90 days).
+              </p>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {insights.keystonePatterns.map((p) => (
+                  <div
+                    key={p.habitId}
+                    className="p-2.5 rounded-xl border flex items-center justify-between gap-2"
+                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: p.color }} />
+                        <span>{p.label}</span>
+                      </p>
+                      <p className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                        Other habits avg {p.avgOthersWhenMet} when met vs. {p.avgOthersWhenMissed} when missed
+                      </p>
+                    </div>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0"
+                      style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
+                    >
+                      +{p.lift} habits
+                    </span>
+                  </div>
+                ))}
+                {insights.sleepExtraPattern && (
+                  <div
+                    className="p-2.5 rounded-xl border text-[11px] tabular-nums"
+                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                  >
+                    <strong style={{ color: 'var(--text-primary)' }}>Sleep → Extra Learning:</strong>{' '}
+                    Avg {formatMinsToHm(insights.sleepExtraPattern.goodSleepAvgMin)} on ≥6h sleep days vs.{' '}
+                    {formatMinsToHm(insights.sleepExtraPattern.shortSleepAvgMin)} on short-sleep days (
+                    {insights.sleepExtraPattern.diffPct > 0
+                      ? `+${insights.sleepExtraPattern.diffPct}%`
+                      : `${insights.sleepExtraPattern.diffPct}%`}
+                    ).
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </SurfaceCard>
     </div>
   );
 }

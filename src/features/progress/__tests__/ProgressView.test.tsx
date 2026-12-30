@@ -43,7 +43,7 @@ describe('ProgressView Tracking Record (Self & Squad Curves + Today Pulse + Boxe
 
     expect(screen.getByRole('heading', { name: /Tracking Record/i })).toBeInTheDocument();
     expect(screen.getByText(/Overall Trend Curve/i)).toBeInTheDocument();
-    expect(screen.getByTestId('per-habit-tracking-grid').children).toHaveLength(9);
+    expect(screen.getByTestId('per-habit-tracking-grid').children).toHaveLength(11);
     // 18 weeks x 7 days = 126 bordered boxes on each habit card
     expect(screen.getByTestId('tracking-boxes-water').querySelectorAll('[data-square-date]')).toHaveLength(126);
 

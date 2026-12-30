@@ -17,6 +17,7 @@ import type {
   Profile,
   SavingsJar,
   Skill,
+  SlipReasonId,
   Squad,
   SquadMember,
   SundayReset,
@@ -28,6 +29,15 @@ import type {
 type Row = Record<string, unknown>;
 
 const VALID_THEMES: ReadonlySet<string> = new Set(['meadow', 'blush', 'summit', 'plum-gold']);
+const VALID_SLIP_REASONS: ReadonlySet<string> = new Set([
+  '',
+  'college_load',
+  'low_sleep',
+  'phone',
+  'low_energy',
+  'over_scoped',
+  'external',
+]);
 
 export function rowToProfile(r: Row): Profile {
   const theme = typeof r.theme === 'string' && VALID_THEMES.has(r.theme) ? (r.theme as ThemeId) : 'meadow';
@@ -92,6 +102,7 @@ export function rowToDailyLog(r: Row): DailyLog {
     gymDone: Boolean(r.gym_done),
     gymSplit: typeof r.gym_split === 'string' ? r.gym_split : '',
     gymNote: typeof r.gym_note === 'string' ? r.gym_note : '',
+    coldShowerDone: Boolean(r.cold_shower_done),
     sleepHours: Number(r.sleep_hours) || 0,
     readingPages: Number(r.reading_pages) || 0,
     collegeMin: Number(r.college_min) || 0,
@@ -99,12 +110,17 @@ export function rowToDailyLog(r: Row): DailyLog {
     extraMin: Number(r.extra_min) || 0,
     extraSkillId: typeof r.extra_skill_id === 'string' ? r.extra_skill_id : null,
     extraNote: typeof r.extra_note === 'string' ? r.extra_note : '',
+    languageMin: Number(r.language_min) || 0,
+    languageNote: typeof r.language_note === 'string' ? r.language_note : '',
     meditationMin: Number(r.meditation_min) || 0,
     phoneMin: Number(r.phone_min) || 0,
     phoneLogged: Boolean(r.phone_logged),
     dayRating: Number(r.day_rating) || 0,
     energyLevel: Number(r.energy_level) || 0,
     mood: typeof r.mood === 'string' ? r.mood : '',
+    slipReason: (typeof r.slip_reason === 'string' && VALID_SLIP_REASONS.has(r.slip_reason)
+      ? r.slip_reason
+      : '') as SlipReasonId,
     dayNote: typeof r.day_note === 'string' ? r.day_note : '',
     tasks: Array.isArray(r.tasks) ? (r.tasks as TaskItem[]) : [],
     customHabitValues:
@@ -127,6 +143,7 @@ export function dailyLogToRow(userId: string, log: DailyLog): Row {
     gym_done: Boolean(log.gymDone),
     gym_split: (log.gymSplit || '').slice(0, 60),
     gym_note: (log.gymNote || '').slice(0, 500),
+    cold_shower_done: Boolean(log.coldShowerDone),
     sleep_hours: Math.min(24, Math.max(0, Number(log.sleepHours) || 0)),
     reading_pages: clampInt(log.readingPages),
     college_min: clampInt(log.collegeMin, 1440),
@@ -134,12 +151,15 @@ export function dailyLogToRow(userId: string, log: DailyLog): Row {
     extra_min: clampInt(log.extraMin, 1440),
     extra_skill_id: log.extraSkillId || null,
     extra_note: (log.extraNote || '').slice(0, 500),
+    language_min: clampInt(log.languageMin, 1440),
+    language_note: (log.languageNote || '').slice(0, 500),
     meditation_min: clampInt(log.meditationMin, 1440),
     phone_min: clampInt(log.phoneMin, 1440),
     phone_logged: Boolean(log.phoneLogged),
     day_rating: Math.min(5, Math.max(0, Math.round(Number(log.dayRating) || 0))),
     energy_level: Math.min(5, Math.max(0, Math.round(Number(log.energyLevel) || 0))),
     mood: (log.mood || '').slice(0, 40),
+    slip_reason: VALID_SLIP_REASONS.has(log.slipReason || '') ? (log.slipReason || '') : '',
     day_note: (log.dayNote || '').slice(0, 1000),
     tasks: (log.tasks || []).slice(0, 100),
     custom_habit_values: log.customHabitValues || {},

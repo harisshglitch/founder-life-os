@@ -1,6 +1,14 @@
-import { CORE_HABITS_META, THRESHOLDS, createBlankDayLog, type CoreHabitMeta } from './constants';
+import {
+  CORE_HABITS_META,
+  CORRELATION_MIN_ACTIVE_DAYS,
+  SLIP_REASONS,
+  STRONG_DAY_MIN_MET,
+  THRESHOLDS,
+  createBlankDayLog,
+  type CoreHabitMeta,
+} from './constants';
 import { getLastNDates, getMonthDates, shiftDateStr, todayDateStr } from './dates';
-import type { CoreHabitId, DailyLog, UserDataset } from '../types/domain';
+import type { CoreHabitId, DailyLog, SlipReasonId, UserDataset } from '../types/domain';
 
 export interface DayEvaluation {
   metCount: number;
@@ -60,12 +68,14 @@ export interface YearInReviewStats {
   avgCorePct: number;
   totalWaterL: number;
   gymSessions: number;
+  coldShowerDays: number;
   nutritionDays: number;
   avgSleepHours: number;
   totalPagesRead: number;
   booksFinished: number;
   totalCollegeHours: number;
   totalExtraHours: number;
+  totalLanguageMin: number;
   totalMeditationMin: number;
   phoneUnderLimitDays: number;
   skillsMastered: number;
@@ -91,6 +101,8 @@ export function isCoreHabitMet(log: DailyLog, habitId: CoreHabitId): boolean {
       return Boolean(log.nutritionDone);
     case 'gym':
       return Boolean(log.gymDone);
+    case 'coldShower':
+      return Boolean(log.coldShowerDone);
     case 'sleep':
       return (Number(log.sleepHours) || 0) >= THRESHOLDS.sleepHours;
     case 'reading':
@@ -99,6 +111,8 @@ export function isCoreHabitMet(log: DailyLog, habitId: CoreHabitId): boolean {
       return (Number(log.collegeMin) || 0) >= THRESHOLDS.collegeMin;
     case 'extra':
       return (Number(log.extraMin) || 0) >= THRESHOLDS.extraMin;
+    case 'language':
+      return (Number(log.languageMin) || 0) >= THRESHOLDS.languageMin;
     case 'meditation':
       return (Number(log.meditationMin) || 0) >= THRESHOLDS.meditationMin;
     case 'phone':
@@ -121,6 +135,8 @@ export function getHabitVolumeScore(log: DailyLog, habitId: CoreHabitId): number
       return log.nutritionDone ? 1.0 : 0;
     case 'gym':
       return log.gymDone ? 1.0 : 0;
+    case 'coldShower':
+      return log.coldShowerDone ? 1.0 : 0;
     case 'sleep':
       return scoreThresholdVolume(log.sleepHours, THRESHOLDS.sleepHours);
     case 'reading':
@@ -129,6 +145,8 @@ export function getHabitVolumeScore(log: DailyLog, habitId: CoreHabitId): number
       return scoreThresholdVolume(log.collegeMin, THRESHOLDS.collegeMin);
     case 'extra':
       return scoreThresholdVolume(log.extraMin, THRESHOLDS.extraMin);
+    case 'language':
+      return scoreThresholdVolume(log.languageMin ?? 0, THRESHOLDS.languageMin);
     case 'meditation':
       return scoreThresholdVolume(log.meditationMin, THRESHOLDS.meditationMin);
     case 'phone': {
@@ -181,6 +199,8 @@ function getRawHabitValue(log: DailyLog, id: CoreHabitId): number {
       return log.nutritionDone ? 1 : 0;
     case 'gym':
       return log.gymDone ? 1 : 0;
+    case 'coldShower':
+      return log.coldShowerDone ? 1 : 0;
     case 'sleep':
       return Number(log.sleepHours) || 0;
     case 'reading':
@@ -189,6 +209,8 @@ function getRawHabitValue(log: DailyLog, id: CoreHabitId): number {
       return Number(log.collegeMin) || 0;
     case 'extra':
       return Number(log.extraMin) || 0;
+    case 'language':
+      return Number(log.languageMin) || 0;
     case 'meditation':
       return Number(log.meditationMin) || 0;
     case 'phone':
@@ -354,12 +376,14 @@ export function computeYearInReview(
   let coreSum = 0;
   let totalWaterL = 0;
   let gymSessions = 0;
+  let coldShowerDays = 0;
   let nutritionDays = 0;
   let sleepSum = 0;
   let sleepCount = 0;
   let totalPagesRead = 0;
   let totalCollegeMin = 0;
   let totalExtraMin = 0;
+  let totalLanguageMin = 0;
   let totalMeditationMin = 0;
   let phoneUnderLimitDays = 0;
 
@@ -385,7 +409,7 @@ export function computeYearInReview(
         activeDays += 1;
         coreSum += ev.corePct;
       }
-      if (ev.metCount >= 7) {
+      if (ev.metCount >= STRONG_DAY_MIN_MET) {
         currentStrongRun += 1;
         if (currentStrongRun > strongDayStreak) strongDayStreak = currentStrongRun;
       } else if (d <= today) {
@@ -393,6 +417,7 @@ export function computeYearInReview(
       }
       totalWaterL += Number(log.waterL) || 0;
       if (log.gymDone) gymSessions += 1;
+      if (log.coldShowerDone) coldShowerDays += 1;
       if (log.nutritionDone) nutritionDays += 1;
       if ((Number(log.sleepHours) || 0) > 0) {
         sleepSum += Number(log.sleepHours);
@@ -401,6 +426,7 @@ export function computeYearInReview(
       totalPagesRead += Number(log.readingPages) || 0;
       totalCollegeMin += Number(log.collegeMin) || 0;
       totalExtraMin += Number(log.extraMin) || 0;
+      totalLanguageMin += Number(log.languageMin) || 0;
       totalMeditationMin += Number(log.meditationMin) || 0;
       if (isCoreHabitMet(log, 'phone')) phoneUnderLimitDays += 1;
     }
@@ -435,12 +461,14 @@ export function computeYearInReview(
     avgCorePct: activeDays > 0 ? Math.round(coreSum / activeDays) : 0,
     totalWaterL: Number(totalWaterL.toFixed(1)),
     gymSessions,
+    coldShowerDays,
     nutritionDays,
     avgSleepHours: sleepCount > 0 ? Number((sleepSum / sleepCount).toFixed(1)) : 0,
     totalPagesRead,
     booksFinished,
     totalCollegeHours: Number((totalCollegeMin / 60).toFixed(1)),
     totalExtraHours: Number((totalExtraMin / 60).toFixed(1)),
+    totalLanguageMin,
     totalMeditationMin,
     phoneUnderLimitDays,
     skillsMastered,
@@ -475,6 +503,7 @@ export interface FounderCurveSeries {
   trendLabel: 'Improving' | 'Declining' | 'Steady';
   todayEval: DayEvaluation;
   strongStreak: number;
+  consistencyPct30d: number | null;
   bestUpgradeHabit: { label: string; deltaPct: number } | null;
   topSlipHabit: { label: string; deltaPct: number; pct: number } | null;
   skillsMastered: number;
@@ -499,6 +528,8 @@ function formatHabitTodayValue(log: DailyLog, id: CoreHabitId): string {
       return log.nutritionDone ? 'Done' : '--';
     case 'gym':
       return log.gymDone ? (log.gymSplit ? log.gymSplit : 'Done') : '--';
+    case 'coldShower':
+      return log.coldShowerDone ? 'Done' : '--';
     case 'sleep':
       return log.sleepHours > 0 ? `${log.sleepHours}h` : '--';
     case 'reading':
@@ -507,6 +538,8 @@ function formatHabitTodayValue(log: DailyLog, id: CoreHabitId): string {
       return log.collegeMin > 0 ? formatMinsToHm(log.collegeMin) : '--';
     case 'extra':
       return log.extraMin > 0 ? formatMinsToHm(log.extraMin) : '--';
+    case 'language':
+      return (log.languageMin || 0) > 0 ? formatMinsToHm(log.languageMin || 0) : '--';
     case 'meditation':
       return log.meditationMin > 0 ? `${log.meditationMin}m` : '--';
     case 'phone':
@@ -551,19 +584,22 @@ export function computeSquadComparison(
     const trendLabel: 'Improving' | 'Declining' | 'Steady' =
       trendDelta.status === 'up' ? 'Improving' : trendDelta.status === 'down' ? 'Declining' : 'Steady';
 
-    // Consecutive strong days (metCount >= 7) with today-grace so morning logins do not reset active streaks to 0
+    // Consecutive strong days (metCount >= STRONG_DAY_MIN_MET) with today-grace so morning logins do not reset active streaks to 0
     const today = todayDateStr();
     const startOffset =
-      selectedDate >= today && evaluateDay(getDayLogSafe(logsByDate, selectedDate)).metCount < 7 ? 1 : 0;
+      selectedDate >= today && evaluateDay(getDayLogSafe(logsByDate, selectedDate)).metCount < STRONG_DAY_MIN_MET
+        ? 1
+        : 0;
     let strongStreak = 0;
     for (let offset = startOffset; offset < 365; offset++) {
       const d = shiftDateStr(selectedDate, -offset);
-      if (evaluateDay(getDayLogSafe(logsByDate, d)).metCount >= 7) {
+      if (evaluateDay(getDayLogSafe(logsByDate, d)).metCount >= STRONG_DAY_MIN_MET) {
         strongStreak += 1;
       } else {
         break;
       }
     }
+    const consistencyPct30d = computeConsistencyInsights(logsByDate, selectedDate, 30).neverMissTwicePct;
 
     const weekly = computeWeeklyAnalytics(logsByDate, selectedDate);
     const improvingHabits = weekly.habitList
@@ -613,6 +649,7 @@ export function computeSquadComparison(
       trendLabel,
       todayEval,
       strongStreak,
+      consistencyPct30d,
       bestUpgradeHabit,
       topSlipHabit,
       skillsMastered: member.dataset.skills.filter((s) => s.completed).length,
@@ -625,4 +662,216 @@ export function computeSquadComparison(
   });
 
   return { dates, days, series };
+}
+
+export interface KeystonePattern {
+  habitId: CoreHabitId;
+  label: string;
+  short: string;
+  color: string;
+  avgOthersWhenMet: number;
+  avgOthersWhenMissed: number;
+  lift: number;
+  metDays: number;
+  missedDays: number;
+}
+
+export interface ConsistencyInsights {
+  neverMissTwicePct: number | null;
+  doubleMissCount: number;
+  evaluatedDays: number;
+  worstRepeatMissHabit: { id: CoreHabitId; label: string; short: string; doubleMisses: number } | null;
+  atRiskToday: CoreHabitId[];
+  hasPriorHistory: boolean;
+  topSlipReasons: Array<{ id: Exclude<SlipReasonId, ''>; label: string; count: number }>;
+  activeDays90: number;
+  correlationMinDays: number;
+  correlationsUnlocked: boolean;
+  keystonePatterns: KeystonePattern[];
+  sleepExtraPattern: {
+    goodSleepAvgMin: number;
+    shortSleepAvgMin: number;
+    diffPct: number;
+  } | null;
+}
+
+/**
+ * Deterministic Anti-Inconsistency & Bottleneck Engine:
+ * - Never-Miss-Twice Rate: % of consecutive habit-day pairs without 2 misses in a row (starting from the user's first active day in the window, excluding unfinished today).
+ * - Today's At-Risk Habits: habits missed yesterday and still unmet today (hidden on brand-new accounts with 0 prior logged days).
+ * - Top Slip Reasons: ranked 1-tap root-cause tags over the last `windowDays` days.
+ * - Cross-Habit Keystone & Sleep->Output Patterns: strictly gated behind >= 14 active logged days in the last 90 days; subtracts each habit from its own day score to eliminate self-correlation.
+ */
+export function computeConsistencyInsights(
+  logsByDate: Record<string, DailyLog>,
+  selectedDate: string,
+  windowDays = 30
+): ConsistencyInsights {
+  const today = todayDateStr();
+  const yesterdayStr = shiftDateStr(selectedDate, -1);
+
+  // Check whether any active history exists strictly before selectedDate so brand-new Day-1 users stay uncluttered
+  const hasPriorHistory = Object.entries(logsByDate).some(
+    ([dStr, log]) => dStr < selectedDate && evaluateDay(getDayLogSafe({ [dStr]: log }, dStr)).volumeScore > 0
+  );
+
+  const todayLog = getDayLogSafe(logsByDate, selectedDate);
+  const yesterdayLog = getDayLogSafe(logsByDate, yesterdayStr);
+  const atRiskToday: CoreHabitId[] = hasPriorHistory
+    ? CORE_HABITS_META.filter(
+        (h) => !isCoreHabitMet(yesterdayLog, h.id) && !isCoreHabitMet(todayLog, h.id)
+      ).map((h) => h.id)
+    : [];
+
+  // Never-Miss-Twice calculation over elapsed days (ends yesterday when viewing today so mornings don't tank consistency)
+  const evalEnd = selectedDate >= today ? shiftDateStr(selectedDate, -1) : selectedDate;
+  const windowDates = getLastNDates(evalEnd, windowDays, 0);
+  const windowLogs = windowDates.map((d) => getDayLogSafe(logsByDate, d));
+  const firstActiveIdx = windowLogs.findIndex((l) => evaluateDay(l).volumeScore > 0);
+
+  let neverMissTwicePct: number | null = null;
+  let doubleMissCount = 0;
+  let evaluatedDays = 0;
+  let worstRepeatMissHabit: ConsistencyInsights['worstRepeatMissHabit'] = null;
+
+  if (firstActiveIdx !== -1 && windowLogs.length - firstActiveIdx >= 2) {
+    const activeSlice = windowLogs.slice(firstActiveIdx);
+    evaluatedDays = activeSlice.length;
+    const totalPairs = (activeSlice.length - 1) * CORE_HABITS_META.length;
+    let worstCount = 0;
+
+    for (const h of CORE_HABITS_META) {
+      let habitDoubleMisses = 0;
+      for (let i = 1; i < activeSlice.length; i++) {
+        if (!isCoreHabitMet(activeSlice[i - 1], h.id) && !isCoreHabitMet(activeSlice[i], h.id)) {
+          habitDoubleMisses += 1;
+        }
+      }
+      doubleMissCount += habitDoubleMisses;
+      if (habitDoubleMisses > worstCount) {
+        worstCount = habitDoubleMisses;
+        worstRepeatMissHabit = {
+          id: h.id,
+          label: h.label,
+          short: h.short,
+          doubleMisses: habitDoubleMisses,
+        };
+      }
+    }
+
+    neverMissTwicePct =
+      totalPairs > 0 ? Math.round(((totalPairs - doubleMissCount) / totalPairs) * 100) : null;
+  }
+
+  // Ranked 1-tap slip reasons over the last `windowDays` days ending selectedDate
+  const reasonDates = getLastNDates(selectedDate, windowDays, 0);
+  const reasonCounts = new Map<Exclude<SlipReasonId, ''>, number>();
+  for (const d of reasonDates) {
+    const r = getDayLogSafe(logsByDate, d).slipReason;
+    if (r) {
+      reasonCounts.set(r, (reasonCounts.get(r) ?? 0) + 1);
+    }
+  }
+  const topSlipReasons = SLIP_REASONS.map((meta) => ({
+    id: meta.id,
+    label: meta.label,
+    count: reasonCounts.get(meta.id) ?? 0,
+  }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+  // Cross-habit correlations over last 90 elapsed days, strictly unlocked once >= 14 active days exist
+  const corrDates = getLastNDates(selectedDate, 90, 0).filter((d) => d <= today);
+  const activeLogs90 = corrDates
+    .map((d) => getDayLogSafe(logsByDate, d))
+    .filter((l) => evaluateDay(l).volumeScore > 0);
+  const activeDays90 = activeLogs90.length;
+  const correlationsUnlocked = activeDays90 >= CORRELATION_MIN_ACTIVE_DAYS;
+
+  const keystonePatterns: KeystonePattern[] = [];
+  let sleepExtraPattern: ConsistencyInsights['sleepExtraPattern'] = null;
+
+  if (correlationsUnlocked) {
+    const precomputed = activeLogs90.map((log) => ({
+      log,
+      metCount: evaluateDay(log).metCount,
+    }));
+
+    for (const h of CORE_HABITS_META) {
+      let metSum = 0;
+      let metDays = 0;
+      let missSum = 0;
+      let missedDays = 0;
+      for (const item of precomputed) {
+        const met = isCoreHabitMet(item.log, h.id);
+        // Subtract this habit itself so lift reflects genuine cross-habit correlation (out of the other 10 habits)
+        const otherMet = item.metCount - (met ? 1 : 0);
+        if (met) {
+          metSum += otherMet;
+          metDays += 1;
+        } else {
+          missSum += otherMet;
+          missedDays += 1;
+        }
+      }
+      if (metDays >= 3 && missedDays >= 3) {
+        const avgOthersWhenMet = Number((metSum / metDays).toFixed(1));
+        const avgOthersWhenMissed = Number((missSum / missedDays).toFixed(1));
+        const lift = Number((avgOthersWhenMet - avgOthersWhenMissed).toFixed(1));
+        if (lift >= 0.5) {
+          keystonePatterns.push({
+            habitId: h.id,
+            label: h.label,
+            short: h.short,
+            color: h.color,
+            avgOthersWhenMet,
+            avgOthersWhenMissed,
+            lift,
+            metDays,
+            missedDays,
+          });
+        }
+      }
+    }
+    keystonePatterns.sort((a, b) => b.lift - a.lift);
+    keystonePatterns.splice(3);
+
+    // Explicit Sleep -> Extra Learning pattern when both >=6h and logged <6h have >= 3 days
+    const goodSleepLogs = activeLogs90.filter((l) => (Number(l.sleepHours) || 0) >= THRESHOLDS.sleepHours);
+    const shortSleepLogs = activeLogs90.filter(
+      (l) => (Number(l.sleepHours) || 0) > 0 && (Number(l.sleepHours) || 0) < THRESHOLDS.sleepHours
+    );
+    if (goodSleepLogs.length >= 3 && shortSleepLogs.length >= 3) {
+      const goodAvg = Math.round(
+        goodSleepLogs.reduce((s, l) => s + (Number(l.extraMin) || 0), 0) / goodSleepLogs.length
+      );
+      const shortAvg = Math.round(
+        shortSleepLogs.reduce((s, l) => s + (Number(l.extraMin) || 0), 0) / shortSleepLogs.length
+      );
+      if (goodAvg > 0 || shortAvg > 0) {
+        const diffPct =
+          goodAvg > 0 ? Math.round(((shortAvg - goodAvg) / goodAvg) * 100) : 0;
+        sleepExtraPattern = {
+          goodSleepAvgMin: goodAvg,
+          shortSleepAvgMin: shortAvg,
+          diffPct,
+        };
+      }
+    }
+  }
+
+  return {
+    neverMissTwicePct,
+    doubleMissCount,
+    evaluatedDays,
+    worstRepeatMissHabit,
+    atRiskToday,
+    hasPriorHistory,
+    topSlipReasons,
+    activeDays90,
+    correlationMinDays: CORRELATION_MIN_ACTIVE_DAYS,
+    correlationsUnlocked,
+    keystonePatterns,
+    sleepExtraPattern,
+  };
 }

@@ -7,9 +7,11 @@ import {
   Dumbbell,
   Flame,
   GraduationCap,
+  Languages,
   Minus,
   Moon,
   Smartphone,
+  Snowflake,
   TrendingDown,
   TrendingUp,
   User,
@@ -54,10 +56,12 @@ interface PerHabitTrackingSubTabProps {
 const HABIT_ICONS: Record<CoreHabitId, LucideIcon> = {
   water: Droplets,
   gym: Dumbbell,
+  coldShower: Snowflake,
   nutrition: Utensils,
   sleep: Moon,
   college: GraduationCap,
   extra: Cpu,
+  language: Languages,
   reading: BookMarked,
   meditation: Brain,
   phone: Smartphone,
@@ -75,6 +79,8 @@ function getRawMetricValue(log: DailyLog, id: CoreHabitId): number {
       return log.nutritionDone ? 1 : 0;
     case 'gym':
       return log.gymDone ? 1 : 0;
+    case 'coldShower':
+      return log.coldShowerDone ? 1 : 0;
     case 'sleep':
       return Number(log.sleepHours) || 0;
     case 'reading':
@@ -83,6 +89,8 @@ function getRawMetricValue(log: DailyLog, id: CoreHabitId): number {
       return Number(log.collegeMin) || 0;
     case 'extra':
       return Number(log.extraMin) || 0;
+    case 'language':
+      return Number(log.languageMin) || 0;
     case 'meditation':
       return Number(log.meditationMin) || 0;
     case 'phone':
@@ -100,12 +108,14 @@ function formatWindowSum(id: CoreHabitId, rawSum: number, days: number): string 
       return `${Math.round(rawSum)} pg`;
     case 'college':
     case 'extra':
+    case 'language':
       return formatMinsToHm(rawSum);
     case 'meditation':
       return `${Math.round(rawSum)}m`;
     case 'phone':
       return formatMinsToHm(rawSum);
     case 'gym':
+    case 'coldShower':
     case 'nutrition':
       return `${Math.round(rawSum)}/${days}d`;
   }
@@ -124,10 +134,14 @@ function formatSingleDayHabit(log: DailyLog, id: CoreHabitId): string {
       return `${formatMinsToHm(log.collegeMin)} (${met ? 'Goal met' : 'Below 1h'})`;
     case 'extra':
       return `${formatMinsToHm(log.extraMin)} (${met ? 'Goal met' : 'Below 3h'})`;
+    case 'language':
+      return `${formatMinsToHm(log.languageMin || 0)} (${met ? 'Goal met' : 'Below 15m'})`;
     case 'meditation':
       return `${log.meditationMin}m (${met ? 'Goal met' : 'Below 10m'})`;
     case 'gym':
       return log.gymDone ? 'Done' : 'Not done';
+    case 'coldShower':
+      return log.coldShowerDone ? 'Done' : 'Not done';
     case 'nutrition':
       return log.nutritionDone ? 'Done' : 'Not done';
     case 'phone':
@@ -150,6 +164,8 @@ function getGoalThresholdValue(id: CoreHabitId): number | null {
       return THRESHOLDS.collegeMin;
     case 'extra':
       return THRESHOLDS.extraMin;
+    case 'language':
+      return THRESHOLDS.languageMin;
     case 'meditation':
       return THRESHOLDS.meditationMin;
     default:
@@ -169,6 +185,8 @@ function formatGoalShort(id: CoreHabitId): string {
       return '1h';
     case 'extra':
       return '3h';
+    case 'language':
+      return '15m';
     case 'meditation':
       return '10m';
     case 'phone':
@@ -392,7 +410,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
 
       // Compute shared max scale across visible founders so overlaid curves share the exact same Y scale!
       let sharedMaxRaw = (threshold ?? 1) * 1.4;
-      if (h.id !== 'gym' && h.id !== 'nutrition' && h.id !== 'phone') {
+      if (h.id !== 'gym' && h.id !== 'coldShower' && h.id !== 'nutrition' && h.id !== 'phone') {
         visibleFounders.forEach((f) => {
           curDates.forEach((dStr) => {
             const v = getRawMetricValue(getDayLogSafe(f.dataset.logsByDate, dStr), h.id);
@@ -425,7 +443,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
         let curveValues: number[];
         let thresholdRatio: number | null = null;
 
-        if (h.id === 'gym' || h.id === 'nutrition') {
+        if (h.id === 'gym' || h.id === 'coldShower' || h.id === 'nutrition') {
           curveValues = curDates.map((dStr) => {
             const roll7 = getLastNDates(dStr, 7, 0);
             const hits7 = roll7.filter((rd) => isCoreHabitMet(getDayLogSafe(fLogs, rd), h.id)).length;
@@ -868,7 +886,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
                 return (
                   <span key={`rd-${item.founder.userId}`} className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full" style={{ background: item.founder.color }} />
-                    <strong>{item.founder.displayName}:</strong> {pt ? `${pt.pct}% (${pt.met}/9)` : '0%'}
+                    <strong>{item.founder.displayName}:</strong> {pt ? `${pt.pct}% (${pt.met}/${CORE_HABITS_META.length})` : '0%'}
                   </span>
                 );
               })}

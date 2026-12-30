@@ -51,16 +51,18 @@ describe('Gemini v3 parity scoring and analytics', () => {
       waterL: 3,
       nutritionDone: true,
       gymDone: true,
+      coldShowerDone: true,
       sleepHours: 6,
       readingPages: 10,
       collegeMin: 60,
       extraMin: 180,
+      languageMin: 15,
       meditationMin: 10,
       phoneLogged: true,
       phoneMin: 45,
     };
     const ev = evaluateDay(perfect);
-    expect(ev).toEqual({ metCount: 9, totalCore: 9, corePct: 100, volumeScore: 9 });
+    expect(ev).toEqual({ metCount: 11, totalCore: 11, corePct: 100, volumeScore: 11 });
   });
 
   it('computes calcDeltaPct and formatMinsToHm accurately', () => {

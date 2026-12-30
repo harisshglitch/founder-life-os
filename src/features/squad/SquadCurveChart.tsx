@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
+import { CORE_HABITS_META } from '../../lib/constants';
 import { formatShortDay } from '../../lib/dates';
 import type { FounderCurveSeries, SquadComparisonRange } from '../../lib/scoring';
 
@@ -337,7 +338,7 @@ export function SquadCurveChart({ dates, days, onChangeDays, series }: SquadCurv
               <span key={s.userId} className="inline-flex items-center gap-1.5 tabular-nums">
                 <span className="w-2 h-2 rounded-full" style={{ background: s.color }} />
                 <strong>{s.displayName}:</strong>{' '}
-                {pt ? `${pt.corePct}% (${pt.metCount}/9 · ${pt.volumeScore} pts)` : '0%'}
+                {pt ? `${pt.corePct}% (${pt.metCount}/${CORE_HABITS_META.length} · ${pt.volumeScore} pts)` : '0%'}
               </span>
             );
           })}

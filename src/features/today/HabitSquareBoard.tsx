@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Flame } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
-import { HABIT_COLORS, THRESHOLDS } from '../../lib/constants';
+import { CORE_HABITS_META, HABIT_COLORS, STRONG_DAY_MIN_MET, THRESHOLDS } from '../../lib/constants';
 import {
   formatHumanDate,
   getLastNDates,
@@ -24,17 +24,16 @@ export type SquareBoardFocus = 'all' | CoreHabitId;
 /** Canonical habit palette (single source of truth lives in lib/constants). */
 export const HABIT_COLOR_MAP: Record<CoreHabitId, string> = HABIT_COLORS;
 
-/** A day counts toward the "All 9" streak once at least 7 of 9 core habits are met (matches Week strip & Squad). */
-const ALL_STREAK_MIN_MET = 7;
-
 const HABIT_PILLS: Array<{ id: SquareBoardFocus; label: string; color: string }> = [
-  { id: 'all', label: 'All 9', color: 'var(--accent)' },
+  { id: 'all', label: `All ${CORE_HABITS_META.length}`, color: 'var(--accent)' },
   { id: 'water', label: 'Water', color: HABIT_COLOR_MAP.water },
   { id: 'gym', label: 'Fitness', color: HABIT_COLOR_MAP.gym },
+  { id: 'coldShower', label: 'Cold Shower', color: HABIT_COLOR_MAP.coldShower },
   { id: 'nutrition', label: 'Nutrition', color: HABIT_COLOR_MAP.nutrition },
   { id: 'sleep', label: 'Sleep', color: HABIT_COLOR_MAP.sleep },
   { id: 'college', label: 'College', color: HABIT_COLOR_MAP.college },
   { id: 'extra', label: 'Extra', color: HABIT_COLOR_MAP.extra },
+  { id: 'language', label: 'Language', color: HABIT_COLOR_MAP.language },
   { id: 'reading', label: 'Reading', color: HABIT_COLOR_MAP.reading },
   { id: 'meditation', label: 'Meditate', color: HABIT_COLOR_MAP.meditation },
   { id: 'phone', label: 'Phone', color: HABIT_COLOR_MAP.phone },
@@ -63,6 +62,8 @@ function describeDayValue(log: DailyLog, focus: SquareBoardFocus): string {
       return `${log.waterL} / 3.0 L`;
     case 'gym':
       return log.gymDone ? `Done${log.gymSplit ? ` (${log.gymSplit})` : ''}` : 'Not done';
+    case 'coldShower':
+      return log.coldShowerDone ? 'Done' : 'Not done';
     case 'nutrition':
       return log.nutritionDone ? 'Done' : 'Not done';
     case 'sleep':
@@ -71,6 +72,8 @@ function describeDayValue(log: DailyLog, focus: SquareBoardFocus): string {
       return `${formatMinsToHm(log.collegeMin)} / 1h`;
     case 'extra':
       return `${formatMinsToHm(log.extraMin)} / 3h`;
+    case 'language':
+      return `${formatMinsToHm(log.languageMin || 0)} / 15m`;
     case 'reading':
       return `${log.readingPages} / 10 pg`;
     case 'meditation':
@@ -145,7 +148,7 @@ export function HabitSquareBoard({
     const isMetForFocus = (dStr: string) => {
       const dayLog = getDayLogSafe(logsByDate, dStr);
       return focus === 'all'
-        ? evaluateDay(dayLog).metCount >= ALL_STREAK_MIN_MET
+        ? evaluateDay(dayLog).metCount >= STRONG_DAY_MIN_MET
         : isCoreHabitMet(dayLog, focus);
     };
 
@@ -179,7 +182,7 @@ export function HabitSquareBoard({
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-editorial text-xl font-semibold leading-tight">
-            {focus === 'all' ? 'Habit squares · All 9' : `${activeMeta.label} · Squares`}
+            {focus === 'all' ? `Habit squares · All ${CORE_HABITS_META.length}` : `${activeMeta.label} · Squares`}
           </h2>
           <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
             {pct30d}% last 30 days · Tap any box to inspect that day

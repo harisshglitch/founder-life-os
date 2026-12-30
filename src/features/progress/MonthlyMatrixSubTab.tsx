@@ -51,6 +51,8 @@ export function MonthlyMatrixSubTab({
           return { ...log, nutritionDone: !met };
         case 'gym':
           return { ...log, gymDone: !met };
+        case 'coldShower':
+          return { ...log, coldShowerDone: !met };
         case 'sleep':
           return { ...log, sleepHours: met ? 0 : THRESHOLDS.sleepHours };
         case 'reading':
@@ -59,6 +61,8 @@ export function MonthlyMatrixSubTab({
           return { ...log, collegeMin: met ? 0 : THRESHOLDS.collegeMin };
         case 'extra':
           return { ...log, extraMin: met ? 0 : THRESHOLDS.extraMin };
+        case 'language':
+          return { ...log, languageMin: met ? 0 : THRESHOLDS.languageMin };
         case 'meditation':
           return { ...log, meditationMin: met ? 0 : THRESHOLDS.meditationMin };
         case 'phone':

@@ -8,6 +8,7 @@ interface SurfaceCardProps {
   tileIndex?: number;
   bento?: boolean;
   tilt3d?: boolean;
+  'data-testid'?: string;
 }
 
 export function SurfaceCard({
@@ -17,6 +18,7 @@ export function SurfaceCard({
   tileIndex,
   bento = false,
   tilt3d = false,
+  'data-testid': testId,
 }: SurfaceCardProps) {
   const enable3d = tilt3d || bento;
 
@@ -40,6 +42,7 @@ export function SurfaceCard({
 
   return (
     <article
+      data-testid={testId}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       data-met={met !== undefined ? String(met) : undefined}

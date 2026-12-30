@@ -13,6 +13,7 @@ interface WaterGlassCardProps {
   onSelectHabit?: () => void;
   onToggleAdjust?: () => void;
   adjustOpen?: boolean;
+  neverMissTwice?: boolean;
   weekStripSlot?: ReactNode;
 }
 
@@ -25,6 +26,7 @@ export function WaterGlassCard({
   onSelectHabit,
   onToggleAdjust,
   adjustOpen = false,
+  neverMissTwice = false,
   weekStripSlot,
 }: WaterGlassCardProps) {
   const safeL = Math.max(0, Number(waterL) || 0);
@@ -61,7 +63,7 @@ export function WaterGlassCard({
 
   const handlePour = () => {
     triggerPourAnim();
-    onChange(Number((safeL + 0.5).toFixed(1)));
+    onChange(Math.min(99.5, Number((safeL + 0.5).toFixed(1))));
   };
 
   const handleSubtract = () => {
@@ -320,7 +322,21 @@ export function WaterGlassCard({
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="font-editorial text-xl font-semibold leading-tight">Drink water</h2>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h2 className="font-editorial text-xl font-semibold leading-tight">Drink water</h2>
+                  {neverMissTwice && !met && (
+                    <span
+                      title="Missed yesterday — don't miss twice"
+                      className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                      style={{
+                        background: 'color-mix(in srgb, var(--warning) 16%, transparent)',
+                        color: 'var(--warning)',
+                      }}
+                    >
+                      2nd day
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
                   {safeL} {unitLabel} / 3.0 L · Min 3.0 L
                 </p>

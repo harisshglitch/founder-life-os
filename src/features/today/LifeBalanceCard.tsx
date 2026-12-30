@@ -19,6 +19,7 @@ export function LifeBalanceCard({ selectedDate, logsByDate }: LifeBalanceCardPro
     const bodyMet =
       Number(isCoreHabitMet(todayLog, 'water')) +
       Number(isCoreHabitMet(todayLog, 'gym')) +
+      Number(isCoreHabitMet(todayLog, 'coldShower')) +
       Number(isCoreHabitMet(todayLog, 'nutrition')) +
       Number(isCoreHabitMet(todayLog, 'sleep'));
     const mindMet =
@@ -27,15 +28,17 @@ export function LifeBalanceCard({ selectedDate, logsByDate }: LifeBalanceCardPro
     const studyMet =
       Number(isCoreHabitMet(todayLog, 'college')) +
       Number(isCoreHabitMet(todayLog, 'reading'));
-    const growthMet = Number(isCoreHabitMet(todayLog, 'extra'));
+    const growthMet =
+      Number(isCoreHabitMet(todayLog, 'extra')) +
+      Number(isCoreHabitMet(todayLog, 'language'));
 
     const list = [
-      { label: 'Body', met: bodyMet, total: 4, color: '#4cb882' },
+      { label: 'Body', met: bodyMet, total: 5, color: '#4cb882' },
       { label: 'Mind', met: mindMet, total: 2, color: '#947ee6' },
       { label: 'Study', met: studyMet, total: 2, color: '#48a0d4' },
-      { label: 'Growth', met: growthMet, total: 1, color: '#e5a43c' },
+      { label: 'Growth', met: growthMet, total: 2, color: '#e5a43c' },
     ].map((p) => ({ ...p, pct: Math.round((p.met / p.total) * 100) }));
-    // Overall ring uses the exact same 9-habit percentage shown everywhere else on Today.
+    // Overall ring uses the exact same core habit percentage shown everywhere else on Today.
     const overall = evaluateDay(todayLog).corePct;
     return { list, overall };
   }, [todayLog]);
@@ -46,7 +49,7 @@ export function LifeBalanceCard({ selectedDate, logsByDate }: LifeBalanceCardPro
         <div>
           <h3 className="font-editorial text-lg font-semibold leading-tight">Life balance</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            Body 4 · Mind 2 · Study 2 · Growth 1 habits
+            Body 5 · Mind 2 · Study 2 · Growth 2 habits
           </p>
         </div>
         <ProgressRing pct={pillars.overall} size={52} stroke={5} />

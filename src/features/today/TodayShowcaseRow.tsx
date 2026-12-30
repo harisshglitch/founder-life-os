@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { BookMarked } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
-import { BOOK_SPINES } from '../../lib/constants';
+import { BOOK_SPINES, CORE_HABITS_META } from '../../lib/constants';
 import { getLastNDates } from '../../lib/dates';
 import { evaluateDay, getDayLogSafe } from '../../lib/scoring';
 import type { Book, DailyLog } from '../../types/domain';
@@ -66,7 +66,7 @@ export function TodayShowcaseRow({
                 <button
                   key={cell.dateStr}
                   type="button"
-                  title={`${cell.dateStr}: ${cell.met}/9 habits (${cell.pct}%)`}
+                  title={`${cell.dateStr}: ${cell.met}/${CORE_HABITS_META.length} habits (${cell.pct}%)`}
                   aria-label={`Jump to ${cell.dateStr} (${cell.pct}%)`}
                   onClick={() => onSelectDate(cell.dateStr)}
                   className="tactile-btn aspect-square rounded-md"

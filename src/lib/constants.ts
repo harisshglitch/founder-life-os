@@ -2,6 +2,7 @@ import type {
   CalendarCategory,
   CoreHabitId,
   DailyLog,
+  SlipReasonId,
   ThemeId,
 } from '../types/domain';
 
@@ -11,18 +12,27 @@ export const THRESHOLDS = {
   readingPages: 10,
   collegeMin: 60,
   extraMin: 180,
+  languageMin: 15,
   meditationMin: 10,
   phoneMaxMin: 60,
 } as const;
+
+/** A day counts as a "strong day" for streaks once at least 8 of 11 core habits (73%) are met. */
+export const STRONG_DAY_MIN_MET = 8;
+
+/** Minimum active logged days before showing cross-habit pattern correlations (prevents small-sample noise). */
+export const CORRELATION_MIN_ACTIVE_DAYS = 14;
 
 export const HABIT_COLORS: Record<CoreHabitId, string> = {
   water: '#3698dc',
   nutrition: '#2fb87a',
   gym: '#e86a38',
+  coldShower: '#1497b8',
   sleep: '#8563e6',
   reading: '#e08b32',
   college: '#26a69a',
   extra: '#df9d2e',
+  language: '#d95fa8',
   meditation: '#b05ce6',
   phone: '#df5673',
 };
@@ -40,12 +50,23 @@ export const CORE_HABITS_META: readonly CoreHabitMeta[] = [
   { id: 'water', label: 'Water Intake', short: 'Water', rule: 'Min 3.0 L', unit: 'L', color: HABIT_COLORS.water },
   { id: 'nutrition', label: 'Proper Nutrition', short: 'Nutrition', rule: 'Done / Not Done', unit: '', color: HABIT_COLORS.nutrition },
   { id: 'gym', label: 'Daily Fitness', short: 'Fitness', rule: 'Done / Not Done', unit: '', color: HABIT_COLORS.gym },
+  { id: 'coldShower', label: 'Cold Shower', short: 'Cold Shower', rule: 'Done / Not Done', unit: '', color: HABIT_COLORS.coldShower },
   { id: 'sleep', label: 'Sleep', short: 'Sleep', rule: 'Min 6.0 h', unit: 'h', color: HABIT_COLORS.sleep },
   { id: 'reading', label: 'Reading Books', short: 'Reading', rule: 'Min 10 pg', unit: 'pg', color: HABIT_COLORS.reading },
   { id: 'college', label: 'College Study', short: 'College', rule: 'Min 1h (60m)', unit: 'm', color: HABIT_COLORS.college },
   { id: 'extra', label: 'Extra Learning', short: 'Extra', rule: 'Min 3h (180m)', unit: 'm', color: HABIT_COLORS.extra },
+  { id: 'language', label: 'New Language', short: 'Language', rule: 'Min 15m', unit: 'm', color: HABIT_COLORS.language },
   { id: 'meditation', label: 'Meditation', short: 'Meditate', rule: 'Min 10m', unit: 'm', color: HABIT_COLORS.meditation },
   { id: 'phone', label: 'Phone Usage', short: 'Phone ≤1h', rule: 'Max 1h (60m)', unit: 'm', color: HABIT_COLORS.phone },
+] as const;
+
+export const SLIP_REASONS: readonly { id: Exclude<SlipReasonId, ''>; label: string }[] = [
+  { id: 'college_load', label: 'College load' },
+  { id: 'low_sleep', label: 'Low sleep' },
+  { id: 'phone', label: 'Phone' },
+  { id: 'low_energy', label: 'Low energy' },
+  { id: 'over_scoped', label: 'Over-scoped' },
+  { id: 'external', label: 'Travel / Sick' },
 ] as const;
 
 export const GYM_SPLITS = [
@@ -156,6 +177,7 @@ export function createBlankDayLog(logDate: string): DailyLog {
     gymDone: false,
     gymSplit: '',
     gymNote: '',
+    coldShowerDone: false,
     sleepHours: 0,
     readingPages: 0,
     collegeMin: 0,
@@ -163,12 +185,15 @@ export function createBlankDayLog(logDate: string): DailyLog {
     extraMin: 0,
     extraSkillId: null,
     extraNote: '',
+    languageMin: 0,
+    languageNote: '',
     meditationMin: 0,
     phoneMin: 0,
     phoneLogged: false,
     dayRating: 0,
     energyLevel: 0,
     mood: '',
+    slipReason: '',
     dayNote: '',
     tasks: [],
     customHabitValues: {},

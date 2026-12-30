@@ -2,15 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { CORE_HABITS_META, THRESHOLDS, createBlankDayLog } from '../constants';
 
 describe('domain constants', () => {
-  it('defines all 9 core habits in canonical Gemini v3 order', () => {
+  it('defines all 11 core habits in canonical order including Cold Shower and New Language', () => {
     expect(CORE_HABITS_META.map((h) => h.id)).toEqual([
       'water',
       'nutrition',
       'gym',
+      'coldShower',
       'sleep',
       'reading',
       'college',
       'extra',
+      'language',
       'meditation',
       'phone',
     ]);
@@ -23,6 +25,7 @@ describe('domain constants', () => {
       readingPages: 10,
       collegeMin: 60,
       extraMin: 180,
+      languageMin: 15,
       meditationMin: 10,
       phoneMaxMin: 60,
     });

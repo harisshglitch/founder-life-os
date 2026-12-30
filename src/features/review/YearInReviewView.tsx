@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Play, Sparkles } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { MONTH_NAMES } from '../../lib/constants';
+import { CORE_HABITS_META, MONTH_NAMES, STRONG_DAY_MIN_MET } from '../../lib/constants';
 import { getSelectableYears } from '../../lib/dates';
 import { computeYearInReview } from '../../lib/scoring';
 
@@ -23,19 +23,19 @@ export function YearInReviewView() {
       kicker: `${activeProfile.displayName}'s ${year}`,
       title: 'You showed up for yourself.',
       value: `${stats.activeDays} days`,
-      detail: `Active days logged · Best strong streak (≥7/9): ${stats.strongDayStreak} days · Avg core score ${stats.avgCorePct}%`,
+      detail: `Active days logged · Best strong streak (≥${STRONG_DAY_MIN_MET}/${CORE_HABITS_META.length}): ${stats.strongDayStreak} days · Avg core score ${stats.avgCorePct}%`,
     },
     {
       kicker: 'Body & Recovery',
       title: 'Fuel, movement, and rest.',
       value: `${stats.gymSessions} fitness sessions`,
-      detail: `${stats.totalWaterL} L water · ${stats.nutritionDays} clean nutrition days · ${stats.avgSleepHours}h average sleep`,
+      detail: `${stats.coldShowerDays} cold showers · ${stats.totalWaterL} L water · ${stats.nutritionDays} clean nutrition days · ${stats.avgSleepHours}h average sleep`,
     },
     {
       kicker: 'Founder Output',
       title: 'Compounding hours and mastery.',
       value: `${stats.totalExtraHours}h extra`,
-      detail: `${stats.totalCollegeHours}h college study · ${stats.skillsMastered} skills mastered · ${stats.totalPagesRead} pages (${stats.booksFinished} books finished)`,
+      detail: `${stats.totalCollegeHours}h college · ${Number((stats.totalLanguageMin / 60).toFixed(1))}h new language · ${stats.skillsMastered} skills mastered · ${stats.totalPagesRead} pages (${stats.booksFinished} books)`,
     },
     {
       kicker: 'Mind & Milestones',
