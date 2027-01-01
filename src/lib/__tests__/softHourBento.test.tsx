@@ -2,7 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { AppShell } from '../../components/AppShell';
 import { WorkspaceProvider, createEmptyDataset, useWorkspace } from '../../context/WorkspaceContext';
+import { GoalsView } from '../../features/goals/GoalsView';
+import { LibrarySkillsView } from '../../features/library/LibrarySkillsView';
+import { ProgressView } from '../../features/progress/ProgressView';
 import { TodayView } from '../../features/today/TodayView';
+import { resolveWorldImageFile } from '../constants';
 import { resolveSkyPhase, shiftDateStr, todayDateStr } from '../dates';
 import { profileToRow, rowToProfile } from '../dbMappers';
 
@@ -105,7 +109,16 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     expect(gymCard.getAttribute('data-met')).toBe('true');
   });
 
-  it('opens a book in the 3D hinged modal from the wooden bookshelf and syncs +5 pages directly to Reading', () => {
+  it('resolves dedicated sky paintings for Fuji across all 4 sky phases', () => {
+    expect(resolveWorldImageFile('fuji', 'sunrise')).toBe('worlds/fuji_sunrise.webp');
+    expect(resolveWorldImageFile('fuji', 'daytime')).toBe('worlds/fuji_daytime.webp');
+    expect(resolveWorldImageFile('fuji', 'sunset')).toBe('worlds/fuji_sunset.webp');
+    expect(resolveWorldImageFile('fuji', 'night')).toBe('worlds/fuji.webp');
+    expect(resolveWorldImageFile('night_sky', 'daytime')).toBe('worlds/night_sky.webp');
+    expect(resolveWorldImageFile('koi', 'night')).toBe('worlds/koi.webp');
+  });
+
+  it('opens a book in the 3D hinged modal from LibrarySkillsView wooden bookshelf and syncs +5 pages directly to Reading', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     me.books = [
       {
@@ -133,11 +146,7 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
 
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
-        <TodayView
-          onOpenCheckIn={vi.fn()}
-          onOpenSkills={vi.fn()}
-          onOpenLibrary={vi.fn()}
-        />
+        <LibrarySkillsView />
         <ReadingProbe />
       </WorkspaceProvider>
     );
@@ -153,7 +162,7 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     expect(screen.queryByTestId('book-3d-modal')).not.toBeInTheDocument();
   });
 
-  it('renders 280 squares in Consistency 40-week heatmap, keeps today active, and persists inline Countdown edits', () => {
+  it('renders 280-square 40-week Consistency, Life balance, and 98-square HabitSquareBoard inside ProgressView, and editable CountdownCard inside GoalsView', () => {
     const today = todayDateStr();
     const past = shiftDateStr(today, -14);
     const me = createEmptyDataset('u1', 'Harissh');
@@ -167,19 +176,19 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
       );
     }
 
-    render(
+    const { unmount } = render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
-        <TodayView
-          onOpenCheckIn={vi.fn()}
-          onOpenSkills={vi.fn()}
-          onOpenLibrary={vi.fn()}
-        />
-        <CountdownProbe />
+        <ProgressView />
       </WorkspaceProvider>
     );
 
+    expect(screen.getByRole('heading', { name: /Life balance/i })).toBeInTheDocument();
+
     const grid40 = screen.getByTestId('consistency-40w-grid');
     expect(grid40.querySelectorAll('[data-c40-date]')).toHaveLength(280);
+
+    const squareBoard = screen.getByTestId('habit-square-board-grid');
+    expect(squareBoard.querySelectorAll('[data-square-date]')).toHaveLength(98);
 
     // Selecting a past square keeps real today clickable (not marked future)
     const pastSq = grid40.querySelector(`[data-c40-date="${past}"]`) as HTMLElement;
@@ -189,7 +198,16 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     expect(todaySq).not.toBeNull();
     expect(todaySq.getAttribute('data-future')).toBeNull();
 
-    // Edit pinned milestone countdown inline
+    unmount();
+
+    render(
+      <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
+        <GoalsView />
+        <CountdownProbe />
+      </WorkspaceProvider>
+    );
+
+    // Edit pinned milestone countdown inline inside GoalsView
     fireEvent.click(screen.getByRole('button', { name: /Edit countdown milestone/i }));
     fireEvent.change(screen.getByLabelText(/Milestone title/i), { target: { value: 'Series A Demo' } });
     fireEvent.change(screen.getByLabelText(/Milestone target date/i), { target: { value: '2027-09-15' } });

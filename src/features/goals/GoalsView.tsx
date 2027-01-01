@@ -7,12 +7,15 @@ import { playChime } from '../../lib/audio';
 import { makeUuid } from '../../lib/backup';
 import { getSelectableYears, todayDateStr } from '../../lib/dates';
 import type { BucketListItem } from '../../types/domain';
+import { CountdownCard } from '../today/CountdownCard';
 
 export function GoalsView() {
   const {
     activeData,
+    activeProfile,
     myProfile,
     isReadOnly,
+    updateProfile,
     upsertGoal,
     deleteGoal,
     upsertBucketItem,
@@ -80,33 +83,46 @@ export function GoalsView() {
 
   return (
     <div className="space-y-6">
-      {/* Goals Hero with Floating 3D Ascending Glass Bars (00:21) */}
-      <section className="surface-card rounded-[26px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
-            Where You&apos;re Headed
-          </p>
-          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">
-            Goals &amp; {yy} Things for {year}
-          </h1>
-          <div className="pt-1">
-            <select
-              aria-label="Goals year"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="px-3.5 py-1.5 rounded-xl border text-xs font-bold outline-none"
-              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-            >
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
+      {/* Goals Hero + Pinned SoftHour Countdown Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <section className="lg:col-span-8 surface-card rounded-[26px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
+              Where You&apos;re Headed
+            </p>
+            <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">
+              Goals &amp; {yy} Things for {year}
+            </h1>
+            <div className="pt-1">
+              <select
+                aria-label="Goals year"
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value))}
+                className="px-3.5 py-1.5 rounded-xl border text-xs font-bold outline-none"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              >
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+          <HeroGlassSculpture variant="bars" />
+        </section>
+
+        <div className="lg:col-span-4">
+          <CountdownCard
+            title={activeProfile.countdownTitle}
+            targetDate={activeProfile.countdownDate}
+            disabled={isReadOnly}
+            onSave={(countdownTitle, countdownDate) =>
+              updateProfile({ countdownTitle, countdownDate })
+            }
+          />
         </div>
-        <HeroGlassSculpture variant="bars" />
-      </section>
+      </div>
 
       {/* Quarter Filter & Add Form */}
       <div className="flex flex-wrap items-center justify-between gap-2">

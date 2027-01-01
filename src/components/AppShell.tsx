@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { copyTextReliably, playChime } from '../lib/audio';
-import { THEMES_META, WORLD_SCENES_META } from '../lib/constants';
+import { resolveWorldImageFile, THEMES_META } from '../lib/constants';
 import { resolveSkyPhase } from '../lib/dates';
 import { buildSquadInviteUrl } from '../lib/inviteLinks';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
@@ -682,16 +682,11 @@ export function AppShell({
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               <img
-                src={`${import.meta.env.BASE_URL}${WORLD_SCENES_META.find((w) => w.id === worldScene)?.imageFile ?? 'worlds/fuji.webp'}`}
+                src={`${import.meta.env.BASE_URL}${resolveWorldImageFile(worldScene, resolvedSky)}`}
                 alt=""
-                className="w-full h-full object-cover object-center opacity-75"
+                className="w-full h-full object-cover opacity-80"
                 style={{
-                  filter:
-                    resolvedSky === 'night'
-                      ? 'brightness(0.75) saturate(1.08)'
-                      : resolvedSky === 'sunset'
-                        ? 'brightness(0.9) saturate(1.18)'
-                        : 'brightness(1.05)',
+                  objectPosition: worldScene === 'fuji' ? '50% 34%' : '50% 50%',
                 }}
               />
               <div

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowRight, BookOpen, Check, Minus, Plus, X } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { BOOK_SPINES } from '../../lib/constants';
@@ -8,6 +9,7 @@ interface Bookshelf3DCardProps {
   books: Book[];
   selectedDate: string;
   disabled: boolean;
+  embedded?: boolean;
   onAdjustPages: (bookId: string, delta: number, dateStr: string) => void;
   onOpenLibrary: () => void;
 }
@@ -16,25 +18,16 @@ export function Bookshelf3DCard({
   books,
   selectedDate,
   disabled,
+  embedded = false,
   onAdjustPages,
   onOpenLibrary,
 }: Bookshelf3DCardProps) {
   const [openBookId, setOpenBookId] = useState<string | null>(null);
-  const [coverSwungOpen, setCoverSwungOpen] = useState(false);
 
   const activeBook = useMemo(
     () => books.find((b) => b.id === openBookId) ?? null,
     [books, openBookId]
   );
-
-  useEffect(() => {
-    if (!openBookId) {
-      setCoverSwungOpen(false);
-      return;
-    }
-    const raf = window.requestAnimationFrame(() => setCoverSwungOpen(true));
-    return () => window.cancelAnimationFrame(raf);
-  }, [openBookId]);
 
   useEffect(() => {
     if (!openBookId) return;
@@ -63,23 +56,28 @@ export function Bookshelf3DCard({
       <SurfaceCard className="p-5 rounded-[24px] flex flex-col justify-between gap-3 h-full">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-editorial text-xl leading-tight">Library</h2>
+            <h2 className="font-editorial text-xl leading-tight">
+              {embedded ? 'Wooden Bookshelf' : 'Library'}
+            </h2>
             <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              {finishedBooks.length} finished · {readingBooks.length} reading · Tap any book to open
+              {finishedBooks.length} finished · {readingBooks.length} reading · Tap any book to open in 3D
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenLibrary}
-            className="tactile-btn text-xs font-semibold inline-flex items-center gap-1 hover:underline shrink-0"
-            style={{ color: 'var(--accent)' }}
-          >
-            Open shelf <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              className="tactile-btn text-xs font-semibold inline-flex items-center gap-1 hover:underline shrink-0"
+              style={{ color: 'var(--accent)' }}
+            >
+              Open shelf <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Exact SoftHour Warm Walnut 2-Tier Bookcase */}
         <div
+          data-testid="wooden-bookshelf"
           className="rounded-[20px] p-3.5 sm:p-4 space-y-3 border overflow-hidden"
           style={{
             background: 'radial-gradient(ellipse at 50% 24%, #82593a 0%, #583924 54%, #372215 100%)',
@@ -95,17 +93,21 @@ export function Bookshelf3DCard({
                   <div className="flex items-center gap-2.5">
                     <BookOpen className="w-5 h-5 text-[#e6c496] shrink-0" />
                     <p className="text-xs leading-relaxed text-[#f2e2ce]/90">
-                      Keep the book where you can see it. Add a book to track pages right from Today.
+                      {embedded
+                        ? 'Add a book above (e.g. Atomic Habits or Deep Work) to place it on your walnut shelf.'
+                        : 'Keep the book where you can see it. Add a book to track pages right from your shelf.'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onOpenLibrary}
-                    className="tactile-btn px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0"
-                    style={{ background: '#e6c496', color: '#291912' }}
-                  >
-                    + Add book
-                  </button>
+                  {!embedded && (
+                    <button
+                      type="button"
+                      onClick={onOpenLibrary}
+                      className="tactile-btn px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0"
+                      style={{ background: '#e6c496', color: '#291912' }}
+                    >
+                      + Add book
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>
@@ -328,148 +330,158 @@ export function Bookshelf3DCard({
         </div>
       </SurfaceCard>
 
-      {/* SoftHour 3D Hinged Opening Book Modal */}
+      {/* SoftHour 3D Hinged Opening Book Modal with Framer Motion Spring Cover */}
       {activeBook && (
-        <div
+        <motion.div
+          key={`book-modal-${activeBook.id}`}
           role="dialog"
           aria-modal="true"
           aria-label={`Reading ${activeBook.title}`}
           data-testid="book-3d-modal"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
           onClick={() => setOpenBookId(null)}
         >
-          <div
-            className="w-full max-w-lg rounded-[26px] border p-5 sm:p-6 space-y-5"
-            style={{
-              background: 'var(--bg-surface)',
-              borderColor: 'var(--border-strong)',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.55)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
-                  Now Reading · Syncs to Today&apos;s Reading
-                </p>
-                <h3 className="font-editorial text-2xl leading-tight mt-0.5">{activeBook.title}</h3>
-                {activeBook.author && (
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {activeBook.author}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="w-full max-w-lg rounded-[26px] border p-5 sm:p-6 space-y-5"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                boxShadow: '0 24px 60px rgba(0,0,0,0.55)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+                    Now Reading · Syncs to Today&apos;s Reading
                   </p>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label="Close book modal"
-                onClick={() => setOpenBookId(null)}
-                className="tactile-btn p-1.5 rounded-full"
-                style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* 3D Hinged Book Spread */}
-            <div className="book-3d-stage flex justify-center py-2">
-              <div className="relative w-[240px] sm:w-[270px] h-[184px]">
-                <div
-                  className="absolute inset-0 rounded-r-2xl rounded-l-sm p-4 flex flex-col justify-between border"
-                  style={{
-                    background: 'linear-gradient(90deg, #e7dcc8 0%, #faf4e8 14%, #fdf9f1 100%)',
-                    borderColor: 'rgba(120, 92, 62, 0.25)',
-                    color: '#2b2119',
-                    boxShadow: '0 14px 32px rgba(0,0,0,0.28)',
-                  }}
+                  <h3 className="font-editorial text-2xl leading-tight mt-0.5">{activeBook.title}</h3>
+                  {activeBook.author && (
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      {activeBook.author}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close book modal"
+                  onClick={() => setOpenBookId(null)}
+                  className="tactile-btn p-1.5 rounded-full"
+                  style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
                 >
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#8a6d4b]">
-                      Current bookmark
-                    </p>
-                    <p className="font-editorial text-2xl tabular-nums">
-                      Page {activeBook.currentPages}{' '}
-                      <span className="text-sm font-sans text-[#7a6450]">
-                        of {activeBook.totalPages}
-                      </span>
-                    </p>
-                  </div>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-                  <div className="space-y-2">
-                    <input
-                      type="range"
-                      aria-label="Book current page slider"
-                      min={0}
-                      max={Math.max(1, activeBook.totalPages)}
-                      disabled={disabled}
-                      value={activeBook.currentPages}
-                      onChange={(e) => {
-                        const target = Number(e.target.value);
-                        const delta = target - activeBook.currentPages;
-                        if (delta !== 0) onAdjustPages(activeBook.id, delta, selectedDate);
-                      }}
-                      className="w-full accent-[#8a5d3b]"
-                    />
-                    <div className="flex items-center justify-between text-[10px] font-semibold text-[#7a6450] tabular-nums">
-                      <span>
-                        {activeBook.totalPages > 0
-                          ? `${Math.min(100, Math.round((activeBook.currentPages / activeBook.totalPages) * 100))}% complete`
-                          : '0%'}
-                      </span>
-                      <span>
-                        {Math.max(0, activeBook.totalPages - activeBook.currentPages)} pages left
-                      </span>
+              {/* 3D Hinged Book Spread */}
+              <div className="flex justify-center py-2" style={{ perspective: '1100px' }}>
+                <div className="relative w-[240px] sm:w-[270px] h-[184px]" style={{ transformStyle: 'preserve-3d' }}>
+                  <div
+                    className="absolute inset-0 rounded-r-2xl rounded-l-sm p-4 flex flex-col justify-between border"
+                    style={{
+                      background: 'linear-gradient(90deg, #e7dcc8 0%, #faf4e8 14%, #fdf9f1 100%)',
+                      borderColor: 'rgba(120, 92, 62, 0.25)',
+                      color: '#2b2119',
+                      boxShadow: '0 14px 32px rgba(0,0,0,0.28)',
+                    }}
+                  >
+                    <div className="space-y-1">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#8a6d4b]">
+                        Current bookmark
+                      </p>
+                      <p className="font-editorial text-2xl tabular-nums">
+                        Page {activeBook.currentPages}{' '}
+                        <span className="text-sm font-sans text-[#7a6450]">
+                          of {activeBook.totalPages}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <input
+                        type="range"
+                        aria-label="Book current page slider"
+                        min={0}
+                        max={Math.max(1, activeBook.totalPages)}
+                        disabled={disabled}
+                        value={activeBook.currentPages}
+                        onChange={(e) => {
+                          const target = Number(e.target.value);
+                          const delta = target - activeBook.currentPages;
+                          if (delta !== 0) onAdjustPages(activeBook.id, delta, selectedDate);
+                        }}
+                        className="w-full accent-[#8a5d3b]"
+                      />
+                      <div className="flex items-center justify-between text-[10px] font-semibold text-[#7a6450] tabular-nums">
+                        <span>
+                          {activeBook.totalPages > 0
+                            ? `${Math.min(100, Math.round((activeBook.currentPages / activeBook.totalPages) * 100))}% complete`
+                            : '0%'}
+                        </span>
+                        <span>
+                          {Math.max(0, activeBook.totalPages - activeBook.currentPages)} pages left
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div
-                  data-open={String(coverSwungOpen)}
-                  className="book-3d-cover pointer-events-none absolute inset-0 rounded-r-2xl rounded-l-sm p-4 flex flex-col justify-between"
-                  style={{
-                    background: BOOK_SPINES[activeBook.spineIdx % BOOK_SPINES.length].bg,
-                    color: BOOK_SPINES[activeBook.spineIdx % BOOK_SPINES.length].ink,
-                    backfaceVisibility: 'hidden',
-                    boxShadow: '6px 12px 24px rgba(0,0,0,0.45)',
-                  }}
-                >
-                  <p className="font-editorial text-lg leading-snug">{activeBook.title}</p>
-                  <p className="text-[11px] opacity-80">{activeBook.author || 'Founder Library'}</p>
+                  <motion.div
+                    initial={{ rotateY: 0 }}
+                    animate={{ rotateY: -152 }}
+                    transition={{ type: 'spring', stiffness: 120, damping: 18, delay: 0.06 }}
+                    className="pointer-events-none absolute inset-0 rounded-r-2xl rounded-l-sm p-4 flex flex-col justify-between"
+                    style={{
+                      transformOrigin: 'left center',
+                      background: BOOK_SPINES[activeBook.spineIdx % BOOK_SPINES.length].bg,
+                      color: BOOK_SPINES[activeBook.spineIdx % BOOK_SPINES.length].ink,
+                      backfaceVisibility: 'hidden',
+                      boxShadow: '6px 12px 24px rgba(0,0,0,0.45)',
+                    }}
+                  >
+                    <p className="font-editorial text-lg leading-snug">{activeBook.title}</p>
+                    <p className="text-[11px] opacity-80">{activeBook.author || 'Founder Library'}</p>
+                  </motion.div>
                 </div>
               </div>
-            </div>
 
-            {!disabled && (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  disabled={activeBook.currentPages <= 0}
-                  onClick={() => onAdjustPages(activeBook.id, -5, selectedDate)}
-                  className="tactile-btn px-3 py-2 rounded-full text-xs font-semibold border inline-flex items-center gap-1 disabled:opacity-40"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <Minus className="w-3.5 h-3.5" /> 5 pg
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAdjustPages(activeBook.id, 5, selectedDate)}
-                  className="tactile-btn px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1"
-                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-                >
-                  <Plus className="w-3.5 h-3.5" /> 5 pages
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAdjustPages(activeBook.id, 10, selectedDate)}
-                  className="tactile-btn px-4 py-2 rounded-full text-xs font-semibold border inline-flex items-center gap-1"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <Plus className="w-3.5 h-3.5" /> 10 pages
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+              {!disabled && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={activeBook.currentPages <= 0}
+                    onClick={() => onAdjustPages(activeBook.id, -5, selectedDate)}
+                    className="tactile-btn px-3 py-2 rounded-full text-xs font-semibold border inline-flex items-center gap-1 disabled:opacity-40"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <Minus className="w-3.5 h-3.5" /> 5 pg
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAdjustPages(activeBook.id, 5, selectedDate)}
+                    className="tactile-btn px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1"
+                    style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" /> 5 pages
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAdjustPages(activeBook.id, 10, selectedDate)}
+                    className="tactile-btn px-4 py-2 rounded-full text-xs font-semibold border inline-flex items-center gap-1"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" /> 10 pages
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
     </>
   );
 }

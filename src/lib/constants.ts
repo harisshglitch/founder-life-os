@@ -194,6 +194,19 @@ export const WORLD_SCENES_META: readonly WorldSceneMeta[] = [
   },
 ] as const;
 
+export function resolveWorldImageFile(
+  world: 'fuji' | 'night_sky' | 'meadow' | 'koi' | 'aurora' | 'rain',
+  sky: 'sunrise' | 'daytime' | 'sunset' | 'night'
+): string {
+  if (world === 'fuji') {
+    if (sky === 'sunrise') return 'worlds/fuji_sunrise.webp';
+    if (sky === 'daytime') return 'worlds/fuji_daytime.webp';
+    if (sky === 'sunset') return 'worlds/fuji_sunset.webp';
+    return 'worlds/fuji.webp';
+  }
+  return WORLD_SCENES_META.find((w) => w.id === world)?.imageFile ?? 'worlds/fuji.webp';
+}
+
 export const THEMES_META: readonly ThemeMeta[] = [
   {
     id: 'meadow',

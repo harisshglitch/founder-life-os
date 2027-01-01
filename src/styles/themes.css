@@ -1500,22 +1500,21 @@ body {
   transition: background-color 0.55s ease, color 0.35s ease;
 }
 
-/* SoftHour Frosted Bento Habit Tile */
+/* SoftHour Frosted Bento Habit Tile (Framer Motion owns spring transform) */
 .softhour-habit-card {
   position: relative;
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   transition:
     background-color 0.35s ease,
     border-color 0.25s ease,
-    box-shadow 0.25s ease,
-    transform 0.22s var(--ease-smooth);
+    box-shadow 0.25s ease;
 }
 
 .softhour-habit-card:hover {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(20, 28, 42, 0.12);
 }
 
 .softhour-habit-card[data-met='true'] {

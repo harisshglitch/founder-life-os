@@ -146,7 +146,7 @@ export function DayTimelineCard({
 
       {/* SoftHour Painted Horizontal Sky Strip + Glowing "Now" Needle + Floating Block Pills */}
       <div
-        className="relative flex-1 rounded-2xl overflow-hidden border min-h-[172px] flex flex-col justify-between p-3.5"
+        className="relative flex-1 rounded-2xl overflow-hidden border min-h-[126px] flex flex-col justify-between p-3.5"
         style={{
           background: SKY_STRIP_BG[skyPhase],
           borderColor: 'var(--border-subtle)',
@@ -198,9 +198,11 @@ export function DayTimelineCard({
         {/* Positioned floating event pills */}
         <div className="relative z-10 flex flex-col gap-1.5 min-h-[72px] justify-center">
           {sorted.length === 0 ? (
-            <p className="text-[11px] font-medium text-white/80 text-center py-4 drop-shadow-sm">
-              Tap + to drop a deep-work, college, or workout block onto today&apos;s sky.
-            </p>
+            <div className="flex justify-center py-3">
+              <p className="inline-block px-3.5 py-1.5 rounded-full text-[11px] font-medium text-white bg-slate-900/35 backdrop-blur-sm border border-white/15 shadow-sm text-center">
+                Tap + to drop a deep-work, college, or workout block onto today&apos;s sky.
+              </p>
+            </div>
           ) : (
             sorted.slice(0, 4).map((b) => {
               const cat = CALENDAR_CATEGORIES[b.category];

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Flame,
   Globe,
@@ -9,7 +10,12 @@ import {
   Sunset,
   X,
 } from 'lucide-react';
-import { CORE_HABITS_META, THEMES_META, WORLD_SCENES_META } from '../lib/constants';
+import {
+  CORE_HABITS_META,
+  resolveWorldImageFile,
+  THEMES_META,
+  WORLD_SCENES_META,
+} from '../lib/constants';
 import { formatHumanDate, resolveSkyPhase } from '../lib/dates';
 import { isCoreHabitMet, type DayEvaluation, type DeltaResult } from '../lib/scoring';
 import { applyHeroParallax, resetHeroParallax } from '../lib/tilt3d';
@@ -110,46 +116,50 @@ interface Raindrop {
   alpha: number;
 }
 
-/** 11 aligned shoreline / sky / pond interactive bloom coordinates (percentage x, y) per world */
+/**
+ * 11 natural shoreline / sky / pond interactive bloom coordinates (percentage x, y) per world.
+ * For Fuji: 5 sakura trees stand naturally along the left grassy bank (5%..30%) and 6 along the
+ * right grassy bank (69%..95%), keeping the lake, Torii gate, and wooden bridge completely clear.
+ */
 const WORLD_BLOOM_SLOTS: Record<WorldSceneId, Array<{ x: number; y: number }>> = {
   fuji: [
-    { x: 7, y: 74 },
-    { x: 14, y: 78 },
-    { x: 21, y: 76 },
-    { x: 29, y: 80 },
-    { x: 36, y: 82 },
-    { x: 64, y: 82 },
-    { x: 71, y: 80 },
-    { x: 78, y: 76 },
-    { x: 85, y: 78 },
-    { x: 92, y: 74 },
-    { x: 50, y: 86 },
+    { x: 4.5, y: 69 },
+    { x: 9.5, y: 74 },
+    { x: 14.5, y: 68 },
+    { x: 19.5, y: 74 },
+    { x: 24, y: 71 },
+    { x: 75.5, y: 77 },
+    { x: 80, y: 83 },
+    { x: 84.5, y: 78 },
+    { x: 89, y: 84 },
+    { x: 92.5, y: 77 },
+    { x: 96, y: 83 },
   ],
   night_sky: [
-    { x: 12, y: 34 },
-    { x: 20, y: 24 },
-    { x: 28, y: 36 },
-    { x: 36, y: 22 },
-    { x: 44, y: 32 },
-    { x: 52, y: 20 },
-    { x: 60, y: 31 },
-    { x: 67, y: 22 },
-    { x: 84, y: 26 },
+    { x: 11, y: 34 },
+    { x: 19, y: 24 },
+    { x: 27, y: 36 },
+    { x: 35, y: 22 },
+    { x: 43, y: 32 },
+    { x: 51, y: 20 },
+    { x: 59, y: 32 },
+    { x: 66, y: 22 },
+    { x: 84, y: 27 },
     { x: 91, y: 35 },
-    { x: 48, y: 44 },
+    { x: 47, y: 45 },
   ],
   meadow: [
-    { x: 8, y: 83 },
-    { x: 16, y: 87 },
-    { x: 24, y: 84 },
-    { x: 32, y: 88 },
-    { x: 41, y: 86 },
+    { x: 8, y: 84 },
+    { x: 16, y: 88 },
+    { x: 24, y: 85 },
+    { x: 32, y: 89 },
+    { x: 41, y: 87 },
     { x: 50, y: 89 },
-    { x: 58, y: 85 },
+    { x: 58, y: 86 },
     { x: 66, y: 88 },
-    { x: 74, y: 84 },
-    { x: 84, y: 87 },
-    { x: 92, y: 83 },
+    { x: 74, y: 85 },
+    { x: 84, y: 88 },
+    { x: 92, y: 84 },
   ],
   koi: [
     { x: 12, y: 66 },
@@ -197,6 +207,36 @@ function getSceneFilterAndVeil(world: WorldSceneId, sky: ResolvedSkyPhase): {
   veil: string;
   lightText: boolean;
 } {
+  // Fuji uses 4 dedicated bespoke paintings — zero washed-out CSS brightness hacks!
+  if (world === 'fuji') {
+    if (sky === 'sunrise') {
+      return {
+        imgFilter: 'saturate(1.04)',
+        veil: 'linear-gradient(180deg, rgba(255, 244, 236, 0.14) 0%, rgba(255,255,255,0) 45%, rgba(44, 30, 42, 0.12) 100%)',
+        lightText: false,
+      };
+    }
+    if (sky === 'daytime') {
+      return {
+        imgFilter: 'saturate(1.04)',
+        veil: 'linear-gradient(180deg, rgba(236, 248, 255, 0.12) 0%, rgba(255,255,255,0) 45%, rgba(28, 44, 48, 0.1) 100%)',
+        lightText: false,
+      };
+    }
+    if (sky === 'sunset') {
+      return {
+        imgFilter: 'saturate(1.06)',
+        veil: 'linear-gradient(180deg, rgba(32, 18, 52, 0.28) 0%, rgba(255,255,255,0) 48%, rgba(22, 14, 36, 0.28) 100%)',
+        lightText: true,
+      };
+    }
+    return {
+      imgFilter: 'brightness(0.86) contrast(1.06) saturate(1.05)',
+      veil: 'linear-gradient(180deg, rgba(14, 20, 48, 0.44) 0%, rgba(24, 32, 70, 0.14) 50%, rgba(10, 14, 34, 0.42) 100%)',
+      lightText: true,
+    };
+  }
+
   if (world === 'meadow') {
     if (sky === 'night') {
       return {
@@ -226,40 +266,11 @@ function getSceneFilterAndVeil(world: WorldSceneId, sky: ResolvedSkyPhase): {
     };
   }
 
-  if (world === 'fuji') {
-    if (sky === 'sunrise') {
-      return {
-        imgFilter: 'brightness(1.14) saturate(1.16) sepia(0.14) hue-rotate(-6deg)',
-        veil: 'linear-gradient(180deg, rgba(252, 214, 202, 0.34) 0%, rgba(248, 198, 210, 0.18) 55%, rgba(42, 28, 48, 0.22) 100%)',
-        lightText: false,
-      };
-    }
-    if (sky === 'daytime') {
-      return {
-        imgFilter: 'brightness(1.22) contrast(0.95) saturate(0.94) hue-rotate(8deg)',
-        veil: 'linear-gradient(180deg, rgba(212, 232, 248, 0.42) 0%, rgba(246, 236, 240, 0.16) 55%, rgba(30, 44, 58, 0.18) 100%)',
-        lightText: false,
-      };
-    }
-    if (sky === 'sunset') {
-      return {
-        imgFilter: 'brightness(0.96) saturate(1.26) contrast(1.05) hue-rotate(-10deg)',
-        veil: 'linear-gradient(180deg, rgba(44, 24, 64, 0.34) 0%, rgba(214, 114, 118, 0.22) 52%, rgba(22, 16, 40, 0.42) 100%)',
-        lightText: true,
-      };
-    }
-    return {
-      imgFilter: 'brightness(0.84) contrast(1.08) saturate(1.04)',
-      veil: 'linear-gradient(180deg, rgba(16, 22, 52, 0.48) 0%, rgba(28, 36, 78, 0.18) 52%, rgba(12, 16, 36, 0.48) 100%)',
-      lightText: true,
-    };
-  }
-
   if (world === 'koi') {
     if (sky === 'sunrise' || sky === 'daytime') {
       return {
-        imgFilter: 'brightness(1.06) saturate(1.08)',
-        veil: 'linear-gradient(180deg, rgba(16, 44, 48, 0.38) 0%, rgba(22, 56, 58, 0.1) 55%, rgba(12, 34, 38, 0.34) 100%)',
+        imgFilter: 'brightness(1.05) saturate(1.08)',
+        veil: 'linear-gradient(180deg, rgba(16, 44, 48, 0.36) 0%, rgba(22, 56, 58, 0.1) 55%, rgba(12, 34, 38, 0.32) 100%)',
         lightText: true,
       };
     }
@@ -270,41 +281,42 @@ function getSceneFilterAndVeil(world: WorldSceneId, sky: ResolvedSkyPhase): {
     };
   }
 
-  // Nocturnal worlds: night_sky, aurora, rain
   return {
     imgFilter:
       sky === 'sunrise' || sky === 'daytime'
-        ? 'brightness(1.06) saturate(1.06)'
+        ? 'brightness(1.04) saturate(1.06)'
         : sky === 'sunset'
           ? 'brightness(0.95) saturate(1.18)'
           : 'brightness(0.9) contrast(1.06)',
-    veil: 'linear-gradient(180deg, rgba(10, 15, 34, 0.44) 0%, rgba(16, 24, 48, 0.12) 54%, rgba(10, 14, 28, 0.46) 100%)',
+    veil: 'linear-gradient(180deg, rgba(10, 15, 34, 0.42) 0%, rgba(16, 24, 48, 0.12) 54%, rgba(10, 14, 28, 0.44) 100%)',
     lightText: true,
   };
 }
 
-/** Crisp 1-to-1 interactive scene bloom sprite rendered over the painterly world backdrop */
+/** Lush painterly 1-to-1 interactive scene bloom sprite */
 function HabitBloomSprite({
   world,
+  sky,
   met,
   color,
   index,
 }: {
   world: WorldSceneId;
+  sky: ResolvedSkyPhase;
   met: boolean;
   color: string;
   index: number;
 }) {
   if (world === 'night_sky') {
     return (
-      <svg viewBox="0 0 36 36" className="w-8 h-8 overflow-visible" aria-hidden="true">
+      <svg viewBox="0 0 38 38" className="w-9 h-9 overflow-visible" aria-hidden="true">
         {met && (
           <circle
-            cx="18"
-            cy="18"
-            r="14"
-            fill="#ffe599"
-            opacity="0.22"
+            cx="19"
+            cy="19"
+            r="15"
+            fill="#ffe79e"
+            opacity="0.24"
             className="hero-twinkle"
             style={{ animationDelay: `${index * 0.25}s` }}
           />
@@ -312,41 +324,66 @@ function HabitBloomSprite({
         <path
           d={
             met
-              ? 'M18 4 L20.4 15.6 L32 18 L20.4 20.4 L18 32 L15.6 20.4 L4 18 L15.6 15.6 Z'
-              : 'M18 11 L19.2 16.8 L25 18 L19.2 19.2 L18 25 L16.8 19.2 L11 18 L16.8 16.8 Z'
+              ? 'M19 3 L21.4 16.6 L35 19 L21.4 21.4 L19 35 L16.6 21.4 L3 19 L16.6 16.6 Z'
+              : 'M19 11 L20.4 17.6 L27 19 L20.4 20.4 L19 27 L17.6 20.4 L11 19 L17.6 17.6 Z'
           }
-          fill={met ? '#fff6d6' : 'rgba(206, 222, 255, 0.48)'}
-          className={met ? 'flower-bloom' : undefined}
-          style={met ? { filter: 'drop-shadow(0 0 7px rgba(255, 228, 148, 0.92))' } : undefined}
+          fill={met ? '#fff8de' : 'rgba(206, 222, 255, 0.46)'}
+          stroke={met ? 'none' : 'rgba(218, 232, 255, 0.65)'}
+          strokeWidth={met ? 0 : 0.8}
+          style={met ? { filter: 'drop-shadow(0 0 8px rgba(255, 228, 148, 0.94))' } : undefined}
         />
       </svg>
     );
   }
 
   if (world === 'fuji') {
+    const night = sky === 'night' || sky === 'sunset';
+    const gradId = `sakura-puff-${index}`;
     return (
-      <svg viewBox="0 0 46 46" className="w-10 h-10 overflow-visible" aria-hidden="true">
-        {/* Graceful dark trunk */}
+      <svg viewBox="0 0 64 58" className="w-14 h-12 sm:w-16 sm:h-14 overflow-visible" aria-hidden="true">
+        <defs>
+          <radialGradient id={gradId} cx="42%" cy="32%" r="65%">
+            <stop offset="0%" stopColor={night ? '#ffe4ef' : '#fff5f8'} />
+            <stop offset="55%" stopColor={night ? '#f4a8c4' : '#f8b9ce'} />
+            <stop offset="100%" stopColor={night ? '#cf7396' : '#e68fab'} />
+          </radialGradient>
+        </defs>
+
+        {/* Grounded shadow on shoreline grass */}
+        <ellipse cx="32" cy="53" rx="14" ry="3.5" fill="rgba(16, 20, 26, 0.34)" />
+
+        {/* Subtle shore lantern warm glow at base during sunset/night */}
+        {night && met && (
+          <circle cx="32" cy="49" r="9" fill="#ffd98a" opacity="0.22" className="lantern-glow" />
+        )}
+
+        {/* Organic branching cherry trunk */}
         <path
-          d="M23 43 Q23 32 23 22 M23 31 Q15 26 11 21 M23 29 Q31 24 35 19"
-          stroke="#2f2027"
-          strokeWidth="2.4"
+          d="M30 53 Q31 41 32 29 M34 53 Q33 42 32 29 M31 38 Q22 33 14 27 M33 36 Q42 31 50 25 M32 30 Q26 23 22 18 M32 29 Q38 22 43 17"
+          stroke={night ? '#2c1e26' : '#4a342c'}
+          strokeWidth="2.3"
           strokeLinecap="round"
           fill="none"
         />
+
         {met ? (
-          <g className="flower-bloom" style={{ filter: 'drop-shadow(0 2px 6px rgba(246, 174, 198, 0.45))' }}>
-            <circle cx="23" cy="14" r="10" fill="#f7b2c8" opacity="0.94" />
-            <circle cx="13" cy="19" r="7.8" fill="#f09bb7" opacity="0.92" />
-            <circle cx="33" cy="18.5" r="8" fill="#f9c2d4" opacity="0.92" />
-            <circle cx="23" cy="11" r="4.5" fill="#fff0f5" opacity="0.88" />
-            <circle cx="17" cy="17" r="3.4" fill="#ffe4ee" opacity="0.8" />
+          <g style={{ filter: night ? 'drop-shadow(0 2px 10px rgba(246, 174, 202, 0.5))' : 'drop-shadow(0 3px 6px rgba(120, 62, 82, 0.22))' }}>
+            <circle cx="17" cy="26" r="10.5" fill={`url(#${gradId})`} opacity="0.93" />
+            <circle cx="47" cy="25" r="10.5" fill={`url(#${gradId})`} opacity="0.93" />
+            <circle cx="25" cy="18" r="11.5" fill={`url(#${gradId})`} opacity="0.95" />
+            <circle cx="39" cy="18" r="11.5" fill={`url(#${gradId})`} opacity="0.95" />
+            <circle cx="32" cy="14" r="10" fill={`url(#${gradId})`} opacity="0.96" />
+            <circle cx="32" cy="24" r="9.5" fill={`url(#${gradId})`} opacity="0.9" />
+            <circle cx="27" cy="14" r="4" fill="#ffffff" opacity="0.52" />
+            <circle cx="40" cy="17" r="3.4" fill="#ffffff" opacity="0.45" />
           </g>
         ) : (
-          <g opacity="0.72">
-            <circle cx="11" cy="21" r="2.2" fill="#e6a6ba" />
-            <circle cx="23" cy="20" r="2.4" fill="#e6a6ba" />
-            <circle cx="35" cy="19" r="2.2" fill="#e6a6ba" />
+          <g opacity="0.82">
+            <circle cx="14" cy="27" r="2.2" fill="#f0b0c6" />
+            <circle cx="22" cy="18" r="2.4" fill="#f0b0c6" />
+            <circle cx="32" cy="21" r="2.2" fill="#f0b0c6" />
+            <circle cx="43" cy="17" r="2.4" fill="#f0b0c6" />
+            <circle cx="50" cy="25" r="2.2" fill="#f0b0c6" />
           </g>
         )}
       </svg>
@@ -363,7 +400,7 @@ function HabitBloomSprite({
           strokeWidth="1"
         />
         {met && (
-          <g className="flower-bloom" style={{ filter: 'drop-shadow(0 0 8px rgba(252, 192, 210, 0.7))' }}>
+          <g style={{ filter: 'drop-shadow(0 0 8px rgba(252, 192, 210, 0.72))' }}>
             <ellipse cx="21" cy="12" rx="7" ry="4" fill="#f7b2c8" />
             <ellipse cx="21" cy="10.5" rx="4.5" ry="5.5" fill="#fde3ec" />
             <circle cx="21" cy="12" r="2" fill="#f6d56a" />
@@ -377,9 +414,7 @@ function HabitBloomSprite({
     const glow = world === 'aurora' ? '#7cf0d0' : '#f7c873';
     return (
       <svg viewBox="0 0 34 38" className="w-8 h-9 overflow-visible" aria-hidden="true">
-        {met && (
-          <circle cx="17" cy="18" r="13" fill={glow} opacity="0.24" className="lantern-glow" />
-        )}
+        {met && <circle cx="17" cy="18" r="13" fill={glow} opacity="0.26" className="lantern-glow" />}
         <rect x="12" y="25" width="10" height="5" rx="1.5" fill="rgba(26, 36, 52, 0.85)" />
         <rect
           x="11"
@@ -390,21 +425,19 @@ function HabitBloomSprite({
           fill={met ? glow : 'rgba(180, 205, 228, 0.28)'}
           stroke="rgba(255,255,255,0.42)"
           strokeWidth="1"
-          className={met ? 'flower-bloom' : undefined}
         />
         <path d="M8 14 L17 7 L26 14 Z" fill="rgba(26, 36, 52, 0.9)" />
       </svg>
     );
   }
 
-  // Meadow wildflowers
   return (
     <svg viewBox="0 0 32 42" className="w-8 h-10 overflow-visible" aria-hidden="true">
       <path d="M16 40 Q16 28 16 17" stroke="#3c754d" strokeWidth="2.2" strokeLinecap="round" />
       <path d="M16 32 Q10 29 9 25 Q14 26 16 30" fill="#4f8f61" />
       <path d="M16 30 Q22 27 23 23 Q18 24 16 28" fill="#5aa06d" />
       {met ? (
-        <g className="flower-bloom">
+        <g>
           {[0, 60, 120, 180, 240, 300].map((deg) => (
             <ellipse
               key={deg}
@@ -470,6 +503,10 @@ export function LivingHeroBanner({
     () => WORLD_SCENES_META.find((w) => w.id === worldScene) ?? WORLD_SCENES_META[0],
     [worldScene]
   );
+  const activeImagePath = useMemo(
+    () => `${import.meta.env.BASE_URL}${resolveWorldImageFile(worldScene, sky)}`,
+    [worldScene, sky]
+  );
 
   const greeting = useMemo(() => {
     if (sky === 'sunrise') return 'Good morning';
@@ -503,7 +540,7 @@ export function LivingHeroBanner({
 
   const sceneHint =
     todayEval.metCount === todayEval.totalCore
-      ? 'Every habit is in full bloom.'
+      ? 'Every blossom is open. The petals are flying.'
       : worldScene === 'fuji'
         ? 'Tap the lake for lanterns · Tap a bud to bloom it'
         : worldScene === 'night_sky'
@@ -537,7 +574,7 @@ export function LivingHeroBanner({
     };
   }, [worldPickerOpen]);
 
-  // 60fps World-Specific Interactive Physics Canvas (paused offscreen & under reduced-motion / jsdom)
+  // 60fps World-Specific Interactive Physics Canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = sectionRef.current;
@@ -567,14 +604,14 @@ export function LivingHeroBanner({
     resize();
 
     if (petalsRef.current.length === 0) {
-      petalsRef.current = Array.from({ length: 22 }, () => ({
+      petalsRef.current = Array.from({ length: 24 }, () => ({
         x: Math.random() * 1200,
         y: Math.random() * 280,
-        vx: -0.32 - Math.random() * 0.4,
-        vy: 0.24 + Math.random() * 0.32,
+        vx: -0.35 - Math.random() * 0.42,
+        vy: 0.22 + Math.random() * 0.3,
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 0.045,
-        size: 2.5 + Math.random() * 2.5,
+        size: 2.4 + Math.random() * 2.4,
       }));
     }
 
@@ -612,12 +649,11 @@ export function LivingHeroBanner({
       }));
     }
 
-    // Seed gentle default water lanterns on Fuji dusk/night
     if (worldScene === 'fuji' && lanternsRef.current.length < 3) {
       lanternsRef.current = [
-        { x: 260, y: 175, vx: 0.14, vy: 0, phase: 0.4, alpha: 0.88, size: 4.5 },
-        { x: 640, y: 185, vx: -0.12, vy: 0, phase: 2.1, alpha: 0.84, size: 4 },
-        { x: 820, y: 170, vx: -0.1, vy: 0, phase: 4.0, alpha: 0.86, size: 4.2 },
+        { x: 260, y: 175, vx: 0.14, vy: 0, phase: 0.4, alpha: 0.88, size: 4.4 },
+        { x: 650, y: 185, vx: -0.12, vy: 0, phase: 2.1, alpha: 0.84, size: 4 },
+        { x: 820, y: 172, vx: -0.1, vy: 0, phase: 4.0, alpha: 0.86, size: 4.2 },
       ];
     }
 
@@ -637,13 +673,13 @@ export function LivingHeroBanner({
     let frame = 0;
 
     const spawnFirework = (w: number, h: number) => {
-      const fx = w * (0.2 + Math.random() * 0.6);
-      const fy = h * (0.14 + Math.random() * 0.3);
+      const fx = w * (0.22 + Math.random() * 0.56);
+      const fy = h * (0.14 + Math.random() * 0.28);
       const colors = ['#ffd98a', '#f7b2c4', '#9be2ff', '#ffe8b6', '#c6b4ff'];
       const color = colors[Math.floor(Math.random() * colors.length)];
       for (let i = 0; i < 24; i++) {
         const ang = (Math.PI * 2 * i) / 24 + Math.random() * 0.12;
-        const spd = 0.8 + Math.random() * 1.5;
+        const spd = 0.85 + Math.random() * 1.45;
         fireworksRef.current.push({
           x: fx,
           y: fy,
@@ -666,10 +702,9 @@ export function LivingHeroBanner({
       frame += 1;
       ctx.clearRect(0, 0, w, h);
 
-      // 1. FUJI: Drifting pink sakura petals + floating water lanterns with reflections
       if (worldScene === 'fuji') {
         for (const p of petalsRef.current) {
-          p.x += p.vx + Math.sin(frame * 0.02 + p.rot) * 0.25;
+          p.x += p.vx + Math.sin(frame * 0.02 + p.rot) * 0.26;
           p.y += p.vy;
           p.rot += p.vrot;
           if (p.x < -12) p.x = w + 10;
@@ -680,13 +715,15 @@ export function LivingHeroBanner({
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
-          ctx.fillStyle = sky === 'night' ? 'rgba(248, 186, 208, 0.62)' : 'rgba(249, 178, 202, 0.85)';
+          ctx.fillStyle = sky === 'night' ? 'rgba(248, 186, 208, 0.65)' : 'rgba(249, 174, 202, 0.88)';
           ctx.beginPath();
           ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
 
+        // Floating glowing paper lanterns across Fuji lake (brightest at sunset/night)
+        const lanternVis = sky === 'night' || sky === 'sunset' ? 1 : 0.48;
         for (let i = lanternsRef.current.length - 1; i >= 0; i--) {
           const l = lanternsRef.current[i];
           l.x += l.vx;
@@ -695,36 +732,33 @@ export function LivingHeroBanner({
           if (l.x < -15) l.x = w + 12;
           if (l.x > w + 15) l.x = -12;
 
-          // Warm golden reflection on lake below lantern
-          const refl = ctx.createRadialGradient(l.x, bobY + 12, 1, l.x, bobY + 14, 16);
-          refl.addColorStop(0, `rgba(255, 208, 118, ${l.alpha * 0.32})`);
+          const refl = ctx.createRadialGradient(l.x, bobY + 12, 1, l.x, bobY + 14, 15);
+          refl.addColorStop(0, `rgba(255, 208, 118, ${l.alpha * 0.34 * lanternVis})`);
           refl.addColorStop(1, 'rgba(255, 208, 118, 0)');
           ctx.fillStyle = refl;
           ctx.beginPath();
           ctx.ellipse(l.x, bobY + 12, 10, 5, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Glowing lantern halo
           const grad = ctx.createRadialGradient(l.x, bobY, 1, l.x, bobY, 15);
-          grad.addColorStop(0, `rgba(255, 232, 168, ${l.alpha * 0.95})`);
-          grad.addColorStop(0.45, `rgba(255, 186, 98, ${l.alpha * 0.42})`);
+          grad.addColorStop(0, `rgba(255, 234, 172, ${l.alpha * 0.96 * lanternVis})`);
+          grad.addColorStop(0.45, `rgba(255, 186, 98, ${l.alpha * 0.44 * lanternVis})`);
           grad.addColorStop(1, 'rgba(255, 186, 98, 0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(l.x, bobY, 15, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.fillStyle = `rgba(255, 244, 212, ${l.alpha})`;
+          ctx.fillStyle = `rgba(255, 244, 212, ${l.alpha * lanternVis})`;
           ctx.fillRect(l.x - l.size * 0.6, bobY - l.size * 0.8, l.size * 1.2, l.size * 1.45);
         }
       }
 
-      // 2. NIGHT SKY: Golden constellation lines + periodic shooting stars + warm tent fireflies
       if (worldScene === 'night_sky') {
         const starSlots = WORLD_BLOOM_SLOTS.night_sky;
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 232, 168, 0.32)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255, 234, 176, 0.36)';
+        ctx.lineWidth = 1.1;
         for (let i = 0; i < starSlots.length - 1; i++) {
           if (habitStatus[i]?.met && habitStatus[i + 1]?.met) {
             ctx.beginPath();
@@ -767,7 +801,6 @@ export function LivingHeroBanner({
         }
       }
 
-      // 3. KOI POND: 6 sinuous swimming Koi fish with tails & bottom shadows
       if (worldScene === 'koi') {
         for (const k of koiRef.current) {
           if (k.targetX !== null && k.targetY !== null) {
@@ -799,13 +832,11 @@ export function LivingHeroBanner({
           ctx.translate(k.x, k.y);
           ctx.rotate(k.angle);
 
-          // Soft pond shadow
           ctx.fillStyle = 'rgba(6, 22, 24, 0.28)';
           ctx.beginPath();
           ctx.ellipse(2, 6, k.size * 1.05, k.size * 0.36, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Undulating tail fin
           ctx.fillStyle = k.accent;
           ctx.globalAlpha = 0.88;
           ctx.beginPath();
@@ -815,7 +846,6 @@ export function LivingHeroBanner({
           ctx.closePath();
           ctx.fill();
 
-          // Pectoral fins
           ctx.fillStyle = k.accent;
           ctx.globalAlpha = 0.65;
           ctx.beginPath();
@@ -823,14 +853,12 @@ export function LivingHeroBanner({
           ctx.ellipse(k.size * 0.15, k.size * 0.42, k.size * 0.34, k.size * 0.16, 0.5, 0, Math.PI * 2);
           ctx.fill();
 
-          // Body
           ctx.globalAlpha = 0.96;
           ctx.fillStyle = k.color;
           ctx.beginPath();
           ctx.ellipse(0, 0, k.size, k.size * 0.38, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Calico dorsal spot
           ctx.fillStyle = k.accent;
           ctx.beginPath();
           ctx.ellipse(k.size * 0.22, -0.8, k.size * 0.38, k.size * 0.22, 0.15, 0, Math.PI * 2);
@@ -839,7 +867,6 @@ export function LivingHeroBanner({
         }
       }
 
-      // 4. ALPINE AURORA: Live undulating Northern Lights curtains
       if (worldScene === 'aurora') {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
@@ -876,7 +903,6 @@ export function LivingHeroBanner({
         ctx.restore();
       }
 
-      // 5. KYOTO RAIN: Real-time angled rainfall + automatic pond ripples
       if (worldScene === 'rain') {
         ctx.save();
         ctx.strokeStyle = 'rgba(204, 224, 248, 0.34)';
@@ -907,7 +933,6 @@ export function LivingHeroBanner({
         ctx.restore();
       }
 
-      // 6. MEADOW (Night/Sunset): Floating warm glowing sky lanterns
       if (worldScene === 'meadow' && (sky === 'night' || sky === 'sunset')) {
         for (let i = 0; i < 6; i++) {
           const lx = ((i * 190 + frame * 0.18) % (w + 60)) - 30;
@@ -922,7 +947,6 @@ export function LivingHeroBanner({
         }
       }
 
-      // 7. Interactive expanding water ripples across ALL worlds
       for (let i = ripplesRef.current.length - 1; i >= 0; i--) {
         const rp = ripplesRef.current[i];
         rp.r += 0.65;
@@ -938,7 +962,6 @@ export function LivingHeroBanner({
         ctx.stroke();
       }
 
-      // 8. 11/11 All Habits Complete: Celebration Fireworks behind the skyline!
       if (todayEval.metCount >= todayEval.totalCore && todayEval.totalCore > 0) {
         if (frame % 75 === 10) spawnFirework(w, h);
       }
@@ -1030,44 +1053,50 @@ export function LivingHeroBanner({
       onClick={handleSceneClick}
       onPointerMove={(e) => applyHeroParallax(e)}
       onPointerLeave={resetHeroParallax}
-      className="hero-3d-stage relative rounded-[26px] border select-none flex flex-col justify-between min-h-[250px] sm:min-h-[276px] cursor-pointer"
+      className="hero-3d-stage relative rounded-[26px] border select-none flex flex-col justify-between min-h-[256px] sm:min-h-[288px] cursor-pointer"
       style={{
         borderColor: 'var(--border-subtle)',
         boxShadow: 'var(--shadow-card)',
         overflow: worldPickerOpen ? 'visible' : 'hidden',
       }}
     >
-      {/* Clipped Painterly Backdrop + Atmospheric Sky Grading + 60fps Canvas */}
+      {/* Clipped True Painterly Backdrop with Smooth Framer-Motion Crossfade */}
       <div className="absolute inset-0 rounded-[26px] overflow-hidden pointer-events-none">
-        <img
-          key={worldMeta.id}
-          src={`${import.meta.env.BASE_URL}${worldMeta.imageFile}`}
-          alt=""
-          className="hero-layer-far absolute inset-0 w-full h-full object-cover scale-[1.03] transition-all duration-700"
-          style={{
-            filter: imgFilter,
-            objectPosition:
-              worldScene === 'fuji'
-                ? '50% 34%'
-                : worldScene === 'night_sky'
-                  ? '50% 42%'
-                  : '50% 50%',
-          }}
-        />
+        <AnimatePresence mode="sync">
+          <motion.img
+            key={activeImagePath}
+            src={activeImagePath}
+            alt=""
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.65, ease: 'easeInOut' }}
+            className="hero-layer-far absolute inset-0 w-full h-full object-cover scale-[1.03]"
+            style={{
+              filter: imgFilter,
+              objectPosition:
+                worldScene === 'fuji'
+                  ? '50% 56%'
+                  : worldScene === 'night_sky'
+                    ? '50% 42%'
+                    : '50% 50%',
+            }}
+          />
+        </AnimatePresence>
 
-        {/* Dynamic Sky-Phase Atmospheric Veil */}
+        {/* Atmospheric Veil */}
         <div
           className="absolute inset-0 transition-all duration-700"
           style={{ background: veil }}
         />
 
-        {/* Subtle legibility gradient behind top greeting & HUD */}
+        {/* Subtle legibility veil behind top greeting */}
         <div
           className="absolute inset-x-0 top-0 h-28"
           style={{
             background: lightText
-              ? 'linear-gradient(180deg, rgba(10, 14, 30, 0.56) 0%, rgba(10, 14, 30, 0) 100%)'
-              : 'linear-gradient(180deg, rgba(255, 252, 246, 0.58) 0%, rgba(255, 252, 246, 0) 100%)',
+              ? 'linear-gradient(180deg, rgba(10, 14, 30, 0.54) 0%, rgba(10, 14, 30, 0) 100%)'
+              : 'linear-gradient(180deg, rgba(255, 253, 248, 0.45) 0%, rgba(255, 253, 248, 0) 100%)',
           }}
         />
 
@@ -1079,16 +1108,20 @@ export function LivingHeroBanner({
         />
       </div>
 
-      {/* Interactive 1-to-1 Habit Bloom Sprites Overlay */}
+      {/* Interactive 1-to-1 Habit Bloom Sprites Overlay (Shoreline-Anchored, Spring Physics) */}
       <div className="absolute inset-0 z-10 pointer-events-none rounded-[26px] overflow-hidden">
         {habitStatus.map((h, idx) => {
-          const pos = slots[idx] ?? { x: 10 + idx * 8, y: 80 };
+          const pos = slots[idx] ?? { x: 10 + idx * 8, y: 82 };
           return (
-            <button
+            <motion.button
               key={`hotspot-${h.id}`}
               type="button"
               aria-label={`Scene bloom: ${h.label} (${h.met ? 'met' : 'not yet'})`}
               disabled={isReadOnly || !onTapHabit}
+              whileHover={isReadOnly ? undefined : { scale: 1.16 }}
+              whileTap={isReadOnly ? undefined : { scale: 0.9 }}
+              animate={{ scale: h.met ? 1 : 0.92 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 22 }}
               onMouseEnter={() =>
                 setHoveredHabit({
                   id: h.id,
@@ -1104,32 +1137,38 @@ export function LivingHeroBanner({
                 e.stopPropagation();
                 if (!isReadOnly && onTapHabit) onTapHabit(h.id);
               }}
-              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-transform duration-200 hover:scale-125 focus-visible:outline-2 disabled:cursor-default"
+              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full focus-visible:outline-2 disabled:cursor-default"
               style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
             >
-              <HabitBloomSprite world={worldScene} met={h.met} color={h.color} index={idx} />
-            </button>
+              <HabitBloomSprite world={worldScene} sky={sky} met={h.met} color={h.color} index={idx} />
+            </motion.button>
           );
         })}
 
-        {hoveredHabit && (
-          <div
-            className="absolute -translate-x-1/2 -translate-y-[145%] px-2.5 py-1 rounded-xl border text-[11px] shadow-lg backdrop-blur-md whitespace-nowrap pointer-events-none z-20"
-            style={{
-              left: `${Math.min(86, Math.max(14, hoveredHabit.xPct))}%`,
-              top: `${hoveredHabit.yPct}%`,
-              background: 'rgba(16, 20, 38, 0.88)',
-              borderColor: 'rgba(255, 255, 255, 0.18)',
-              color: '#f5f7ff',
-            }}
-          >
-            <span className="font-semibold">{hoveredHabit.label}</span>
-            <span className="opacity-75"> · {hoveredHabit.met ? 'In bloom' : hoveredHabit.rule}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {hoveredHabit && (
+            <motion.div
+              initial={{ opacity: 0, y: 4, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.95 }}
+              transition={{ duration: 0.16 }}
+              className="absolute -translate-x-1/2 -translate-y-[150%] px-2.5 py-1 rounded-xl border text-[11px] shadow-lg backdrop-blur-md whitespace-nowrap pointer-events-none z-20"
+              style={{
+                left: `${Math.min(86, Math.max(14, hoveredHabit.xPct))}%`,
+                top: `${hoveredHabit.yPct}%`,
+                background: 'rgba(16, 20, 38, 0.88)',
+                borderColor: 'rgba(255, 255, 255, 0.18)',
+                color: '#f5f7ff',
+              }}
+            >
+              <span className="font-semibold">{hoveredHabit.label}</span>
+              <span className="opacity-75"> · {hoveredHabit.met ? 'In bloom' : hoveredHabit.rule}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Top HUD Row: Editorial Greeting (Left) + Streak/XP, Sky Switcher & Worlds/Rooms Picker (Right) */}
+      {/* Top HUD Row */}
       <div className="relative z-20 px-5 pt-4 pb-6 sm:px-7 sm:pt-5 flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 max-w-xl">
           <h1
@@ -1217,7 +1256,7 @@ export function LivingHeroBanner({
             </div>
           )}
 
-          {/* 6 Living Worlds + 6 Room Themes Picker Popover */}
+          {/* 6 Living Worlds + 6 Room Themes Spring Popover */}
           {onChangeWorld && (
             <div ref={pickerRef} className="relative" data-world-popover>
               <button
@@ -1236,123 +1275,127 @@ export function LivingHeroBanner({
                 <span className="hidden md:inline">{worldMeta.name}</span>
               </button>
 
-              {worldPickerOpen && (
-                <div
-                  data-testid="world-picker-popover"
-                  className="drawer-reveal absolute right-0 mt-2 w-[310px] sm:w-[360px] rounded-2xl border p-3.5 shadow-2xl space-y-3 z-50 backdrop-blur-xl"
-                  style={{
-                    background: 'var(--bg-surface)',
-                    borderColor: 'var(--border-strong)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-editorial text-sm">Living Worlds</span>
-                    <button
-                      type="button"
-                      aria-label="Close world picker"
-                      onClick={() => setWorldPickerOpen(false)}
-                      className="p-1 rounded-full"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* 6 Switchable Painterly World Modes (3 x 2 grid with live WebP previews) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {WORLD_SCENES_META.map((w) => {
-                      const active = worldScene === w.id;
-                      return (
-                        <button
-                          key={w.id}
-                          type="button"
-                          onClick={() => {
-                            onChangeWorld(w.id);
-                            setWorldPickerOpen(false);
-                          }}
-                          className="tactile-btn rounded-xl overflow-hidden border text-left transition"
-                          style={{
-                            borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                            boxShadow: active ? '0 0 0 1.5px var(--accent)' : 'none',
-                          }}
-                        >
-                          <div className="h-12 w-full relative overflow-hidden">
-                            <img
-                              src={`${import.meta.env.BASE_URL}${w.imageFile}`}
-                              alt=""
-                              className="w-full h-full object-cover"
-                            />
-                            <span
-                              className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full shadow"
-                              style={{ background: w.badgeColor }}
-                            />
-                          </div>
-                          <div className="px-2 py-1.5" style={{ background: 'var(--bg-elevated)' }}>
-                            <p className="text-[11px] font-semibold leading-tight truncate">{w.name}</p>
-                            <p className="text-[9px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
-                              {w.subtitle}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* 6 SoftHour Room Color Swatches (conic-gradient) */}
-                  {onChangeTheme && (
-                    <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                        Room palette (Meadow &amp; accent)
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {THEMES_META.map((t) => {
-                          const active = theme === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => onChangeTheme(t.id)}
-                              className="tactile-btn inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[10.5px] font-medium"
-                              style={{
-                                background: active ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                                color: 'var(--text-primary)',
-                              }}
-                            >
-                              <span
-                                className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
-                                style={{
-                                  background: `conic-gradient(from 210deg, ${t.swatches[0]} 0% 40%, ${t.swatches[1]} 40% 70%, ${t.swatches[2]} 70% 100%)`,
-                                }}
-                              />
-                              <span>{t.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {onChangeSkyMode && (
-                    <div className="pt-2 border-t flex items-center justify-between text-[11px]" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <span style={{ color: 'var(--text-muted)' }}>Sky follows local clock</span>
+              <AnimatePresence>
+                {worldPickerOpen && (
+                  <motion.div
+                    data-testid="world-picker-popover"
+                    initial={{ opacity: 0, scale: 0.94, y: -8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -6 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                    className="absolute right-0 mt-2 w-[310px] sm:w-[360px] rounded-2xl border p-3.5 shadow-2xl space-y-3 z-50 backdrop-blur-xl"
+                    style={{
+                      background: 'var(--bg-surface)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-editorial text-sm">Living Worlds</span>
                       <button
                         type="button"
-                        onClick={() => onChangeSkyMode(skyMode === 'auto' ? 'night' : 'auto')}
-                        className="px-2.5 py-0.5 rounded-full font-semibold"
-                        style={
-                          skyMode === 'auto'
-                            ? { background: 'var(--success-soft)', color: 'var(--success)' }
-                            : { background: 'var(--bg-elevated)', color: 'var(--text-muted)' }
-                        }
+                        aria-label="Close world picker"
+                        onClick={() => setWorldPickerOpen(false)}
+                        className="p-1 rounded-full"
+                        style={{ color: 'var(--text-muted)' }}
                       >
-                        {skyMode === 'auto' ? 'Auto ON' : 'Manual'}
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {WORLD_SCENES_META.map((w) => {
+                        const active = worldScene === w.id;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => {
+                              onChangeWorld(w.id);
+                              setWorldPickerOpen(false);
+                            }}
+                            className="tactile-btn rounded-xl overflow-hidden border text-left transition"
+                            style={{
+                              borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                              boxShadow: active ? '0 0 0 1.5px var(--accent)' : 'none',
+                            }}
+                          >
+                            <div className="h-12 w-full relative overflow-hidden">
+                              <img
+                                src={`${import.meta.env.BASE_URL}${w.imageFile}`}
+                                alt=""
+                                className="w-full h-full object-cover"
+                              />
+                              <span
+                                className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full shadow"
+                                style={{ background: w.badgeColor }}
+                              />
+                            </div>
+                            <div className="px-2 py-1.5" style={{ background: 'var(--bg-elevated)' }}>
+                              <p className="text-[11px] font-semibold leading-tight truncate">{w.name}</p>
+                              <p className="text-[9px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                                {w.subtitle}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {onChangeTheme && (
+                      <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                          Room palette (Meadow &amp; accent)
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {THEMES_META.map((t) => {
+                            const active = theme === t.id;
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => onChangeTheme(t.id)}
+                                className="tactile-btn inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[10.5px] font-medium"
+                                style={{
+                                  background: active ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+                                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                                  color: 'var(--text-primary)',
+                                }}
+                              >
+                                <span
+                                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
+                                  style={{
+                                    background: `conic-gradient(from 210deg, ${t.swatches[0]} 0% 40%, ${t.swatches[1]} 40% 70%, ${t.swatches[2]} 70% 100%)`,
+                                  }}
+                                />
+                                <span>{t.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {onChangeSkyMode && (
+                      <div className="pt-2 border-t flex items-center justify-between text-[11px]" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>Sky follows local clock</span>
+                        <button
+                          type="button"
+                          onClick={() => onChangeSkyMode(skyMode === 'auto' ? 'night' : 'auto')}
+                          className="px-2.5 py-0.5 rounded-full font-semibold"
+                          style={
+                            skyMode === 'auto'
+                              ? { background: 'var(--success-soft)', color: 'var(--success)' }
+                              : { background: 'var(--bg-elevated)', color: 'var(--text-muted)' }
+                          }
+                        >
+                          {skyMode === 'auto' ? 'Auto ON' : 'Manual'}
+                        </button>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 

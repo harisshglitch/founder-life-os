@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookMarked, Check, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { playChime } from '../../lib/audio';
 import { BOOK_SPINES } from '../../lib/constants';
 import type { Book, BookStatus } from '../../types/domain';
+import { Bookshelf3DCard } from '../today/Bookshelf3DCard';
 
 interface LibraryViewProps {
   embedded?: boolean;
@@ -238,104 +239,20 @@ export function LibraryView({ embedded = false }: LibraryViewProps) {
         </SurfaceCard>
       )}
 
-      {/* Visual Warm Walnut 3D Wooden Bookshelf */}
-      <div
-        data-testid="wooden-bookshelf"
-        className="rounded-[24px] p-5 border space-y-3"
-        style={{
-          background: 'linear-gradient(180deg, #4b3123 0%, #331f15 100%)',
-          borderColor: 'rgba(222, 188, 144, 0.28)',
-          boxShadow: 'inset 0 8px 24px rgba(0, 0, 0, 0.35), var(--shadow-card)',
+      {/* SoftHour Warm Walnut 2-Tier Bookcase + 3D Hinged Book-Opening Modal */}
+      <Bookshelf3DCard
+        embedded
+        books={visibleBooks}
+        selectedDate={selectedDate}
+        disabled={isReadOnly}
+        onAdjustPages={(bookId, delta, dateStr) => {
+          const res = adjustBookPages(bookId, delta, dateStr);
+          if (res.actualDelta !== 0) {
+            playChime(res.newlyFinished ? 'celebrate' : 'tick', myProfile.soundMuted);
+          }
         }}
-      >
-        <div className="flex items-center justify-between text-xs text-[#f2e2ca]">
-          <span className="font-editorial text-lg font-semibold flex items-center gap-2">
-            <BookMarked className="w-4 h-4 opacity-85" />
-            My Wooden Shelf
-          </span>
-          <span className="tabular-nums opacity-80">
-            {finishedCount} / {books.length} finished
-          </span>
-        </div>
-
-        {visibleBooks.length === 0 ? (
-          <div className="h-28 flex items-center justify-center text-xs text-[#e5d2b8]/70 text-center px-4">
-            {books.length === 0
-              ? 'Add books like Atomic Habits or Deep Work above to stand them on your wooden shelf.'
-              : 'No books in this filter yet.'}
-          </div>
-        ) : (
-          <div className="flex items-end gap-3 overflow-x-auto custom-scroll pb-2 pt-3 min-h-[158px]">
-            {visibleBooks.map((book) => {
-              const spine = BOOK_SPINES[book.spineIdx % BOOK_SPINES.length];
-              const isFinished = book.status === 'finished';
-              const isSel = selectedBook?.id === book.id;
-              return (
-                <button
-                  key={book.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedBookId(book.id);
-                    setJumpInput(String(book.currentPages));
-                  }}
-                  className="book-spine-3d relative flex flex-col justify-between text-left rounded-r-lg rounded-l-sm p-3 shrink-0"
-                  style={{
-                    width: 106,
-                    height: 142,
-                    background: spine.bg,
-                    color: spine.ink,
-                    outline: isSel ? '2px solid #f7e4c3' : 'none',
-                    borderLeft: '6px solid rgba(0, 0, 0, 0.28)',
-                    boxShadow: 'inset 2px 0 6px rgba(255,255,255,0.18), 4px 10px 18px rgba(0,0,0,0.48)',
-                  }}
-                  title={`${book.title} (${isFinished ? 'Finished' : `Page ${book.currentPages}/${book.totalPages}`})`}
-                >
-                  {isFinished && (
-                    <span
-                      className="absolute -top-2 -right-2 w-5 h-5 rounded-full flex items-center justify-center shadow"
-                      style={{ background: '#3eb97a', color: '#ffffff' }}
-                      aria-label="Finished"
-                    >
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </span>
-                  )}
-                  <div className="space-y-1">
-                    <p className="font-editorial text-xs font-semibold leading-snug line-clamp-3">
-                      {book.title}
-                    </p>
-                    {book.author && (
-                      <p className="text-[9px] opacity-75 truncate">{book.author}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-[9px] font-mono-num opacity-85">
-                      {isFinished ? 'Finished ✓' : `${book.currentPages}/${book.totalPages} pg`}
-                    </p>
-                    <div className="h-1 rounded-full bg-black/25 overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.min(100, Math.round((book.currentPages / Math.max(1, book.totalPages)) * 100))}%`,
-                          background: isFinished ? '#7ee6b2' : '#f5dca8',
-                        }}
-                      />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Solid Walnut Shelf Plank */}
-        <div
-          className="h-3 rounded-full"
-          style={{
-            background: 'linear-gradient(180deg, #8e6141 0%, #5e3d27 100%)',
-            boxShadow: '0 4px 10px rgba(0, 0, 0, 0.48)',
-          }}
-        />
-      </div>
+        onOpenLibrary={() => {}}
+      />
 
       {/* Tick-Off Book List + Selected Book Page Controls */}
       {books.length > 0 && (

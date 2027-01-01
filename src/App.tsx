@@ -52,15 +52,24 @@ function AuthenticatedWorkspace({
   const [checkInOpen, setCheckInOpen] = useState(false);
 
   const handleSelectTab = useCallback((nextTab: NavTab) => {
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => {
+        ready?: Promise<void>;
+        finished?: Promise<void>;
+        updateCallbackDone?: Promise<void>;
+      };
+    };
     const reduceMotion =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (typeof doc.startViewTransition === 'function' && !reduceMotion) {
-      doc.startViewTransition(() => {
+      const vt = doc.startViewTransition(() => {
         flushSync(() => setActiveTab(nextTab));
       });
+      vt?.ready?.catch(() => undefined);
+      vt?.finished?.catch(() => undefined);
+      vt?.updateCallbackDone?.catch(() => undefined);
     } else {
       setActiveTab(nextTab);
     }

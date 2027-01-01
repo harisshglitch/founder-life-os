@@ -7,13 +7,27 @@ import {
   evaluateDay,
   getDayLogSafe,
 } from '../../lib/scoring';
+import type { DailyLog } from '../../types/domain';
+import { Consistency40WeekCard } from '../today/Consistency40WeekCard';
+import { HabitSquareBoard, type SquareBoardFocus } from '../today/HabitSquareBoard';
+import { LifeBalanceCard } from '../today/LifeBalanceCard';
+import { ThisWeekCard } from '../today/ThisWeekCard';
 import { MonthlyMatrixSubTab } from './MonthlyMatrixSubTab';
 import { PerHabitTrackingSubTab } from './PerHabitTrackingSubTab';
 import { StatusSubTab } from './StatusSubTab';
 
 export function ProgressView() {
-  const { activeData, selectedDate } = useWorkspace();
+  const {
+    currentUserId,
+    activeData,
+    activeProfile,
+    datasetsByUser,
+    squadMembers,
+    selectedDate,
+    setSelectedDate,
+  } = useWorkspace();
   const [subTab, setSubTab] = useState<'record' | 'status' | 'matrix'>('record');
+  const [squareFocus, setSquareFocus] = useState<SquareBoardFocus>('all');
 
   const initialD = parseDateStr(selectedDate);
   const [matrixMonth, setMatrixMonth] = useState(() => initialD.getMonth());
@@ -38,12 +52,21 @@ export function ProgressView() {
     [activeData.logsByDate, matrixYear, matrixMonth]
   );
 
+  const peerLogsList = useMemo(() => {
+    const activeUid = activeProfile.userId || currentUserId;
+    return squadMembers
+      .map((m) => m.userId)
+      .filter((uid) => uid !== activeUid)
+      .map((uid) => datasetsByUser[uid]?.logsByDate)
+      .filter((logs): logs is Record<string, DailyLog> => Boolean(logs));
+  }, [activeProfile.userId, currentUserId, datasetsByUser, squadMembers]);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>
-            Boxes, Curves &amp; Direction for Every Habit
+            Boxes, Curves, Life Balance &amp; 40-Week Consistency
           </p>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-tight mt-0.5">
             Tracking Record
@@ -78,7 +101,49 @@ export function ProgressView() {
         </div>
       </div>
 
-      {subTab === 'record' && <PerHabitTrackingSubTab monthStats={monthStats} />}
+      {subTab === 'record' && (
+        <div className="space-y-5">
+          <PerHabitTrackingSubTab monthStats={monthStats} />
+
+          {/* Long-Term SoftHour Overview: 40-Week Consistency + Life Balance Rings */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-8">
+              <Consistency40WeekCard
+                selectedDate={selectedDate}
+                logsByDate={activeData.logsByDate}
+                onSelectDate={setSelectedDate}
+              />
+            </div>
+            <div className="lg:col-span-4">
+              <LifeBalanceCard
+                selectedDate={selectedDate}
+                logsByDate={activeData.logsByDate}
+              />
+            </div>
+          </div>
+
+          {/* 14-Week Interactive Habit Square Board + 7-Day Momentum Curve */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-8">
+              <HabitSquareBoard
+                focus={squareFocus}
+                onChangeFocus={setSquareFocus}
+                selectedDate={selectedDate}
+                logsByDate={activeData.logsByDate}
+                peerLogsList={peerLogsList}
+                onSelectDate={setSelectedDate}
+              />
+            </div>
+            <div className="lg:col-span-4">
+              <ThisWeekCard
+                selectedDate={selectedDate}
+                logsByDate={activeData.logsByDate}
+                onSelectDate={setSelectedDate}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {subTab === 'status' && (
         <StatusSubTab

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookMarked,
   Brain,
@@ -44,21 +45,10 @@ import {
   isCoreHabitMet,
 } from '../../lib/scoring';
 import type { CoreHabitId, DailyLog, WorldSceneId } from '../../types/domain';
-import { Bookshelf3DCard } from './Bookshelf3DCard';
-import { BreatheWidget } from './BreatheWidget';
-import { Consistency40WeekCard } from './Consistency40WeekCard';
-import { CountdownCard } from './CountdownCard';
 import { DayTimelineCard } from './DayTimelineCard';
-import { FocusTreeCard } from './FocusTreeCard';
-import {
-  HABIT_COLOR_MAP,
-  HabitSquareBoard,
-  type SquareBoardFocus,
-} from './HabitSquareBoard';
-import { LifeBalanceCard } from './LifeBalanceCard';
+import { HABIT_COLOR_MAP } from './HabitSquareBoard';
 import { MoodRatingCard } from './MoodRatingCard';
 import { SleepDial24, type SleepWeekDay } from './SleepDial24';
-import { ThisWeekCard } from './ThisWeekCard';
 import { WaterGlassCard } from './WaterGlassCard';
 
 interface TodayViewProps {
@@ -101,139 +91,176 @@ const SPARKLE_VECTORS: Array<{ x: number; y: number; color: string }> = [
   { x: -16, y: 12, color: '#e086a0' },
 ];
 
-/** World-matched miniature SoftHour corner bloom emblem inside each quiet habit tile */
+/**
+ * Lush SoftHour painterly corner emblem inside each vertical portrait habit card.
+ * Matches the active living world: sakura cherry tree (Fuji), glowing nebula star (Night Sky / Aurora),
+ * lotus lily pad (Koi), meadow wildflower (Meadow), and warm stone lantern (Kyoto Rain).
+ */
 function MiniWorldEmblem({
   world,
   met,
   color,
+  idSuffix,
 }: {
   world: WorldSceneId;
   met: boolean;
   color: string;
+  idSuffix: string;
 }) {
   if (world === 'night_sky' || world === 'aurora') {
-    const glow = world === 'aurora' ? '#7cf0d0' : '#f7d88a';
+    const glow = world === 'aurora' ? '#7ef2d4' : '#f9dc8e';
     return (
-      <svg
-        viewBox="0 0 32 32"
-        className={`pointer-events-none absolute right-2 bottom-2 w-7 h-7 transition-all duration-300 ${
-          met ? 'opacity-95' : 'opacity-30'
-        }`}
+      <motion.svg
+        viewBox="0 0 46 46"
+        animate={{ scale: met ? 1.02 : 0.92, opacity: met ? 0.96 : 0.34 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+        className="pointer-events-none absolute right-2 bottom-2 w-11 h-11"
         aria-hidden="true"
       >
+        {met && <circle cx="23" cy="23" r="17" fill={glow} opacity="0.18" />}
+        <circle cx="23" cy="23" r="11" fill={met ? glow : color} opacity={met ? 0.16 : 0.1} />
         <path
           d={
             met
-              ? 'M16 4 L18.4 13.6 L28 16 L18.4 18.4 L16 28 L13.6 18.4 L4 16 L13.6 13.6 Z'
-              : 'M16 9 L17.4 14.6 L23 16 L17.4 17.4 L16 23 L14.6 17.4 L9 16 L14.6 14.6 Z'
+              ? 'M23 5 L26.2 19.8 L41 23 L26.2 26.2 L23 41 L19.8 26.2 L5 23 L19.8 19.8 Z'
+              : 'M23 12 L25 21 L34 23 L25 25 L23 34 L21 25 L12 23 L21 21 Z'
           }
           fill={met ? glow : color}
-          className={met ? 'flower-bloom' : undefined}
         />
-      </svg>
+        {met && <circle cx="23" cy="23" r="2.8" fill="#ffffff" opacity="0.9" />}
+      </motion.svg>
     );
   }
 
   if (world === 'koi') {
     return (
-      <svg
-        viewBox="0 0 36 28"
-        className={`pointer-events-none absolute right-2 bottom-2 w-8 h-6 transition-opacity duration-300 ${
-          met ? 'opacity-95' : 'opacity-30'
-        }`}
+      <motion.svg
+        viewBox="0 0 50 40"
+        animate={{ scale: met ? 1.02 : 0.92, opacity: met ? 0.95 : 0.34 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+        className="pointer-events-none absolute right-2 bottom-2 w-12 h-10"
         aria-hidden="true"
       >
-        <path d="M18 16 L31 12 A14 9 0 1 1 30 20 Z" fill={met ? '#4ca07c' : color} opacity="0.55" />
-        {met && (
-          <g className="flower-bloom">
-            <ellipse cx="18" cy="13" rx="6" ry="3.5" fill="#f7b2c8" />
-            <ellipse cx="18" cy="11.5" rx="3.5" ry="4.5" fill="#ffe6ee" />
+        <path d="M25 24 L43 18 A19 12 0 1 1 42 30 Z" fill={met ? '#459e79' : color} opacity="0.62" />
+        {met ? (
+          <g>
+            <ellipse cx="25" cy="19" rx="9" ry="5" fill="#f7adc4" />
+            <ellipse cx="25" cy="16.5" rx="5.5" ry="6.5" fill="#ffe6ee" />
+            <circle cx="25" cy="18.5" r="2.5" fill="#f7d56a" />
           </g>
+        ) : (
+          <ellipse cx="25" cy="21" rx="4.5" ry="3" fill="#f3b0c4" opacity="0.65" />
         )}
-      </svg>
+      </motion.svg>
     );
   }
 
   if (world === 'rain') {
     return (
-      <svg
-        viewBox="0 0 32 34"
-        className={`pointer-events-none absolute right-2 bottom-2 w-7 h-7 transition-opacity duration-300 ${
-          met ? 'opacity-95' : 'opacity-30'
-        }`}
+      <motion.svg
+        viewBox="0 0 44 46"
+        animate={{ scale: met ? 1.02 : 0.92, opacity: met ? 0.95 : 0.34 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+        className="pointer-events-none absolute right-2 bottom-2 w-11 h-11"
         aria-hidden="true"
       >
-        <rect x="10" y="13" width="12" height="12" rx="3" fill={met ? '#f4c472' : color} opacity={met ? 0.9 : 0.4} />
-        <path d="M7 14 L16 7 L25 14 Z" fill="currentColor" opacity="0.55" />
-      </svg>
+        {met && <circle cx="22" cy="24" r="15" fill="#f8c873" opacity="0.22" />}
+        <rect x="14" y="34" width="16" height="5" rx="2" fill="currentColor" opacity="0.45" />
+        <rect
+          x="14"
+          y="18"
+          width="16"
+          height="16"
+          rx="3.5"
+          fill={met ? '#f7c976' : color}
+          opacity={met ? 0.92 : 0.42}
+        />
+        <path d="M9 19 L22 9 L35 19 Z" fill="currentColor" opacity="0.58" />
+      </motion.svg>
     );
   }
 
   if (world === 'meadow') {
     return (
-      <svg
-        viewBox="0 0 32 36"
-        className={`pointer-events-none absolute right-2 bottom-2 w-7 h-8 transition-opacity duration-300 ${
-          met ? 'opacity-95' : 'opacity-30'
-        }`}
+      <motion.svg
+        viewBox="0 0 44 48"
+        animate={{ scale: met ? 1.02 : 0.92, opacity: met ? 0.95 : 0.34 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+        className="pointer-events-none absolute right-2 bottom-2 w-11 h-12"
         aria-hidden="true"
       >
-        <path d="M16 34 Q16 24 16 15" stroke="#4f8f61" strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="22" cy="44" rx="12" ry="3" fill="#4f8f61" opacity="0.25" />
+        <path d="M22 44 Q22 31 22 20" stroke="#4f8f61" strokeWidth="2.3" strokeLinecap="round" />
+        <path d="M22 35 Q14 31 12 27 Q18 28 22 32" fill="#5da16f" opacity="0.8" />
+        <path d="M22 33 Q30 29 32 25 Q26 26 22 30" fill="#6bb37d" opacity="0.8" />
         {met ? (
-          <g className="flower-bloom">
-            {[0, 72, 144, 216, 288].map((deg) => (
+          <g>
+            {[0, 60, 120, 180, 240, 300].map((deg) => (
               <ellipse
                 key={deg}
-                cx="16"
-                cy="9"
-                rx="3"
-                ry="4.8"
+                cx="22"
+                cy="12"
+                rx="3.6"
+                ry="6"
                 fill={color}
-                opacity="0.88"
-                transform={`rotate(${deg} 16 14)`}
+                opacity="0.92"
+                transform={`rotate(${deg} 22 18)`}
               />
             ))}
-            <circle cx="16" cy="14" r="2.6" fill="#f5d26a" />
+            <circle cx="22" cy="18" r="3.4" fill="#f7d46c" />
           </g>
         ) : (
-          <circle cx="16" cy="15" r="3" fill="#6ea67d" opacity="0.6" />
+          <circle cx="22" cy="20" r="3.8" fill="#6ea67d" opacity="0.65" />
         )}
-      </svg>
+      </motion.svg>
     );
   }
 
-  // Fuji Sakura sapling
+  // Fuji Sakura cherry tree perched on a soft grassy bank (matches SoftHour Video 0 00:02)
+  const gradId = `tile-sakura-${idSuffix}`;
   return (
-    <svg
-      viewBox="0 0 40 36"
-      className={`pointer-events-none absolute right-2 bottom-2 w-8 h-7 transition-opacity duration-300 ${
-        met ? 'opacity-95' : 'opacity-28'
-      }`}
+    <motion.svg
+      viewBox="0 0 56 50"
+      animate={{ scale: met ? 1.03 : 0.93, opacity: met ? 0.96 : 0.36 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+      className="pointer-events-none absolute right-1.5 bottom-1.5 w-12 h-11"
       aria-hidden="true"
     >
+      <defs>
+        <radialGradient id={gradId} cx="40%" cy="30%" r="65%">
+          <stop offset="0%" stopColor="#fff4f8" />
+          <stop offset="55%" stopColor="#f6b3ca" />
+          <stop offset="100%" stopColor="#de84a4" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="28" cy="45" rx="15" ry="3.5" fill="#5e9669" opacity={met ? 0.32 : 0.16} />
       <path
-        d="M20 34 Q20 24 20 17 M20 24 Q14 20 11 17 M20 22 Q26 18 29 15"
+        d="M27 45 Q28 35 28 24 M29 45 Q28.5 36 28 24 M27.5 32 Q20 27 14 23 M28.5 30 Q36 25 42 21 M28 25 Q23 19 20 15 M28 25 Q33 19 37 15"
         stroke="currentColor"
         strokeWidth="2.1"
         strokeLinecap="round"
         fill="none"
-        opacity="0.6"
+        opacity="0.58"
       />
       {met ? (
-        <g className="flower-bloom">
-          <circle cx="20" cy="12" r="7.2" fill="#f3a8bf" opacity="0.92" />
-          <circle cx="12.5" cy="16" r="5.5" fill="#eba0b8" opacity="0.9" />
-          <circle cx="27.5" cy="15.5" r="5.8" fill="#f8bfd0" opacity="0.9" />
-          <circle cx="20" cy="10" r="3" fill="#fff2f6" opacity="0.82" />
+        <g>
+          <circle cx="16" cy="23" r="8.5" fill={`url(#${gradId})`} opacity="0.93" />
+          <circle cx="40" cy="22" r="8.5" fill={`url(#${gradId})`} opacity="0.93" />
+          <circle cx="23" cy="15.5" r="9.5" fill={`url(#${gradId})`} opacity="0.95" />
+          <circle cx="34" cy="15.5" r="9.5" fill={`url(#${gradId})`} opacity="0.95" />
+          <circle cx="28" cy="12" r="8.2" fill={`url(#${gradId})`} opacity="0.97" />
+          <circle cx="24" cy="12.5" r="3" fill="#ffffff" opacity="0.58" />
         </g>
       ) : (
         <g>
-          <circle cx="20" cy="14" r="3" fill={color} opacity="0.45" />
-          <circle cx="12.5" cy="17" r="2.2" fill={color} opacity="0.35" />
-          <circle cx="28" cy="16" r="2.2" fill={color} opacity="0.35" />
+          <circle cx="14" cy="23" r="2.4" fill={color} opacity="0.55" />
+          <circle cx="20" cy="15" r="2.6" fill={color} opacity="0.6" />
+          <circle cx="28" cy="19" r="2.6" fill={color} opacity="0.55" />
+          <circle cx="37" cy="15" r="2.5" fill={color} opacity="0.6" />
+          <circle cx="42" cy="21" r="2.3" fill={color} opacity="0.5" />
         </g>
       )}
-    </svg>
+    </motion.svg>
   );
 }
 
@@ -241,16 +268,11 @@ export function TodayView({
   onOpenCheckIn,
   onOpenLibrary,
   onOpenCalendar,
-  onOpenGoals,
-  onOpenProgress,
 }: TodayViewProps) {
   const {
-    currentUserId,
     activeData,
     activeProfile,
     myProfile,
-    datasetsByUser,
-    squadMembers,
     selectedDate,
     setSelectedDate,
     isReadOnly,
@@ -258,13 +280,11 @@ export function TodayView({
     updateDayLog,
     addCustomHabit,
     deleteCustomHabit,
-    adjustBookPages,
     upsertCalendarBlock,
     deleteCalendarBlock,
     saveJournalEntry,
   } = useWorkspace();
 
-  const [squareFocus, setSquareFocus] = useState<SquareBoardFocus>('all');
   const [editingHabit, setEditingHabit] = useState<CoreHabitId | null>(null);
   const [rowBurst, setRowBurst] = useState<{
     id: CoreHabitId;
@@ -324,8 +344,7 @@ export function TodayView({
 
   const todayStr = todayDateStr();
 
-  // Compute strong-day streak, 7-day average, 30-day XP, and per-habit streaks cleanly
-  const { strongStreak, avgCorePct7d, xpEarned30d, habitStreaks } = useMemo(() => {
+  const { strongStreak, habitStreaks } = useMemo(() => {
     const isStrong = (dStr: string) =>
       evaluateDay(getDayLogSafe(activeData.logsByDate, dStr)).metCount >= STRONG_DAY_MIN_MET;
 
@@ -340,18 +359,6 @@ export function TodayView({
         break;
       }
     }
-
-    const last7 = getLastNDates(selectedDate, 7, 0);
-    const sum7 = last7.reduce(
-      (acc, d) => acc + evaluateDay(getDayLogSafe(activeData.logsByDate, d)).corePct,
-      0
-    );
-
-    const last30 = getLastNDates(selectedDate, 30, 0);
-    const xp30 = last30.reduce(
-      (acc, d) => acc + evaluateDay(getDayLogSafe(activeData.logsByDate, d)).metCount * 15,
-      0
-    );
 
     const streaks = {} as Record<CoreHabitId, number>;
     CORE_HABITS_META.forEach((h) => {
@@ -369,22 +376,8 @@ export function TodayView({
       streaks[h.id] = s;
     });
 
-    return {
-      strongStreak: streak,
-      avgCorePct7d: Math.round(sum7 / 7),
-      xpEarned30d: xp30,
-      habitStreaks: streaks,
-    };
+    return { strongStreak: streak, habitStreaks: streaks };
   }, [activeData.logsByDate, selectedDate, todayStr]);
-
-  const peerLogsList = useMemo(() => {
-    const activeUid = activeProfile.userId || currentUserId;
-    return squadMembers
-      .map((m) => m.userId)
-      .filter((uid) => uid !== activeUid)
-      .map((uid) => datasetsByUser[uid]?.logsByDate)
-      .filter((logs): logs is Record<string, DailyLog> => Boolean(logs));
-  }, [activeProfile.userId, currentUserId, datasetsByUser, squadMembers]);
 
   const sleepWeekNights: SleepWeekDay[] = useMemo(() => {
     const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -430,11 +423,11 @@ export function TodayView({
     setRowBurst({
       id: habitId,
       key: Date.now() + Math.random(),
-      label: res.chipLabel,
+      label: res.crossedGoal ? '+15 XP' : res.chipLabel,
       celebrated: res.crossedGoal,
     });
     if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
-    burstTimerRef.current = window.setTimeout(() => setRowBurst(null), 900);
+    burstTimerRef.current = window.setTimeout(() => setRowBurst(null), 950);
 
     setLastUndo({
       label: `${habitTitle} · ${res.chipLabel}`,
@@ -501,7 +494,7 @@ export function TodayView({
       kind: 'toggle',
       title: 'Fitness',
       rule: log.gymSplit ? log.gymSplit : 'Daily movement',
-      valueLabel: log.gymDone ? 'Done today' : 'Not yet',
+      valueLabel: log.gymDone ? 'Done today' : 'Tap to bloom',
       progressPct: log.gymDone ? 100 : 0,
       met: log.gymDone,
       glowColor: HABIT_COLOR_MAP.gym,
@@ -520,7 +513,7 @@ export function TodayView({
       kind: 'toggle',
       title: 'Cold shower',
       rule: 'Daily cold exposure',
-      valueLabel: log.coldShowerDone ? 'Done today' : 'Not yet',
+      valueLabel: log.coldShowerDone ? 'Done today' : 'Tap to bloom',
       progressPct: log.coldShowerDone ? 100 : 0,
       met: Boolean(log.coldShowerDone),
       glowColor: HABIT_COLOR_MAP.coldShower,
@@ -539,7 +532,7 @@ export function TodayView({
       kind: 'toggle',
       title: 'Nutrition',
       rule: 'Clean meals',
-      valueLabel: log.nutritionDone ? 'Done today' : 'Not yet',
+      valueLabel: log.nutritionDone ? 'Done today' : 'Tap to bloom',
       progressPct: log.nutritionDone ? 100 : 0,
       met: log.nutritionDone,
       glowColor: HABIT_COLOR_MAP.nutrition,
@@ -736,7 +729,7 @@ export function TodayView({
         ? `${formatMinsToHm(log.phoneMin)} · Limit Exceeded`
         : log.phoneLogged
           ? `${formatMinsToHm(log.phoneMin)} · Under 1h`
-          : 'Not logged yet',
+          : 'Tap to log ≤1h',
       stepLabel: '15m',
       progressPct: phoneMet ? 100 : log.phoneLogged ? 40 : 0,
       met: phoneMet,
@@ -844,13 +837,13 @@ export function TodayView({
         onSelectDate={setSelectedDate}
       />
 
-      {/* ROW 1: SOFTHOUR FROSTED 11-HABIT BENTO GRID (8 cols) + DRINK WATER GLASS (4 cols) */}
+      {/* ROW 1: SOFTHOUR TALL FROSTED PORTRAIT HABITS (8 cols) + DRINK WATER GLASS (4 cols) */}
       <section
         data-testid="habits-tracker-list"
         className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch"
       >
-        {/* LEFT 8 COLS: FROSTED HABITS CONTAINER (4 x 3 SYMMETRICAL GRID) */}
-        <SurfaceCard className="xl:col-span-8 rounded-[24px] p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+        {/* LEFT 8 COLS: FROSTED HABITS CARD (4 x 3 SYMMETRICAL PORTRAIT GRID) */}
+        <SurfaceCard className="xl:col-span-8 rounded-[24px] p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-start justify-between gap-2.5">
             <div>
               <h2 className="font-editorial text-2xl font-semibold leading-tight">Habits</h2>
@@ -858,20 +851,17 @@ export function TodayView({
                 {todayEval.metCount} of {todayEval.totalCore} done ({todayEval.corePct}%)
                 {atRiskSet.size > 0
                   ? ` · ${atRiskSet.size} missed yesterday — protect them today`
-                  : " · Tap one when it's done"}
+                  : ' · Tap any card to bloom it'}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* SoftHour horizontal 11-dot progress chain */}
               <div className="inline-flex items-center gap-1" aria-label="Habit completion dots">
                 {habitTiles.map((tile) => (
-                  <button
+                  <span
                     key={`dot-${tile.id}`}
-                    type="button"
                     title={`${tile.title}: ${tile.met ? 'Done' : 'Not yet'}`}
-                    onClick={() => setSquareFocus(tile.id)}
-                    className="w-2.5 h-2.5 rounded-full transition-transform hover:scale-125"
+                    className="w-2.5 h-2.5 rounded-full transition-all duration-300"
                     style={{
                       background: tile.warn
                         ? 'var(--danger)'
@@ -884,88 +874,121 @@ export function TodayView({
                 ))}
               </div>
 
-              {lastUndo && lastUndo.dateStr === selectedDate && !isReadOnly && (
-                <div
-                  role="status"
-                  className="drawer-reveal flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px]"
-                  style={{
-                    background: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  <span className="max-w-[130px] truncate">{lastUndo.label}</span>
-                  <button
-                    type="button"
-                    onClick={handleUndoLast}
-                    className="tactile-btn font-semibold inline-flex items-center gap-1 hover:underline"
-                    style={{ color: 'var(--accent)' }}
+              <AnimatePresence>
+                {lastUndo && lastUndo.dateStr === selectedDate && !isReadOnly && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.92, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
+                    role="status"
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px]"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
                   >
-                    <Undo2 className="w-3 h-3" />
-                    Undo
-                  </button>
-                </div>
-              )}
+                    <span className="max-w-[130px] truncate">{lastUndo.label}</span>
+                    <button
+                      type="button"
+                      onClick={handleUndoLast}
+                      className="tactile-btn font-semibold inline-flex items-center gap-1 hover:underline"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      <Undo2 className="w-3 h-3" />
+                      Undo
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
 
-          {/* 4 x 3 Symmetrical Frosted Habit Tiles (11 Core Habits + 1 Dashed Plant Bonus Tile) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+          {/* 4 x 3 SoftHour Tall Portrait Frosted Pastel Habit Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {habitTiles.map((tile) => {
               const Icon = tile.icon;
               const isOpen = editingHabit === tile.id;
-              const isFocused = squareFocus === tile.id;
               const activeBurst = rowBurst?.id === tile.id ? rowBurst : null;
               const streak = habitStreaks[tile.id] ?? 0;
 
+              const handleCardClick = () => {
+                if (isReadOnly) return;
+                if (tile.kind === 'phone' && !log.phoneLogged && tile.onQuickConfirmPhone) {
+                  tile.onQuickConfirmPhone();
+                } else {
+                  tile.onIncrement();
+                }
+              };
+
               return (
-                <div
+                <motion.div
                   key={tile.id}
                   data-habit-id={tile.id}
                   data-met={String(tile.met)}
-                  onClick={() => setSquareFocus(tile.id)}
-                  className="softhour-habit-card group p-2.5 flex flex-col justify-between gap-2 min-h-[114px] cursor-pointer overflow-hidden"
+                  whileHover={isReadOnly ? undefined : { y: -3 }}
+                  whileTap={isReadOnly ? undefined : { scale: 0.975 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  onClick={handleCardClick}
+                  className="softhour-habit-card group relative rounded-[20px] border p-3.5 flex flex-col justify-between min-h-[148px] cursor-pointer overflow-hidden select-none"
                   style={{
                     background: tile.met
-                      ? `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 20%, var(--bg-elevated)) 0%, color-mix(in srgb, ${tile.glowColor} 10%, var(--bg-elevated)) 100%)`
-                      : `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 6%, var(--bg-elevated)) 0%, var(--bg-elevated) 100%)`,
+                      ? `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 22%, var(--bg-elevated)) 0%, color-mix(in srgb, ${tile.glowColor} 10%, var(--bg-surface)) 100%)`
+                      : `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 7%, var(--bg-surface)) 0%, var(--bg-elevated) 100%)`,
                     borderColor: tile.warn
                       ? 'var(--danger)'
-                      : isFocused
-                        ? tile.glowColor
-                        : tile.met
-                          ? `color-mix(in srgb, ${tile.glowColor} 44%, transparent)`
-                          : 'var(--border-subtle)',
+                      : tile.met
+                        ? `color-mix(in srgb, ${tile.glowColor} 48%, transparent)`
+                        : 'var(--border-subtle)',
                   }}
                 >
-                  {/* SoftHour Rising Wavy Translucent Liquid Progress Wash Inside Tile */}
+                  {/* Smooth Spring Rising Liquid Progress Wash Inside Partial Cards */}
                   {tile.progressPct > 0 && !tile.met && (
-                    <div
+                    <motion.div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-500"
+                      initial={false}
+                      animate={{ height: `${Math.max(16, Math.min(86, tile.progressPct))}%` }}
+                      transition={{ type: 'spring', stiffness: 200, damping: 26 }}
+                      className="pointer-events-none absolute inset-x-0 bottom-0"
                       style={{
-                        height: `${Math.max(16, Math.min(88, tile.progressPct))}%`,
-                        background: `linear-gradient(180deg, color-mix(in srgb, ${tile.glowColor} 20%, transparent) 0%, color-mix(in srgb, ${tile.glowColor} 12%, transparent) 100%)`,
+                        background: `linear-gradient(180deg, color-mix(in srgb, ${tile.glowColor} 22%, transparent) 0%, color-mix(in srgb, ${tile.glowColor} 11%, transparent) 100%)`,
                         borderTop: `1px solid color-mix(in srgb, ${tile.glowColor} 32%, transparent)`,
                       }}
                     />
                   )}
 
-                  <MiniWorldEmblem world={activeWorld} met={tile.met} color={tile.glowColor} />
+                  {/* Painterly Corner World Emblem */}
+                  <MiniWorldEmblem
+                    world={activeWorld}
+                    met={tile.met}
+                    color={tile.glowColor}
+                    idSuffix={tile.id}
+                  />
 
-                  {activeBurst && (
-                    <span
-                      key={activeBurst.key}
-                      aria-hidden="true"
-                      className="float-reward-chip"
-                      style={{
-                        background: tile.warn ? 'var(--danger)' : tile.glowColor,
-                        color: '#ffffff',
-                      }}
-                    >
-                      {activeBurst.label}
-                    </span>
-                  )}
+                  {/* SoftHour Floating Golden +15 XP / Delta Reward Chip */}
+                  <AnimatePresence>
+                    {activeBurst && (
+                      <motion.span
+                        key={activeBurst.key}
+                        aria-hidden="true"
+                        initial={{ opacity: 0, y: 10, scale: 0.78 }}
+                        animate={{ opacity: 1, y: -18, scale: 1 }}
+                        exit={{ opacity: 0, y: -32, scale: 0.9 }}
+                        transition={{ duration: 0.78, ease: 'easeOut' }}
+                        className="pointer-events-none absolute right-3 top-9 z-30 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow-md"
+                        style={{
+                          background: activeBurst.celebrated
+                            ? 'linear-gradient(135deg, #f8d878 0%, #e4a846 100%)'
+                            : tile.warn
+                              ? 'var(--danger)'
+                              : tile.glowColor,
+                          color: activeBurst.celebrated ? '#2a1d0d' : '#ffffff',
+                        }}
+                      >
+                        {activeBurst.label}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
 
                   {activeBurst?.celebrated && (
                     <span key={`sp-${activeBurst.key}`} aria-hidden="true" className="sparkle-burst">
@@ -985,24 +1008,26 @@ export function TodayView({
                     </span>
                   )}
 
-                  {/* Top Row: Quiet Circular Icon (morphs to check when met) + Streak + Whisper 2nd day + Hover Adjust */}
-                  <div className="flex items-center justify-between gap-1.5 relative z-10">
+                  {/* TOP ROW: Spring Icon/Check Badge + Quiet Micro-Controls */}
+                  <div className="flex items-start justify-between gap-1 relative z-10">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                          tile.met ? 'met-pop' : ''
-                        }`}
+                      <motion.span
+                        key={`${tile.id}-badge-${tile.met}`}
+                        initial={tile.met ? { scale: 0.72 } : false}
+                        animate={{ scale: 1 }}
+                        transition={{ type: 'spring', stiffness: 450, damping: 18 }}
+                        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
                         style={
                           tile.met
                             ? { background: tile.glowColor, color: '#ffffff' }
                             : {
-                                background: `color-mix(in srgb, ${tile.glowColor} 16%, var(--bg-surface))`,
+                                background: `color-mix(in srgb, ${tile.glowColor} 15%, var(--bg-surface))`,
                                 color: tile.glowColor,
                               }
                         }
                       >
-                        {tile.met ? <Check className="w-3 h-3" /> : <Icon className="w-3 h-3" />}
-                      </span>
+                        {tile.met ? <Check className="w-3.5 h-3.5 stroke-[2.6]" /> : <Icon className="w-3.5 h-3.5" />}
+                      </motion.span>
                       {streak > 0 && (
                         <span
                           className="inline-flex items-center gap-0.5 text-[10px] font-semibold tabular-nums"
@@ -1012,146 +1037,47 @@ export function TodayView({
                           {streak}
                         </span>
                       )}
-                      {atRiskSet.has(tile.id) && !tile.met && (
-                        <span
-                          title="Missed yesterday — don't miss twice"
-                          className="text-[9px] font-semibold tracking-tight shrink-0 opacity-85"
-                          style={{ color: 'var(--warning)' }}
-                        >
-                          2nd day
-                        </span>
-                      )}
                     </div>
 
-                    <button
-                      type="button"
-                      aria-label={`Adjust ${tile.title}`}
-                      aria-expanded={isOpen}
-                      aria-controls={isOpen ? 'habit-inline-editor' : undefined}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingHabit((cur) => (cur === tile.id ? null : tile.id));
-                      }}
-                      className={`tactile-btn w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-opacity ${
-                        isOpen ? 'opacity-100' : 'opacity-40 group-hover:opacity-100 focus:opacity-100'
-                      }`}
-                      style={
-                        isOpen
-                          ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                          : { color: 'var(--text-muted)' }
-                      }
-                      title={`Notes & exact details for ${tile.title}`}
+                    {/* Top-right whisper micro-controls (keeps lower area pure & spacious) */}
+                    <div
+                      className="flex items-center gap-1 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <SlidersHorizontal className="w-3 h-3" />
-                    </button>
-                  </div>
-
-                  {/* Middle: Clean Title + Soft Live Progress */}
-                  <div className="relative z-10 pr-6">
-                    <p className="text-[13px] font-semibold leading-tight truncate">{tile.title}</p>
-                    <p
-                      className="text-[11px] font-medium tabular-nums truncate mt-0.5"
-                      style={{
-                        color: tile.warn ? 'var(--danger)' : tile.met ? tile.glowColor : 'var(--text-muted)',
-                      }}
-                    >
-                      {tile.valueLabel}
-                    </p>
-                  </div>
-
-                  {/* Bottom Row: SoftHour Whisper-Quiet Translucent Micro-Controls */}
-                  <div
-                    className="relative z-10 flex items-center gap-1.5 pt-0.5"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {tile.kind === 'toggle' && (
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        aria-label={`Log ${tile.title}`}
-                        onClick={tile.onIncrement}
-                        className="tactile-btn h-6 px-2.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
-                        style={
-                          tile.met
-                            ? {
-                                background: `color-mix(in srgb, ${tile.glowColor} 24%, var(--bg-surface))`,
-                                color: tile.glowColor,
-                              }
-                            : {
-                                background: 'color-mix(in srgb, var(--bg-surface) 70%, transparent)',
-                                color: 'var(--text-muted)',
-                              }
-                        }
-                      >
-                        <Check className="w-2.5 h-2.5" />
-                        {tile.met ? 'Done' : 'Tap to bloom'}
-                      </button>
-                    )}
-
-                    {(tile.kind === 'stepper' || tile.kind === 'water') && (
-                      <div
-                        className="inline-flex items-center rounded-full p-0.5"
-                        style={{
-                          background: 'color-mix(in srgb, var(--bg-surface) 64%, transparent)',
-                        }}
-                      >
-                        <button
-                          type="button"
-                          disabled={isReadOnly || !tile.canDecrement}
-                          aria-label={tile.kind === 'water' ? 'Step water down' : `Decrease ${tile.title}`}
-                          onClick={tile.onDecrement}
-                          className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
-                          style={{ color: 'var(--text-primary)' }}
-                        >
-                          <Minus className="w-2.5 h-2.5" />
-                        </button>
-                        <span
-                          className="px-1.5 text-[10px] font-medium tabular-nums select-none"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          {tile.stepLabel}
-                        </span>
+                      {tile.kind === 'toggle' && (
                         <button
                           type="button"
                           disabled={isReadOnly}
-                          aria-label={tile.kind === 'water' ? 'Step water up' : `Increase ${tile.title}`}
+                          aria-label={`Log ${tile.title}`}
                           onClick={tile.onIncrement}
-                          className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
-                          style={{
-                            background: `color-mix(in srgb, ${tile.glowColor} 24%, var(--bg-surface))`,
-                            color: tile.glowColor,
-                          }}
+                          className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-45"
+                          style={
+                            tile.met
+                              ? {
+                                  background: `color-mix(in srgb, ${tile.glowColor} 22%, var(--bg-surface))`,
+                                  color: tile.glowColor,
+                                }
+                              : {
+                                  background: 'color-mix(in srgb, var(--bg-surface) 74%, transparent)',
+                                  color: 'var(--text-muted)',
+                                }
+                          }
                         >
-                          <Plus className="w-2.5 h-2.5" />
+                          <Check className="w-3 h-3" />
                         </button>
-                      </div>
-                    )}
+                      )}
 
-                    {tile.kind === 'phone' && (
-                      <div className="inline-flex items-center gap-1">
-                        {!log.phoneLogged && tile.onQuickConfirmPhone && (
-                          <button
-                            type="button"
-                            disabled={isReadOnly}
-                            aria-label="Confirm phone under 1 hour"
-                            onClick={tile.onQuickConfirmPhone}
-                            className="tactile-btn h-6 px-2 rounded-full text-[10px] font-semibold disabled:opacity-50"
-                            style={{
-                              background: 'var(--success-soft)',
-                              color: 'var(--success)',
-                            }}
-                          >
-                            ≤1h
-                          </button>
-                        )}
+                      {(tile.kind === 'stepper' || tile.kind === 'water') && (
                         <div
                           className="inline-flex items-center rounded-full p-0.5"
-                          style={{ background: 'color-mix(in srgb, var(--bg-surface) 64%, transparent)' }}
+                          style={{
+                            background: 'color-mix(in srgb, var(--bg-surface) 74%, transparent)',
+                          }}
                         >
                           <button
                             type="button"
                             disabled={isReadOnly || !tile.canDecrement}
-                            aria-label="Subtract 15m phone"
+                            aria-label={tile.kind === 'water' ? 'Step water down' : `Decrease ${tile.title}`}
                             onClick={tile.onDecrement}
                             className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
                             style={{ color: 'var(--text-primary)' }}
@@ -1161,33 +1087,133 @@ export function TodayView({
                           <button
                             type="button"
                             disabled={isReadOnly}
-                            aria-label="Add 15m phone"
+                            aria-label={tile.kind === 'water' ? 'Step water up' : `Increase ${tile.title}`}
                             onClick={tile.onIncrement}
                             className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
                             style={{
-                              background: tile.warn ? 'var(--danger)' : 'transparent',
-                              color: tile.warn ? '#ffffff' : 'var(--text-primary)',
+                              background: `color-mix(in srgb, ${tile.glowColor} 24%, var(--bg-surface))`,
+                              color: tile.glowColor,
                             }}
                           >
                             <Plus className="w-2.5 h-2.5" />
                           </button>
                         </div>
-                      </div>
-                    )}
+                      )}
+
+                      {tile.kind === 'phone' && (
+                        <div className="inline-flex items-center gap-0.5">
+                          {!log.phoneLogged && tile.onQuickConfirmPhone && (
+                            <button
+                              type="button"
+                              disabled={isReadOnly}
+                              aria-label="Confirm phone under 1 hour"
+                              onClick={tile.onQuickConfirmPhone}
+                              className="tactile-btn h-5 px-1.5 rounded-full text-[9.5px] font-semibold disabled:opacity-50"
+                              style={{
+                                background: 'var(--success-soft)',
+                                color: 'var(--success)',
+                              }}
+                            >
+                              ≤1h
+                            </button>
+                          )}
+                          <div
+                            className="inline-flex items-center rounded-full p-0.5"
+                            style={{ background: 'color-mix(in srgb, var(--bg-surface) 74%, transparent)' }}
+                          >
+                            <button
+                              type="button"
+                              disabled={isReadOnly || !tile.canDecrement}
+                              aria-label="Subtract 15m phone"
+                              onClick={tile.onDecrement}
+                              className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              <Minus className="w-2.5 h-2.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isReadOnly}
+                              aria-label="Add 15m phone"
+                              onClick={tile.onIncrement}
+                              className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
+                              style={{
+                                background: tile.warn ? 'var(--danger)' : 'transparent',
+                                color: tile.warn ? '#ffffff' : 'var(--text-primary)',
+                              }}
+                            >
+                              <Plus className="w-2.5 h-2.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        aria-label={`Adjust ${tile.title}`}
+                        aria-expanded={isOpen}
+                        aria-controls={isOpen ? 'habit-inline-editor' : undefined}
+                        onClick={() => setEditingHabit((cur) => (cur === tile.id ? null : tile.id))}
+                        className={`tactile-btn w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-opacity ${
+                          isOpen ? 'opacity-100' : 'opacity-35 group-hover:opacity-100 focus:opacity-100'
+                        }`}
+                        style={
+                          isOpen
+                            ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                            : { color: 'var(--text-muted)' }
+                        }
+                        title={`Notes & exact details for ${tile.title}`}
+                      >
+                        <SlidersHorizontal className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
-                </div>
+
+                  {/* BOTTOM-LEFT: Clean SoftHour Portrait Typography (pr-10 keeps sakura art clear) */}
+                  <div className="relative z-10 pr-10 pt-5 space-y-0.5">
+                    <p className="text-[13.5px] font-semibold leading-snug line-clamp-1">
+                      {tile.title}
+                    </p>
+                    <p
+                      className="text-[11.5px] font-medium tabular-nums truncate"
+                      style={{
+                        color: tile.warn ? 'var(--danger)' : tile.met ? tile.glowColor : 'var(--text-muted)',
+                      }}
+                    >
+                      {tile.valueLabel}
+                    </p>
+                    <p
+                      className="text-[10px] flex items-center gap-1.5 flex-wrap leading-tight pt-0.5"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      <span className="truncate opacity-80">{tile.rule}</span>
+                      {atRiskSet.has(tile.id) && !tile.met && (
+                        <span
+                          title="Missed yesterday — don't miss twice"
+                          className="font-semibold shrink-0"
+                          style={{ color: 'var(--warning)' }}
+                        >
+                          2nd day
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </motion.div>
               );
             })}
 
-            {/* 12th Symmetrical Slot: SoftHour Dashed "+ Plant another" Bonus Habit Tile */}
-            <button
+            {/* 12th Symmetrical Slot: SoftHour Dashed "+ Plant another" Card */}
+            <motion.button
               type="button"
               disabled={isReadOnly}
+              whileHover={isReadOnly ? undefined : { y: -3 }}
+              whileTap={isReadOnly ? undefined : { scale: 0.975 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
               onClick={() => {
                 setShowCustomForm(true);
                 tasksSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
-              className="rounded-[18px] border border-dashed p-2.5 min-h-[112px] flex flex-col items-center justify-center gap-1.5 text-center transition hover:opacity-100 opacity-80 disabled:opacity-40 cursor-pointer"
+              className="rounded-[20px] border border-dashed p-3.5 min-h-[148px] flex flex-col items-center justify-center gap-2 text-center transition hover:opacity-100 opacity-80 disabled:opacity-40 cursor-pointer"
               style={{
                 borderColor: 'var(--border-strong)',
                 background: 'color-mix(in srgb, var(--bg-elevated) 55%, transparent)',
@@ -1195,20 +1221,20 @@ export function TodayView({
               }}
             >
               <span
-                className="w-8 h-8 rounded-full flex items-center justify-center border"
+                className="w-9 h-9 rounded-full flex items-center justify-center border"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}
               >
                 <Sparkles className="w-4 h-4" />
               </span>
               <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Plant bonus habit
+                Plant another
               </span>
               <span className="text-[10.5px]">
                 {activeData.customHabits.length > 0
-                  ? `${activeData.customHabits.length} active below`
-                  : 'Custom daily routine'}
+                  ? `${activeData.customHabits.length} bonus active`
+                  : 'Custom daily habit'}
               </span>
-            </button>
+            </motion.button>
           </div>
         </SurfaceCard>
 
@@ -1219,343 +1245,345 @@ export function TodayView({
             omitHabitId
             waterL={log.waterL}
             disabled={isReadOnly}
-            selected={squareFocus === 'water'}
             neverMissTwice={atRiskSet.has('water')}
-            onSelectHabit={() => setSquareFocus('water')}
             onChange={handleWaterChange}
           />
         </div>
       </section>
 
-      {/* SINGLE INLINE DETAILS DRAWER — AT MOST ONE OPEN AT A TIME */}
+      {/* SINGLE EXCLUSIVE INLINE ADJUST DRAWER (FRAMER MOTION SPRING) */}
       {editingMeta && (
-        <div
+        <motion.div
+          key={`inline-habit-drawer-${editingHabit}`}
           id="habit-inline-editor"
           role="region"
           aria-label={`Adjust ${editingMeta.title}`}
           data-testid="habit-inline-editor"
+          initial={{ opacity: 0, y: -8, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
         >
-          <SurfaceCard className="drawer-reveal p-4 sm:p-5 rounded-[22px] space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-editorial text-lg font-semibold leading-tight">
-                  Adjust {editingMeta.title}
-                </h3>
+            <SurfaceCard className="p-4 sm:p-5 rounded-[22px] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-editorial text-lg font-semibold leading-tight">
+                    Adjust {editingMeta.title}
+                  </h3>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {editingMeta.rule} · {editingMeta.valueLabel}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close habit editor"
+                  onClick={() => setEditingHabit(null)}
+                  className="tactile-btn p-1.5 rounded-full"
+                  style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {editingHabit === 'water' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="exact-water-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Exact liters:
+                  </label>
+                  <input
+                    id="exact-water-input"
+                    type="number"
+                    inputMode="decimal"
+                    aria-label="Water liters"
+                    step="0.1"
+                    min="0"
+                    disabled={isReadOnly}
+                    value={log.waterL}
+                    onChange={(e) =>
+                      updateDayLog(selectedDate, {
+                        waterL: Math.min(99.9, Math.max(0, Number(e.target.value) || 0)),
+                      })
+                    }
+                    className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  />
+                </div>
+              )}
+
+              {editingHabit === 'gym' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {GYM_SPLITS.map((sp) => (
+                      <button
+                        key={sp}
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => updateDayLog(selectedDate, { gymSplit: log.gymSplit === sp ? '' : sp })}
+                        className="tactile-btn px-3 py-1 rounded-full text-xs font-medium border"
+                        style={
+                          log.gymSplit === sp
+                            ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'var(--accent)' }
+                            : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                        }
+                      >
+                        {sp}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    disabled={isReadOnly}
+                    placeholder="Optional fitness note (run, yoga, sport...)"
+                    value={log.gymNote}
+                    onChange={(e) => updateDayLog(selectedDate, { gymNote: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  />
+                </div>
+              )}
+
+              {editingHabit === 'coldShower' && (
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {editingMeta.rule} · {editingMeta.valueLabel}
+                  Daily cold shower (2–5 min). Tap the Cold shower card to mark it complete.
                 </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close habit editor"
-                onClick={() => setEditingHabit(null)}
-                className="tactile-btn p-1.5 rounded-full"
-                style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+              )}
 
-            {editingHabit === 'water' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor="exact-water-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Exact liters:
-                </label>
-                <input
-                  id="exact-water-input"
-                  type="number"
-                  inputMode="decimal"
-                  aria-label="Water liters"
-                  step="0.1"
-                  min="0"
-                  disabled={isReadOnly}
-                  value={log.waterL}
-                  onChange={(e) =>
-                    updateDayLog(selectedDate, {
-                      waterL: Math.min(99.9, Math.max(0, Number(e.target.value) || 0)),
-                    })
-                  }
-                  className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
-
-            {editingHabit === 'gym' && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {GYM_SPLITS.map((sp) => (
-                    <button
-                      key={sp}
-                      type="button"
+              {editingHabit === 'language' && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="exact-language-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Exact minutes:
+                    </label>
+                    <input
+                      id="exact-language-input"
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="New language minutes"
+                      min="0"
+                      max="1440"
                       disabled={isReadOnly}
-                      onClick={() => updateDayLog(selectedDate, { gymSplit: log.gymSplit === sp ? '' : sp })}
-                      className="tactile-btn px-3 py-1 rounded-full text-xs font-medium border"
-                      style={
-                        log.gymSplit === sp
-                          ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'var(--accent)' }
-                          : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                      value={log.languageMin || 0}
+                      onChange={(e) =>
+                        updateDayLog(selectedDate, {
+                          languageMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                        })
                       }
+                      className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+                  <input
+                    disabled={isReadOnly}
+                    placeholder="Language & focus (e.g. Spanish · 20m speaking)..."
+                    value={log.languageNote || ''}
+                    onChange={(e) => updateDayLog(selectedDate, { languageNote: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  />
+                </div>
+              )}
+
+              {editingHabit === 'nutrition' && (
+                <input
+                  disabled={isReadOnly}
+                  placeholder="Optional meals note..."
+                  value={log.nutritionNote}
+                  onChange={(e) => updateDayLog(selectedDate, { nutritionNote: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                />
+              )}
+
+              {editingHabit === 'sleep' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="exact-sleep-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Exact hours:
+                  </label>
+                  <input
+                    id="exact-sleep-input"
+                    type="number"
+                    inputMode="decimal"
+                    aria-label="Sleep hours"
+                    step="0.5"
+                    min="0"
+                    max="24"
+                    disabled={isReadOnly}
+                    value={log.sleepHours}
+                    onChange={(e) =>
+                      updateDayLog(selectedDate, {
+                        sleepHours: Math.min(24, Math.max(0, Number(e.target.value) || 0)),
+                      })
+                    }
+                    className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  />
+                </div>
+              )}
+
+              {editingHabit === 'college' && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="exact-college-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Exact minutes:
+                    </label>
+                    <input
+                      id="exact-college-input"
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="College minutes"
+                      min="0"
+                      disabled={isReadOnly}
+                      value={log.collegeMin}
+                      onChange={(e) =>
+                        updateDayLog(selectedDate, {
+                          collegeMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                        })
+                      }
+                      className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+                  <input
+                    disabled={isReadOnly}
+                    placeholder="Subjects studied..."
+                    value={log.collegeNote}
+                    onChange={(e) => updateDayLog(selectedDate, { collegeNote: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  />
+                </div>
+              )}
+
+              {editingHabit === 'extra' && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="exact-extra-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Exact minutes:
+                    </label>
+                    <input
+                      id="exact-extra-input"
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="Extra learning minutes"
+                      min="0"
+                      disabled={isReadOnly}
+                      value={log.extraMin}
+                      onChange={(e) =>
+                        updateDayLog(selectedDate, {
+                          extraMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                        })
+                      }
+                      className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+                  {skills.length > 0 && (
+                    <select
+                      aria-label="Link skill to extra learning"
+                      disabled={isReadOnly}
+                      value={log.extraSkillId ?? ''}
+                      onChange={(e) => updateDayLog(selectedDate, { extraSkillId: e.target.value || null })}
+                      className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     >
-                      {sp}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  disabled={isReadOnly}
-                  placeholder="Optional fitness note (run, yoga, sport...)"
-                  value={log.gymNote}
-                  onChange={(e) => updateDayLog(selectedDate, { gymNote: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
-
-            {editingHabit === 'coldShower' && (
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Daily cold shower (2–5 min). Use the Mark / Done button on the tile to log today.
-              </p>
-            )}
-
-            {editingHabit === 'language' && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="exact-language-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Exact minutes:
-                  </label>
+                      <option value="">Link to a skill (optional)</option>
+                      {[...skills]
+                        .sort((a, b) => Number(a.completed) - Number(b.completed))
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.completed ? `${s.name} (mastered)` : s.name}
+                          </option>
+                        ))}
+                    </select>
+                  )}
                   <input
-                    id="exact-language-input"
-                    type="number"
-                    inputMode="numeric"
-                    aria-label="New language minutes"
-                    min="0"
-                    max="1440"
                     disabled={isReadOnly}
-                    value={log.languageMin || 0}
-                    onChange={(e) =>
-                      updateDayLog(selectedDate, {
-                        languageMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
-                      })
-                    }
-                    className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
+                    placeholder="What did you build or learn?"
+                    value={log.extraNote}
+                    onChange={(e) => updateDayLog(selectedDate, { extraNote: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
                     style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                   />
                 </div>
-                <input
-                  disabled={isReadOnly}
-                  placeholder="Language & focus (e.g. Spanish · 20m speaking)..."
-                  value={log.languageNote || ''}
-                  onChange={(e) => updateDayLog(selectedDate, { languageNote: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
+              )}
 
-            {editingHabit === 'nutrition' && (
-              <input
-                disabled={isReadOnly}
-                placeholder="Optional meals note..."
-                value={log.nutritionNote}
-                onChange={(e) => updateDayLog(selectedDate, { nutritionNote: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
-                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-              />
-            )}
-
-            {editingHabit === 'sleep' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor="exact-sleep-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Exact hours:
-                </label>
-                <input
-                  id="exact-sleep-input"
-                  type="number"
-                  inputMode="decimal"
-                  aria-label="Sleep hours"
-                  step="0.5"
-                  min="0"
-                  max="24"
-                  disabled={isReadOnly}
-                  value={log.sleepHours}
-                  onChange={(e) =>
-                    updateDayLog(selectedDate, {
-                      sleepHours: Math.min(24, Math.max(0, Number(e.target.value) || 0)),
-                    })
-                  }
-                  className="w-24 text-center py-2 rounded-xl border text-base sm:text-sm font-semibold tabular-nums outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
-
-            {editingHabit === 'college' && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="exact-college-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Exact minutes:
-                  </label>
-                  <input
-                    id="exact-college-input"
-                    type="number"
-                    inputMode="numeric"
-                    aria-label="College minutes"
-                    min="0"
-                    disabled={isReadOnly}
-                    value={log.collegeMin}
-                    onChange={(e) =>
-                      updateDayLog(selectedDate, {
-                        collegeMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
-                      })
-                    }
-                    className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
-                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                  />
-                </div>
-                <input
-                  disabled={isReadOnly}
-                  placeholder="Subjects studied..."
-                  value={log.collegeNote}
-                  onChange={(e) => updateDayLog(selectedDate, { collegeNote: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
-
-            {editingHabit === 'extra' && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="exact-extra-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Exact minutes:
-                  </label>
-                  <input
-                    id="exact-extra-input"
-                    type="number"
-                    inputMode="numeric"
-                    aria-label="Extra learning minutes"
-                    min="0"
-                    disabled={isReadOnly}
-                    value={log.extraMin}
-                    onChange={(e) =>
-                      updateDayLog(selectedDate, {
-                        extraMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
-                      })
-                    }
-                    className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
-                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                  />
-                </div>
-                {skills.length > 0 && (
-                  <select
-                    aria-label="Link skill to extra learning"
-                    disabled={isReadOnly}
-                    value={log.extraSkillId ?? ''}
-                    onChange={(e) => updateDayLog(selectedDate, { extraSkillId: e.target.value || null })}
-                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
-                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              {editingHabit === 'reading' && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="exact-reading-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Exact pages:
+                    </label>
+                    <input
+                      id="exact-reading-input"
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="Reading pages"
+                      min="0"
+                      disabled={isReadOnly}
+                      value={log.readingPages}
+                      onChange={(e) =>
+                        updateDayLog(selectedDate, {
+                          readingPages: Math.min(100000, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                        })
+                      }
+                      className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenLibrary}
+                    className="text-xs font-semibold hover:underline"
+                    style={{ color: 'var(--accent)' }}
                   >
-                    <option value="">Link to a skill (optional)</option>
-                    {[...skills]
-                      .sort((a, b) => Number(a.completed) - Number(b.completed))
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.completed ? `${s.name} (mastered)` : s.name}
-                        </option>
-                      ))}
-                  </select>
-                )}
-                <input
-                  disabled={isReadOnly}
-                  placeholder="What did you build or learn?"
-                  value={log.extraNote}
-                  onChange={(e) => updateDayLog(selectedDate, { extraNote: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border text-base sm:text-xs outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
+                    Open Bookshelf ({activeData.books.length}) →
+                  </button>
+                </div>
+              )}
 
-            {editingHabit === 'reading' && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <label htmlFor="exact-reading-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Exact pages:
+              {editingHabit === 'meditation' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="exact-med-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Exact minutes:
                   </label>
                   <input
-                    id="exact-reading-input"
+                    id="exact-med-input"
                     type="number"
                     inputMode="numeric"
-                    aria-label="Reading pages"
+                    aria-label="Meditation minutes"
                     min="0"
                     disabled={isReadOnly}
-                    value={log.readingPages}
+                    value={log.meditationMin}
                     onChange={(e) =>
                       updateDayLog(selectedDate, {
-                        readingPages: Math.min(100000, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                        meditationMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
                       })
                     }
                     className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
                     style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenLibrary}
-                  className="text-xs font-semibold hover:underline"
-                  style={{ color: 'var(--accent)' }}
-                >
-                  Open Bookshelf ({activeData.books.length}) →
-                </button>
-              </div>
-            )}
+              )}
 
-            {editingHabit === 'meditation' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor="exact-med-input" className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Exact minutes:
-                </label>
-                <input
-                  id="exact-med-input"
-                  type="number"
-                  inputMode="numeric"
-                  aria-label="Meditation minutes"
-                  min="0"
-                  disabled={isReadOnly}
-                  value={log.meditationMin}
-                  onChange={(e) =>
-                    updateDayLog(selectedDate, {
-                      meditationMin: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))),
-                    })
-                  }
-                  className="w-20 text-center py-1.5 rounded-xl border text-base sm:text-xs font-semibold tabular-nums outline-none"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-            )}
+              {editingHabit === 'phone' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => {
+                      updateDayLog(selectedDate, { phoneLogged: true, phoneMin: 0 });
+                      playChime('tick', myProfile.soundMuted);
+                    }}
+                    className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
+                    style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
+                  >
+                    Reset to Under 1h (0m)
+                  </button>
+                </div>
+              )}
+            </SurfaceCard>
+          </motion.div>
+        )}
 
-            {editingHabit === 'phone' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isReadOnly}
-                  onClick={() => {
-                    updateDayLog(selectedDate, { phoneLogged: true, phoneMin: 0 });
-                    playChime('tick', myProfile.soundMuted);
-                  }}
-                  className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold"
-                  style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
-                >
-                  Reset to Under 1h (0m)
-                </button>
-              </div>
-            )}
-          </SurfaceCard>
-        </div>
-      )}
-
-      {/* ROW 2: MOOD & FRICTION (4 cols) + TASKS & BONUS HABITS (4 cols) + HORIZONTAL DAY TIMELINE (4 cols) */}
+      {/* ROW 2: HOW DO YOU FEEL? (4 cols) + TASKS & BONUS HABITS (4 cols) + SLEEP 210° MOON ARCH (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-4">
           <MoodRatingCard
@@ -1626,7 +1654,7 @@ export function TodayView({
                   Nothing planned for {formatHumanDate(selectedDate)} yet.
                 </p>
               ) : (
-                <div className="space-y-2 max-h-[196px] overflow-y-auto custom-scroll pr-1">
+                <div className="space-y-2 max-h-[210px] overflow-y-auto custom-scroll pr-1">
                   {log.tasks.map((t) => (
                     <div
                       key={t.id}
@@ -1848,44 +1876,7 @@ export function TodayView({
           </SurfaceCard>
         </div>
 
-        {/* SoftHour Painted Horizontal Day Timeline */}
-        <div className="lg:col-span-4">
-          <DayTimelineCard
-            selectedDate={selectedDate}
-            blocks={todayBlocks}
-            skyMode={myProfile.skyMode ?? 'auto'}
-            disabled={isReadOnly}
-            onAddBlock={(block) => {
-              upsertCalendarBlock(block);
-              playChime('tick', myProfile.soundMuted);
-            }}
-            onToggleBlock={(block) => {
-              upsertCalendarBlock({ ...block, done: !block.done });
-              if (!block.done) playChime('tick', myProfile.soundMuted);
-            }}
-            onDeleteBlock={deleteCalendarBlock}
-            onOpenCalendar={onOpenCalendar}
-          />
-        </div>
-      </div>
-
-      {/* ROW 3: 2-TIER WOODEN BOOKSHELF + 3D OPENING BOOK (8 cols) + SLEEP MOON DIAL (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-8">
-          <Bookshelf3DCard
-            books={activeData.books}
-            selectedDate={selectedDate}
-            disabled={isReadOnly}
-            onAdjustPages={(bookId, delta, dateStr) => {
-              const res = adjustBookPages(bookId, delta, dateStr);
-              if (res.actualDelta > 0) {
-                playChime(res.newlyFinished ? 'celebrate' : 'tick', myProfile.soundMuted);
-              }
-            }}
-            onOpenLibrary={onOpenLibrary}
-          />
-        </div>
-
+        {/* SoftHour Midnight 210° Sleep Moon Arch */}
         <div className="lg:col-span-4">
           <SleepDial24
             hours={log.sleepHours}
@@ -1902,74 +1893,23 @@ export function TodayView({
         </div>
       </div>
 
-      {/* ROW 4: SAKURA XP COMPANION & GOALS (4 cols) + PETAL BREATHE ORB (4 cols) + CONCENTRIC LIFE BALANCE (4 cols) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-4">
-          <FocusTreeCard
-            avgCorePct7d={avgCorePct7d}
-            xpEarned30d={xpEarned30d}
-            xpToday={todayEval.metCount * 15}
-            strongStreak={strongStreak}
-            goals={activeData.goals}
-            onOpenGoals={onOpenGoals}
-          />
-        </div>
-
-        <div className="lg:col-span-4">
-          <BreatheWidget
-            disabled={isReadOnly}
-            onLogMinutes={(mins) => {
-              updateDayLog(selectedDate, (cur) => ({
-                ...cur,
-                meditationMin: Math.min(1440, cur.meditationMin + mins),
-              }));
-              playChime('celebrate', myProfile.soundMuted);
-            }}
-          />
-        </div>
-
-        <div className="md:col-span-2 lg:col-span-4">
-          <LifeBalanceCard selectedDate={selectedDate} logsByDate={activeData.logsByDate} />
-        </div>
-      </div>
-
-      {/* ROW 5: 40-WEEK CONSISTENCY + PER-HABIT SQUARE BOARD (8 cols) + COUNTDOWN & THIS WEEK CURVE (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8 space-y-4">
-          <Consistency40WeekCard
-            selectedDate={selectedDate}
-            logsByDate={activeData.logsByDate}
-            onSelectDate={setSelectedDate}
-            onOpenProgress={onOpenProgress}
-          />
-
-          <HabitSquareBoard
-            focus={squareFocus}
-            onChangeFocus={setSquareFocus}
-            selectedDate={selectedDate}
-            logsByDate={activeData.logsByDate}
-            peerLogsList={peerLogsList}
-            onSelectDate={setSelectedDate}
-          />
-        </div>
-
-        <div className="lg:col-span-4 space-y-4">
-          <CountdownCard
-            title={activeProfile.countdownTitle}
-            targetDate={activeProfile.countdownDate}
-            disabled={isReadOnly}
-            onSave={(countdownTitle, countdownDate) =>
-              updateProfile({ countdownTitle, countdownDate })
-            }
-          />
-
-          <ThisWeekCard
-            selectedDate={selectedDate}
-            logsByDate={activeData.logsByDate}
-            onSelectDate={setSelectedDate}
-          />
-        </div>
-      </div>
+      {/* ROW 3: SLEEK FULL-WIDTH SOFTHOUR PAINTED SKY DAY TIMELINE */}
+      <DayTimelineCard
+        selectedDate={selectedDate}
+        blocks={todayBlocks}
+        skyMode={myProfile.skyMode ?? 'auto'}
+        disabled={isReadOnly}
+        onAddBlock={(block) => {
+          upsertCalendarBlock(block);
+          playChime('tick', myProfile.soundMuted);
+        }}
+        onToggleBlock={(block) => {
+          upsertCalendarBlock({ ...block, done: !block.done });
+          if (!block.done) playChime('tick', myProfile.soundMuted);
+        }}
+        onDeleteBlock={deleteCalendarBlock}
+        onOpenCalendar={onOpenCalendar}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { TodayView } from '../TodayView';
 import { NightCheckInModal } from '../NightCheckInModal';
 
 describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', () => {
-  it('renders Drink water cup card first, compact 8 habit rows with direct +/- controls, crystal-clear HabitSquareBoard, How do you feel, and Life balance on Today', () => {
+  it('keeps Today uncluttered (11 habit cards, Drink water glass, Mood, Tasks, Sleep, Day timeline) with zero Library or Life Balance clutter on Today', () => {
     const me = createEmptyDataset('u1', 'Harissh');
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
@@ -22,19 +22,20 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     const list = screen.getByTestId('habits-tracker-list');
     const habitEls = list.querySelectorAll('[data-habit-id]');
     expect(habitEls).toHaveLength(11);
-    // Drink water cup card is the very first habit item
+    // Drink water is the first habit tile
     expect(habitEls[0].getAttribute('data-habit-id')).toBe('water');
 
-    // Crystal-clear 14-week Habit Square Board (14 x 7 = 98 boxes) with explicit legend
-    const squareBoard = screen.getByTestId('habit-square-board-grid');
-    expect(squareBoard.querySelectorAll('[data-square-date]')).toHaveLength(98);
-    expect(screen.getByText('Not done')).toBeInTheDocument();
-    expect(screen.getByText('Goal met')).toBeInTheDocument();
+    // Today stays clean: Library bookshelf, Life balance, 40-week consistency, and Habit squares live in Library / Tracking
+    expect(screen.queryByTestId('wooden-bookshelf')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Life balance/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('consistency-40w-grid')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('habit-square-board-grid')).not.toBeInTheDocument();
 
-    // Animated Water Glass, How do you feel?, and Life balance directly on Today
+    // Daily essentials stay right on Today
     const pourBtn = within(list).getByRole('button', { name: /Pour \+0\.5L/i });
     expect(screen.getByRole('heading', { name: /How do you feel\?/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Life balance/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Tasks$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Day timeline/i })).toBeInTheDocument();
 
     // Direct Pour +0.5L and Decrease right inside Drink water card
     fireEvent.click(pourBtn);
@@ -43,7 +44,7 @@ describe('TodayView, LibrarySkillsView, WellnessView, and NightCheckInModal', ()
     fireEvent.click(within(list).getByRole('button', { name: /Decrease Drink water/i }));
     expect(within(list).getByText(/0\.5 Liters \/ 3\.0 L/i)).toBeInTheDocument();
 
-    // Exceed phone cap (>60m) directly on the Phone limit row
+    // Exceed phone cap (>60m) directly on the Phone limit tile
     const phonePlus = within(list).getByRole('button', { name: /add 15m phone/i });
     for (let i = 0; i < 5; i++) fireEvent.click(phonePlus);
     expect(within(list).getByText(/Limit Exceeded/i)).toBeInTheDocument();
