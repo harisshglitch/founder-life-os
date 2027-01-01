@@ -2,19 +2,24 @@ import { useMemo, useState } from 'react';
 import {
   BookMarked,
   Brain,
+  Check,
   Cpu,
   Droplets,
   Dumbbell,
+  Eye,
   Flame,
   GraduationCap,
   Languages,
+  Link2,
   Minus,
   Moon,
   Smartphone,
   Snowflake,
   TrendingDown,
   TrendingUp,
+  Trophy,
   User,
+  UserPlus,
   Users,
   Utensils,
   X,
@@ -22,7 +27,8 @@ import {
 } from 'lucide-react';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { CORE_HABITS_META, HABIT_COLORS, THRESHOLDS, type CoreHabitMeta } from '../../lib/constants';
+import { copyTextReliably } from '../../lib/audio';
+import { CORE_HABITS_META, HABIT_COLORS, STRONG_DAY_MIN_MET, THRESHOLDS, type CoreHabitMeta } from '../../lib/constants';
 import {
   formatHumanDate,
   formatShortDay,
@@ -32,6 +38,7 @@ import {
   shiftDateStr,
   todayDateStr,
 } from '../../lib/dates';
+import { buildSquadInviteUrl } from '../../lib/inviteLinks';
 import {
   FOUNDER_CURVE_COLORS,
   calcDeltaPct,
@@ -283,10 +290,13 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
     currentUserId,
     activeProfile,
     activeData,
+    squad,
     squadMembers,
     datasetsByUser,
     selectedDate,
     setSelectedDate,
+    setViewingUserId,
+    showToast,
   } = useWorkspace();
 
   const [scope, setScope] = useState<TrackingScope>('self');
@@ -294,6 +304,7 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
   const [overallHoverIdx, setOverallHoverIdx] = useState<number | null>(null);
   const [boxHoverByHabit, setBoxHoverByHabit] = useState<Partial<Record<CoreHabitId, string>>>({});
   const [deepDive, setDeepDive] = useState<CoreHabitMeta | null>(null);
+  const [copiedSeatInvite, setCopiedSeatInvite] = useState(false);
 
   // Build ordered 1..3 squad list (current viewed / logged-in user first, then up to 2 squadmates)
   const squadFounders: ActiveFounderEntry[] = useMemo(() => {
@@ -364,13 +375,14 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
   const prevDates = useMemo(() => getLastNDates(selectedDate, windowDays, windowDays), [selectedDate, windowDays]);
   const yesterdayStr = useMemo(() => shiftDateStr(selectedDate, -1), [selectedDate]);
 
-  // Overall per-founder curves + Today's Improving/Decreasing Pulse
-  const overallFoundersData = useMemo(() => {
-    return visibleFounders.map((founder) => {
+  // Full 3-founder daily + overall growth analytics (ALWAYS computed across ALL linked squadmates for top Daily Status)
+  const allSquadGrowthData = useMemo(() => {
+    const raw = squadFounders.map((founder) => {
       const fLogs = founder.dataset.logsByDate;
       let curVol = 0;
       let prevVol = 0;
       let coreSum = 0;
+      let prevCoreSum = 0;
 
       const points = curDates.map((dStr) => {
         const ev = evaluateDay(getDayLogSafe(fLogs, dStr));
@@ -379,29 +391,120 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
         return { dateStr: dStr, pct: ev.corePct, met: ev.metCount, vol: ev.volumeScore };
       });
       prevDates.forEach((dStr) => {
-        prevVol += evaluateDay(getDayLogSafe(fLogs, dStr)).volumeScore;
+        const ev = evaluateDay(getDayLogSafe(fLogs, dStr));
+        prevVol += ev.volumeScore;
+        prevCoreSum += ev.corePct;
       });
 
       const todayEval = evaluateDay(getDayLogSafe(fLogs, selectedDate));
       const yestEval = evaluateDay(getDayLogSafe(fLogs, yesterdayStr));
-      const todayDelta = calcDeltaPct(todayEval.volumeScore, yestEval.volumeScore);
+      const todayCoreDiff = todayEval.corePct - yestEval.corePct;
+      const todayMetDiff = todayEval.metCount - yestEval.metCount;
+      const todayVolDelta = calcDeltaPct(todayEval.volumeScore, yestEval.volumeScore);
+      const todayStatus: 'up' | 'down' | 'flat' =
+        todayCoreDiff > 0 || (todayCoreDiff === 0 && todayEval.volumeScore > yestEval.volumeScore)
+          ? 'up'
+          : todayCoreDiff < 0 || (todayCoreDiff === 0 && todayEval.volumeScore < yestEval.volumeScore)
+            ? 'down'
+            : 'flat';
+
+      const avgPct = Math.round(coreSum / windowDays);
+      const prevAvgPct = Math.round(prevCoreSum / windowDays);
+      const periodCoreDiff = avgPct - prevAvgPct;
       const periodDelta = calcDeltaPct(curVol, prevVol);
+
+      // Consecutive strong days (metCount >= STRONG_DAY_MIN_MET) with today-grace
+      const startOffset =
+        selectedDate >= todayStr && todayEval.metCount < STRONG_DAY_MIN_MET ? 1 : 0;
+      let strongStreak = 0;
+      for (let offset = startOffset; offset < 365; offset++) {
+        const d = shiftDateStr(selectedDate, -offset);
+        if (evaluateDay(getDayLogSafe(fLogs, d)).metCount >= STRONG_DAY_MIN_MET) {
+          strongStreak += 1;
+        } else {
+          break;
+        }
+      }
 
       return {
         founder,
         points,
-        avgPct: Math.round(coreSum / windowDays),
+        avgPct,
+        prevAvgPct,
+        periodCoreDiff,
         todayEval,
         yestEval,
-        todayDelta,
+        todayCoreDiff,
+        todayMetDiff,
+        todayStatus,
+        todayDelta: { pct: todayCoreDiff, status: todayStatus } as DeltaResult,
+        todayVolDelta,
         periodDelta,
+        strongStreak,
+        skillsMastered: founder.dataset.skills.filter((s) => s.completed).length,
+        skillsTotal: founder.dataset.skills.length,
+        booksFinished: founder.dataset.books.filter((b) => b.status === 'finished').length,
       };
     });
-  }, [visibleFounders, curDates, prevDates, selectedDate, yesterdayStr, windowDays]);
 
-  const todayImprovingList = overallFoundersData.filter((d) => d.todayDelta.status === 'up');
-  const todayDecreasingList = overallFoundersData.filter((d) => d.todayDelta.status === 'down');
-  const todaySteadyList = overallFoundersData.filter((d) => d.todayDelta.status === 'flat');
+    // Rank active founders by today's completion %, breaking ties by volume score
+    const sortedForRank = [...raw].sort(
+      (a, b) =>
+        b.todayEval.corePct - a.todayEval.corePct ||
+        b.todayEval.volumeScore - a.todayEval.volumeScore
+    );
+    const hasLeader = (sortedForRank[0]?.todayEval.volumeScore ?? 0) > 0;
+    const isTie =
+      hasLeader &&
+      sortedForRank.length > 1 &&
+      sortedForRank[0].todayEval.corePct === sortedForRank[1].todayEval.corePct &&
+      sortedForRank[0].todayEval.volumeScore === sortedForRank[1].todayEval.volumeScore;
+
+    const rankByUid = new Map<string, number>();
+    sortedForRank.forEach((item, idx) => {
+      if (item.todayEval.volumeScore > 0) rankByUid.set(item.founder.userId, idx + 1);
+    });
+
+    const squadAvgTodayPct = raw.length
+      ? Math.round(raw.reduce((sum, r) => sum + r.todayEval.corePct, 0) / raw.length)
+      : 0;
+
+    return {
+      items: raw.map((item) => ({ ...item, rank: rankByUid.get(item.founder.userId) ?? null })),
+      squadAvgTodayPct,
+      leaderName: !hasLeader ? null : isTie ? 'Tied' : sortedForRank[0].founder.displayName,
+      leaderPct: hasLeader ? sortedForRank[0].todayEval.corePct : 0,
+    };
+  }, [squadFounders, curDates, prevDates, selectedDate, yesterdayStr, windowDays, todayStr]);
+
+  const overallFoundersData = useMemo(
+    () => (scope === 'squad' ? allSquadGrowthData.items : allSquadGrowthData.items.slice(0, 1)),
+    [scope, allSquadGrowthData.items]
+  );
+
+  const todayImprovingList = overallFoundersData.filter((d) => d.todayStatus === 'up');
+  const todayDecreasingList = overallFoundersData.filter((d) => d.todayStatus === 'down');
+  const todaySteadyList = overallFoundersData.filter((d) => d.todayStatus === 'flat');
+
+  const handleCopyInviteFromTracking = async () => {
+    if (!squad) {
+      showToast('Create or open your squad in the Squad tab first.');
+      return;
+    }
+    const { url, isLocalOnly } = buildSquadInviteUrl(squad.code);
+    const ok = await copyTextReliably(url);
+    if (!ok) {
+      showToast(`Share this invite link: ${url}`);
+      return;
+    }
+    setCopiedSeatInvite(true);
+    window.setTimeout(() => setCopiedSeatInvite(false), 2200);
+    showToast(
+      isLocalOnly
+        ? `Copied localhost link (${squad.code}) — use the live GitHub Pages link for friends.`
+        : 'Squad invite link copied. Send it to your co-founder.'
+    );
+  };
 
   // Per-habit records across ALL visible founders (Self = 1 founder, Squad = 1..3 founders!)
   const { habitRecords, selfHabitCounts } = useMemo(() => {
@@ -537,6 +640,216 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
 
   return (
     <div className="space-y-5">
+      {/* 0. TOP DAILY 3-FOUNDER OVERALL GROWTH STATUS BOARD (ALWAYS COMPARES ALL 3 FRIENDS EVERY DAY) */}
+      <SurfaceCard
+        data-testid="daily-squad-growth-banner"
+        className="p-5 rounded-[24px] space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+              Daily Overall Growth Status · {formatHumanDate(selectedDate)}
+            </p>
+            <h2 className="font-editorial text-xl sm:text-2xl font-semibold leading-tight mt-0.5">
+              3-Founder Daily Comparison
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-semibold"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              Squad avg today:{' '}
+              <strong style={{ color: 'var(--accent)' }}>{allSquadGrowthData.squadAvgTodayPct}%</strong>
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-semibold"
+              style={{
+                background: allSquadGrowthData.leaderName
+                  ? 'color-mix(in srgb, var(--success) 10%, var(--bg-elevated))'
+                  : 'var(--bg-elevated)',
+                borderColor: allSquadGrowthData.leaderName
+                  ? 'color-mix(in srgb, var(--success) 35%, var(--border-subtle))'
+                  : 'var(--border-subtle)',
+                color: allSquadGrowthData.leaderName ? 'var(--success)' : 'var(--text-muted)',
+              }}
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              {allSquadGrowthData.leaderName
+                ? allSquadGrowthData.leaderName === 'Tied'
+                  ? `Tied at ${allSquadGrowthData.leaderPct}%`
+                  : `Leading: ${allSquadGrowthData.leaderName} (${allSquadGrowthData.leaderPct}%)`
+                : 'No logs yet today'}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {[0, 1, 2].map((slotIdx) => {
+            const item = allSquadGrowthData.items[slotIdx];
+            if (!item) {
+              return (
+                <div
+                  key={`open-seat-${slotIdx}`}
+                  className="rounded-2xl border border-dashed p-4 flex flex-col justify-between gap-3"
+                  style={{
+                    background: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold">
+                      <UserPlus className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                      <span>Founder Seat {slotIdx + 1}/3 Open</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                      Send your invite link so your friend&apos;s daily score and {windowDays}-day growth appear right here automatically.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyInviteFromTracking()}
+                    className="tactile-btn w-full py-2 px-3 rounded-xl text-xs font-semibold border inline-flex items-center justify-center gap-1.5"
+                    style={{
+                      background: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {copiedSeatInvite ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                    {copiedSeatInvite ? 'Invite Link Copied' : 'Copy Invite Link'}
+                  </button>
+                </div>
+              );
+            }
+
+            const dailyColor =
+              item.todayStatus === 'up'
+                ? 'var(--success)'
+                : item.todayStatus === 'down'
+                  ? 'var(--danger)'
+                  : 'var(--text-muted)';
+            const dailyDeltaText =
+              item.todayCoreDiff > 0
+                ? `+${item.todayCoreDiff} pts`
+                : item.todayCoreDiff < 0
+                  ? `${item.todayCoreDiff} pts`
+                  : '0 pts';
+            const periodDiffText =
+              item.periodCoreDiff > 0
+                ? `+${item.periodCoreDiff} pts`
+                : item.periodCoreDiff < 0
+                  ? `${item.periodCoreDiff} pts`
+                  : '0 pts';
+
+            return (
+              <div
+                key={item.founder.userId}
+                data-testid={`daily-growth-card-${slotIdx}`}
+                className="rounded-2xl border p-4 flex flex-col justify-between gap-2.5"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: `color-mix(in srgb, ${item.founder.color} 38%, var(--border-subtle))`,
+                }}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ background: item.founder.color }}
+                      />
+                      <span className="font-bold text-sm truncate">
+                        {item.founder.displayName}
+                        {item.founder.isMe ? ' (You)' : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                      {item.rank !== null && (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                          style={{
+                            background: `color-mix(in srgb, ${item.founder.color} 18%, var(--bg-surface))`,
+                            color: item.founder.color,
+                          }}
+                        >
+                          #{item.rank}
+                        </span>
+                      )}
+                      <span className="text-sm font-bold">{item.todayEval.corePct}%</span>
+                    </div>
+                  </div>
+
+                  {/* Today's progress bar */}
+                  <div
+                    className="h-1.5 w-full rounded-full overflow-hidden"
+                    style={{ background: 'var(--bg-surface)' }}
+                  >
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${item.todayEval.corePct}%`,
+                        background: item.founder.color,
+                      }}
+                    />
+                  </div>
+
+                  {/* Accurate Today vs Yesterday status */}
+                  <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      Today: <strong style={{ color: 'var(--text-primary)' }}>{item.todayEval.metCount}/{item.todayEval.totalCore}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-semibold" style={{ color: dailyColor }}>
+                      {item.todayStatus === 'up' ? (
+                        <TrendingUp className="w-3 h-3" />
+                      ) : item.todayStatus === 'down' ? (
+                        <TrendingDown className="w-3 h-3" />
+                      ) : (
+                        <Minus className="w-3 h-3" />
+                      )}
+                      {item.todayStatus === 'up'
+                        ? `Up ${dailyDeltaText} vs yest`
+                        : item.todayStatus === 'down'
+                          ? `Down ${dailyDeltaText} vs yest`
+                          : 'Same as yesterday'}
+                    </span>
+                  </div>
+
+                  {/* Overall Growth over selected window (7D / 14D / 30D) */}
+                  <div
+                    className="pt-2 border-t flex flex-wrap items-center justify-between gap-1.5 text-[11px] tabular-nums"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      {windowDays}D avg: <strong style={{ color: 'var(--text-primary)' }}>{item.avgPct}%</strong> ({periodDiffText})
+                    </span>
+                    <TrendBadge delta={item.periodDelta} compact />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 text-[10.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  <span>
+                    {item.strongStreak}d streak · {item.skillsMastered}/{item.skillsTotal} skills · {item.booksFinished} books
+                  </span>
+                  {!item.founder.isMe && (
+                    <button
+                      type="button"
+                      onClick={() => setViewingUserId(item.founder.userId)}
+                      className="tactile-btn inline-flex items-center gap-1 font-semibold hover:underline shrink-0"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      <Eye className="w-3 h-3" />
+                      Inspect
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </SurfaceCard>
+
       {/* 1. TOP CONTROL BAR + OVERALL TREND CURVE + TODAY'S IMPROVING / DECREASING PULSE */}
       <SurfaceCard className="p-5 rounded-[24px] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -644,7 +957,10 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
               <p className="text-xs font-semibold truncate mt-0.5 tabular-nums">
                 {todayImprovingList.length > 0
                   ? todayImprovingList
-                      .map((d) => `${d.founder.displayName} (${d.todayEval.corePct}% · +${d.todayDelta.pct}%)`)
+                      .map(
+                        (d) =>
+                          `${d.founder.displayName} (${d.todayEval.corePct}% · ${d.todayCoreDiff >= 0 ? `+${d.todayCoreDiff}` : d.todayCoreDiff} pts vs yest)`
+                      )
                       .join(' · ')
                   : 'None yet today'}
               </p>
@@ -678,7 +994,10 @@ export function PerHabitTrackingSubTab({ monthStats }: PerHabitTrackingSubTabPro
               <p className="text-xs font-semibold truncate mt-0.5 tabular-nums">
                 {todayDecreasingList.length > 0
                   ? todayDecreasingList
-                      .map((d) => `${d.founder.displayName} (${d.todayEval.corePct}% · ${d.todayDelta.pct}%)`)
+                      .map(
+                        (d) =>
+                          `${d.founder.displayName} (${d.todayEval.corePct}% · ${d.todayCoreDiff} pts vs yest)`
+                      )
                       .join(' · ')
                   : todaySteadyList.length > 0
                     ? `Steady: ${todaySteadyList.map((d) => `${d.founder.displayName} (${d.todayEval.corePct}%)`).join(' · ')}`

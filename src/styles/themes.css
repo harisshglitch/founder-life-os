@@ -740,6 +740,8 @@ html[data-theme='plum-gold'] .card-3d::after,
   }
 
   .lantern-glow {
+    transform-box: fill-box;
+    transform-origin: center;
     animation: lanternFlicker 3.2s ease-in-out infinite;
   }
 
@@ -1995,25 +1997,62 @@ body {
   transition: background-color 0.18s ease, color 0.16s ease;
 }
 
-/* SoftHour Frosted Bento Habit Tile (Framer Motion owns spring transform) */
+/* SoftHour Frosted 3D Tilt Habit Tile (outer motion wrapper owns press scale; inner card owns 3D tilt + glare) */
 .softhour-habit-card {
   position: relative;
   border-radius: 20px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
+  transform-style: preserve-3d;
+  will-change: transform;
+  box-shadow: var(--shadow-card);
   transition:
-    background-color 0.35s ease,
-    border-color 0.25s ease,
+    transform 0.22s var(--ease-smooth),
+    background-color 0.25s ease,
+    border-color 0.22s ease,
     box-shadow 0.25s ease;
+}
+
+.softhour-habit-card::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    220px circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 255, 255, 0.26),
+    rgba(255, 255, 255, 0.05) 45%,
+    transparent 70%
+  );
+  transition: opacity 0.24s var(--ease-smooth);
+  z-index: 2;
+}
+
+.softhour-habit-card:hover::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .habit-card-3d-inner {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  }
+
+  .habit-card-3d-inner:hover {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px);
+  }
 }
 
 .softhour-habit-card:hover {
   border-color: var(--border-strong);
-  box-shadow: 0 12px 26px rgba(20, 28, 42, 0.12);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .softhour-habit-card[data-met='true'] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 24px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 /* Floating Ice Cubes & Flickering Bookshelf Candle */

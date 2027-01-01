@@ -466,6 +466,20 @@ export function SquadView({ onViewToday }: SquadViewProps) {
                   <Share2 className="w-3.5 h-3.5" /> Share via WhatsApp
                 </button>
               </div>
+
+              {memberIds.length < 3 && (
+                <div
+                  className="p-3 rounded-xl border text-[11px] space-y-1 leading-relaxed"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                >
+                  <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    How your {3 - memberIds.length} {3 - memberIds.length === 1 ? 'friend joins' : 'friends join'} (30 seconds)
+                  </p>
+                  <p>1. Send them the link above on WhatsApp or DM (works on any phone or laptop).</p>
+                  <p>2. They open it, pick a Display Name, Username, and Password — code <strong className="font-mono-num" style={{ color: 'var(--text-primary)' }}>{squad.code}</strong> is already filled in.</p>
+                  <p>3. They auto-link into an open seat here with read-only squad comparison enforced by Postgres.</p>
+                </div>
+              )}
             </>
           ) : (
             <div className="space-y-3">

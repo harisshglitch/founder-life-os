@@ -275,13 +275,23 @@ export function AuthGate({
 
           {mode === 'signup' && (
             <div>
-              <label
-                htmlFor="auth-invite-code"
-                className="block text-[11px] font-semibold mb-1"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Squad Invite Code
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="auth-invite-code"
+                  className="block text-[11px] font-semibold"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  Squad Invite Code
+                </label>
+                {inviteInput.length === 6 && (
+                  <span
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                    style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
+                  >
+                    Invite linked
+                  </span>
+                )}
+              </div>
               <input
                 id="auth-invite-code"
                 type="text"

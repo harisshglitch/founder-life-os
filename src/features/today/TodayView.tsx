@@ -44,6 +44,7 @@ import {
   getDayLogSafe,
   isCoreHabitMet,
 } from '../../lib/scoring';
+import { applyCardTilt3D, resetCardTilt3D } from '../../lib/tilt3d';
 import type { CoreHabitId, DailyLog, WorldSceneId } from '../../types/domain';
 import { DayTimelineCard } from './DayTimelineCard';
 import { HABIT_COLOR_MAP } from './HabitSquareBoard';
@@ -171,24 +172,25 @@ function MiniWorldEmblem({
   if (world === 'rain') {
     return (
       <motion.svg
-        viewBox="0 0 44 46"
-        animate={{ scale: met ? 1.02 : 0.92, opacity: met ? 0.95 : 0.34 }}
+        viewBox="0 0 46 50"
+        animate={{ scale: met ? 1.03 : 0.94, opacity: met ? 0.96 : 0.48 }}
         transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-        className="pointer-events-none absolute right-2 bottom-2 w-11 h-11"
+        className="pointer-events-none absolute right-2 bottom-2.5 w-10 h-11"
         aria-hidden="true"
       >
-        {met && <circle cx="22" cy="24" r="15" fill="#f8c873" opacity="0.22" />}
-        <rect x="14" y="34" width="16" height="5" rx="2" fill="currentColor" opacity="0.45" />
+        {met && <circle cx="23" cy="24" r="16" fill="#ffcf78" opacity="0.24" />}
+        <path d="M14 45 L32 45 L29 40 L17 40 Z" fill="currentColor" opacity="0.45" />
+        <rect x="20" y="33" width="6" height="7" rx="1" fill="currentColor" opacity="0.4" />
         <rect
-          x="14"
-          y="18"
+          x="15"
+          y="19"
           width="16"
-          height="16"
-          rx="3.5"
-          fill={met ? '#f7c976' : color}
-          opacity={met ? 0.92 : 0.42}
+          height="14"
+          rx="2.5"
+          fill={met ? '#ffe099' : color}
+          opacity={met ? 0.94 : 0.44}
         />
-        <path d="M9 19 L22 9 L35 19 Z" fill="currentColor" opacity="0.58" />
+        <path d="M8 20 Q15 17 23 10 Q31 17 38 20 Q30 21 23 20 Q16 21 8 20 Z" fill="currentColor" opacity="0.58" />
       </motion.svg>
     );
   }
@@ -229,48 +231,53 @@ function MiniWorldEmblem({
     );
   }
 
-  // Fuji Sakura cherry tree perched on a soft grassy bank (matches SoftHour Video 0 00:02)
+  // Fuji Sakura cherry tree perched on a soft grassy bank (soft spring bud cluster when un-met, full blossom when met)
   const gradId = `tile-sakura-${idSuffix}`;
   return (
     <motion.svg
-      viewBox="0 0 56 50"
-      animate={{ scale: met ? 1.03 : 0.93, opacity: met ? 0.96 : 0.36 }}
+      viewBox="0 0 58 52"
+      animate={{ scale: met ? 1.04 : 0.94, opacity: met ? 0.96 : 0.56 }}
       transition={{ type: 'spring', stiffness: 320, damping: 18 }}
-      className="pointer-events-none absolute right-1.5 bottom-1.5 w-12 h-11"
+      className="pointer-events-none absolute right-1.5 bottom-2.5 w-12 h-11"
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={gradId} cx="40%" cy="30%" r="65%">
-          <stop offset="0%" stopColor="#fff4f8" />
-          <stop offset="55%" stopColor="#f6b3ca" />
-          <stop offset="100%" stopColor="#de84a4" />
+        <radialGradient id={gradId} cx="38%" cy="28%" r="68%">
+          <stop offset="0%" stopColor="#fff6f9" />
+          <stop offset="52%" stopColor="#f8b6ce" />
+          <stop offset="100%" stopColor="#de82a4" />
         </radialGradient>
       </defs>
-      <ellipse cx="28" cy="45" rx="15" ry="3.5" fill="#5e9669" opacity={met ? 0.32 : 0.16} />
+      <ellipse cx="29" cy="46" rx="15" ry="3.5" fill="#5e9669" opacity={met ? 0.34 : 0.22} />
       <path
-        d="M27 45 Q28 35 28 24 M29 45 Q28.5 36 28 24 M27.5 32 Q20 27 14 23 M28.5 30 Q36 25 42 21 M28 25 Q23 19 20 15 M28 25 Q33 19 37 15"
+        d="M27.3 46 C27.6 38 28.2 31 29 24 C29.8 31 30.4 38 30.7 46 Z"
+        fill="currentColor"
+        opacity="0.46"
+      />
+      <path
+        d="M28.5 34 Q22 29 17 25 M29.5 32 Q36 27 41 23"
         stroke="currentColor"
-        strokeWidth="2.1"
+        strokeWidth="1.9"
         strokeLinecap="round"
         fill="none"
-        opacity="0.58"
+        opacity="0.45"
       />
       {met ? (
         <g>
-          <circle cx="16" cy="23" r="8.5" fill={`url(#${gradId})`} opacity="0.93" />
-          <circle cx="40" cy="22" r="8.5" fill={`url(#${gradId})`} opacity="0.93" />
-          <circle cx="23" cy="15.5" r="9.5" fill={`url(#${gradId})`} opacity="0.95" />
-          <circle cx="34" cy="15.5" r="9.5" fill={`url(#${gradId})`} opacity="0.95" />
-          <circle cx="28" cy="12" r="8.2" fill={`url(#${gradId})`} opacity="0.97" />
-          <circle cx="24" cy="12.5" r="3" fill="#ffffff" opacity="0.58" />
+          <circle cx="17" cy="24" r="8.5" fill={`url(#${gradId})`} opacity="0.93" />
+          <circle cx="41" cy="23" r="8.5" fill={`url(#${gradId})`} opacity="0.93" />
+          <circle cx="24" cy="16" r="9.5" fill={`url(#${gradId})`} opacity="0.95" />
+          <circle cx="35" cy="16" r="9.5" fill={`url(#${gradId})`} opacity="0.95" />
+          <circle cx="29" cy="12.5" r="8.5" fill={`url(#${gradId})`} opacity="0.97" />
+          <circle cx="25" cy="13" r="3.1" fill="#ffffff" opacity="0.6" />
         </g>
       ) : (
-        <g>
-          <circle cx="14" cy="23" r="2.4" fill={color} opacity="0.55" />
-          <circle cx="20" cy="15" r="2.6" fill={color} opacity="0.6" />
-          <circle cx="28" cy="19" r="2.6" fill={color} opacity="0.55" />
-          <circle cx="37" cy="15" r="2.5" fill={color} opacity="0.6" />
-          <circle cx="42" cy="21" r="2.3" fill={color} opacity="0.5" />
+        <g opacity="0.72">
+          <circle cx="19" cy="24" r="5.2" fill={`url(#${gradId})`} opacity="0.65" />
+          <circle cx="39" cy="23" r="5.2" fill={`url(#${gradId})`} opacity="0.65" />
+          <circle cx="25" cy="18" r="6" fill={`url(#${gradId})`} opacity="0.74" />
+          <circle cx="34" cy="18" r="6" fill={`url(#${gradId})`} opacity="0.74" />
+          <circle cx="29" cy="15.5" r="5.8" fill={`url(#${gradId})`} opacity="0.8" />
         </g>
       )}
     </motion.svg>
@@ -937,24 +944,30 @@ export function TodayView({
               return (
                 <motion.div
                   key={tile.id}
-                  data-habit-id={tile.id}
-                  data-met={String(tile.met)}
-                  whileHover={isReadOnly ? undefined : { y: -3 }}
                   whileTap={isReadOnly ? undefined : { scale: 0.975 }}
                   transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                  onClick={handleCardClick}
-                  className="softhour-habit-card group relative rounded-[20px] border p-3.5 flex flex-col justify-between min-h-[148px] cursor-pointer overflow-hidden select-none"
-                  style={{
-                    background: tile.met
-                      ? `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 22%, var(--bg-elevated)) 0%, color-mix(in srgb, ${tile.glowColor} 10%, var(--bg-surface)) 100%)`
-                      : `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 7%, var(--bg-surface)) 0%, var(--bg-elevated) 100%)`,
-                    borderColor: tile.warn
-                      ? 'var(--danger)'
-                      : tile.met
-                        ? `color-mix(in srgb, ${tile.glowColor} 48%, transparent)`
-                        : 'var(--border-subtle)',
-                  }}
+                  className="h-full"
                 >
+                  <div
+                    data-habit-id={tile.id}
+                    data-met={String(tile.met)}
+                    onClick={handleCardClick}
+                    onPointerMove={(e) => {
+                      if (!isReadOnly) applyCardTilt3D(e, 6.5);
+                    }}
+                    onPointerLeave={resetCardTilt3D}
+                    className="softhour-habit-card habit-card-3d-inner group relative rounded-[20px] border p-3.5 flex flex-col justify-between min-h-[154px] h-full cursor-pointer overflow-hidden select-none"
+                    style={{
+                      background: tile.met
+                        ? `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 22%, var(--bg-elevated)) 0%, color-mix(in srgb, ${tile.glowColor} 10%, var(--bg-surface)) 100%)`
+                        : `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 7%, var(--bg-surface)) 0%, var(--bg-elevated) 100%)`,
+                      borderColor: tile.warn
+                        ? 'var(--danger)'
+                        : tile.met
+                          ? `color-mix(in srgb, ${tile.glowColor} 50%, transparent)`
+                          : 'var(--border-subtle)',
+                    }}
+                  >
                   {/* Smooth Spring Rising Liquid Progress Wash Inside Partial Cards */}
                   {tile.progressPct > 0 && !tile.met && (
                     <motion.div
@@ -1031,7 +1044,7 @@ export function TodayView({
                     </span>
                   )}
 
-                  {/* TOP ROW: Spring Icon/Check Badge + Quiet Micro-Controls */}
+                  {/* TOP ROW: Spring Icon/Check Badge + Comfortable Micro-Controls */}
                   <div className="flex items-start justify-between gap-1 relative z-10">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <motion.span
@@ -1039,17 +1052,23 @@ export function TodayView({
                         initial={tile.met ? { scale: 0.72 } : false}
                         animate={{ scale: 1 }}
                         transition={{ type: 'spring', stiffness: 450, damping: 18 }}
-                        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-sm"
                         style={
                           tile.met
                             ? { background: tile.glowColor, color: '#ffffff' }
                             : {
-                                background: `color-mix(in srgb, ${tile.glowColor} 15%, var(--bg-surface))`,
+                                background: `color-mix(in srgb, ${tile.glowColor} 16%, var(--bg-surface))`,
                                 color: tile.glowColor,
                               }
                         }
                       >
-                        {tile.met ? <Check className="w-3.5 h-3.5 stroke-[2.6]" /> : <Icon className="w-3.5 h-3.5" />}
+                        {tile.kind === 'toggle' ? (
+                          <Icon className="w-3.5 h-3.5" />
+                        ) : tile.met ? (
+                          <Check className="w-3.5 h-3.5 stroke-[2.6]" />
+                        ) : (
+                          <Icon className="w-3.5 h-3.5" />
+                        )}
                       </motion.span>
                       {streak > 0 && (
                         <span
@@ -1062,7 +1081,7 @@ export function TodayView({
                       )}
                     </div>
 
-                    {/* Top-right whisper micro-controls (keeps lower area pure & spacious) */}
+                    {/* Top-right tactile micro-controls */}
                     <div
                       className="flex items-center gap-1 shrink-0"
                       onClick={(e) => e.stopPropagation()}
@@ -1073,28 +1092,31 @@ export function TodayView({
                           disabled={isReadOnly}
                           aria-label={`Log ${tile.title}`}
                           onClick={tile.onIncrement}
-                          className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-45"
+                          className="tactile-btn w-7 h-7 rounded-full flex items-center justify-center disabled:opacity-45 border"
                           style={
                             tile.met
                               ? {
-                                  background: `color-mix(in srgb, ${tile.glowColor} 22%, var(--bg-surface))`,
-                                  color: tile.glowColor,
+                                  background: tile.glowColor,
+                                  borderColor: tile.glowColor,
+                                  color: '#ffffff',
                                 }
                               : {
-                                  background: 'color-mix(in srgb, var(--bg-surface) 74%, transparent)',
+                                  background: 'color-mix(in srgb, var(--bg-surface) 82%, transparent)',
+                                  borderColor: 'var(--border-subtle)',
                                   color: 'var(--text-muted)',
                                 }
                           }
                         >
-                          <Check className="w-3 h-3" />
+                          {tile.met ? <Check className="w-3.5 h-3.5 stroke-[2.6]" /> : <Plus className="w-3.5 h-3.5" />}
                         </button>
                       )}
 
                       {(tile.kind === 'stepper' || tile.kind === 'water') && (
                         <div
-                          className="inline-flex items-center rounded-full p-0.5"
+                          className="inline-flex items-center rounded-full p-0.5 border"
                           style={{
-                            background: 'color-mix(in srgb, var(--bg-surface) 74%, transparent)',
+                            background: 'color-mix(in srgb, var(--bg-surface) 82%, transparent)',
+                            borderColor: 'var(--border-subtle)',
                           }}
                         >
                           <button
@@ -1102,23 +1124,23 @@ export function TodayView({
                             disabled={isReadOnly || !tile.canDecrement}
                             aria-label={tile.kind === 'water' ? 'Step water down' : `Decrease ${tile.title}`}
                             onClick={tile.onDecrement}
-                            className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
+                            className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-30"
                             style={{ color: 'var(--text-primary)' }}
                           >
-                            <Minus className="w-2.5 h-2.5" />
+                            <Minus className="w-3 h-3" />
                           </button>
                           <button
                             type="button"
                             disabled={isReadOnly}
                             aria-label={tile.kind === 'water' ? 'Step water up' : `Increase ${tile.title}`}
                             onClick={tile.onIncrement}
-                            className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
+                            className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-40"
                             style={{
                               background: `color-mix(in srgb, ${tile.glowColor} 24%, var(--bg-surface))`,
                               color: tile.glowColor,
                             }}
                           >
-                            <Plus className="w-2.5 h-2.5" />
+                            <Plus className="w-3 h-3" />
                           </button>
                         </div>
                       )}
@@ -1131,7 +1153,7 @@ export function TodayView({
                               disabled={isReadOnly}
                               aria-label="Confirm phone under 1 hour"
                               onClick={tile.onQuickConfirmPhone}
-                              className="tactile-btn h-5 px-1.5 rounded-full text-[9.5px] font-semibold disabled:opacity-50"
+                              className="tactile-btn h-6 px-2 rounded-full text-[10px] font-semibold disabled:opacity-50"
                               style={{
                                 background: 'var(--success-soft)',
                                 color: 'var(--success)',
@@ -1141,31 +1163,34 @@ export function TodayView({
                             </button>
                           )}
                           <div
-                            className="inline-flex items-center rounded-full p-0.5"
-                            style={{ background: 'color-mix(in srgb, var(--bg-surface) 74%, transparent)' }}
+                            className="inline-flex items-center rounded-full p-0.5 border"
+                            style={{
+                              background: 'color-mix(in srgb, var(--bg-surface) 82%, transparent)',
+                              borderColor: 'var(--border-subtle)',
+                            }}
                           >
                             <button
                               type="button"
                               disabled={isReadOnly || !tile.canDecrement}
                               aria-label="Subtract 15m phone"
                               onClick={tile.onDecrement}
-                              className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
+                              className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-30"
                               style={{ color: 'var(--text-primary)' }}
                             >
-                              <Minus className="w-2.5 h-2.5" />
+                              <Minus className="w-3 h-3" />
                             </button>
                             <button
                               type="button"
                               disabled={isReadOnly}
                               aria-label="Add 15m phone"
                               onClick={tile.onIncrement}
-                              className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
+                              className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-40"
                               style={{
                                 background: tile.warn ? 'var(--danger)' : 'transparent',
                                 color: tile.warn ? '#ffffff' : 'var(--text-primary)',
                               }}
                             >
-                              <Plus className="w-2.5 h-2.5" />
+                              <Plus className="w-3 h-3" />
                             </button>
                           </div>
                         </div>
@@ -1177,8 +1202,8 @@ export function TodayView({
                         aria-expanded={isOpen}
                         aria-controls={isOpen ? 'habit-inline-editor' : undefined}
                         onClick={() => setEditingHabit((cur) => (cur === tile.id ? null : tile.id))}
-                        className={`tactile-btn w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-opacity ${
-                          isOpen ? 'opacity-100' : 'opacity-35 group-hover:opacity-100 focus:opacity-100'
+                        className={`tactile-btn w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-opacity ${
+                          isOpen ? 'opacity-100' : 'opacity-70 hover:opacity-100 focus:opacity-100'
                         }`}
                         style={
                           isOpen
@@ -1187,39 +1212,59 @@ export function TodayView({
                         }
                         title={`Notes & exact details for ${tile.title}`}
                       >
-                        <SlidersHorizontal className="w-3 h-3" />
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  {/* BOTTOM-LEFT: Clean SoftHour Portrait Typography (pr-10 keeps sakura art clear) */}
-                  <div className="relative z-10 pr-10 pt-5 space-y-0.5">
-                    <p className="text-[13.5px] font-semibold leading-snug line-clamp-1">
-                      {tile.title}
-                    </p>
-                    <p
-                      className="text-[11.5px] font-medium tabular-nums truncate"
-                      style={{
-                        color: tile.warn ? 'var(--danger)' : tile.met ? tile.glowColor : 'var(--text-muted)',
-                      }}
+                  {/* BOTTOM-LEFT: Clean Portrait Typography + Crisp Progress Bar */}
+                  <div className="relative z-10 pt-4 space-y-2">
+                    <div className="pr-11 space-y-0.5">
+                      <p className="text-[13.5px] font-semibold leading-snug line-clamp-1">
+                        {tile.title}
+                      </p>
+                      <p
+                        className="text-[11.5px] font-semibold tabular-nums truncate"
+                        style={{
+                          color: tile.warn ? 'var(--danger)' : tile.met ? tile.glowColor : 'var(--text-muted)',
+                        }}
+                      >
+                        {tile.valueLabel}
+                      </p>
+                      <p
+                        className="text-[10px] flex items-center gap-1.5 flex-wrap leading-tight pt-0.5"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <span className="truncate opacity-85">{tile.rule}</span>
+                        {atRiskSet.has(tile.id) && !tile.met && (
+                          <span
+                            title="Missed yesterday — don't miss twice"
+                            className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold shrink-0"
+                            style={{
+                              background: 'color-mix(in srgb, var(--warning) 16%, transparent)',
+                              color: 'var(--warning)',
+                            }}
+                          >
+                            2nd day
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    {/* Sleek bottom progress bar */}
+                    <div
+                      className="h-1 w-full rounded-full overflow-hidden"
+                      style={{ background: 'var(--tile-track-bg)' }}
                     >
-                      {tile.valueLabel}
-                    </p>
-                    <p
-                      className="text-[10px] flex items-center gap-1.5 flex-wrap leading-tight pt-0.5"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      <span className="truncate opacity-80">{tile.rule}</span>
-                      {atRiskSet.has(tile.id) && !tile.met && (
-                        <span
-                          title="Missed yesterday — don't miss twice"
-                          className="font-semibold shrink-0"
-                          style={{ color: 'var(--warning)' }}
-                        >
-                          2nd day
-                        </span>
-                      )}
-                    </p>
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${tile.progressPct}%`,
+                          background: tile.warn ? 'var(--danger)' : tile.glowColor,
+                        }}
+                      />
+                    </div>
+                  </div>
                   </div>
                 </motion.div>
               );

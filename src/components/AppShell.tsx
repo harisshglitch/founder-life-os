@@ -97,6 +97,9 @@ export function AppShell({
     setViewingUserId,
     isReadOnly,
     syncStatus,
+    lastSyncedAt,
+    syncError,
+    refreshAll,
     selectedDate,
     myProfile,
     myData,
@@ -612,8 +615,22 @@ export function AppShell({
             </div>
 
             <div className="hidden sm:flex items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1 text-[11px]"
+              <button
+                type="button"
+                aria-label="Sync now"
+                title={
+                  syncError
+                    ? `Sync issue: ${syncError} · Click to retry`
+                    : lastSyncedAt
+                      ? `${syncStatus} (${new Date(lastSyncedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}) · Click to refresh squad`
+                      : `${syncStatus} · Click to sync now`
+                }
+                onClick={() => {
+                  void refreshAll().then(() => {
+                    showToast('Synced latest squad updates.');
+                  });
+                }}
+                className="tactile-btn inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] hover:opacity-90"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {syncStatus === 'Cloud Synced' ? (
@@ -624,7 +641,7 @@ export function AppShell({
                   <HardDrive className="w-3 h-3" style={{ color: 'var(--warning)' }} />
                 )}
                 <span>{syncStatus}</span>
-              </span>
+              </button>
 
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold tabular-nums"

@@ -47,6 +47,14 @@ describe('ProgressView Tracking Record (Self & Squad Curves + Today Pulse + Boxe
     // 18 weeks x 7 days = 126 bordered boxes on each habit card
     expect(screen.getByTestId('tracking-boxes-water').querySelectorAll('[data-square-date]')).toHaveLength(126);
 
+    // Top Daily 3-Founder Overall Growth Status compares ALL linked founders every day (even while curves default to Self)
+    const growthBanner = screen.getByTestId('daily-squad-growth-banner');
+    expect(within(growthBanner).getByText(/3-Founder Daily Comparison/i)).toBeInTheDocument();
+    expect(within(growthBanner).getByText(/Leading: Harissh \(18%\)/i)).toBeInTheDocument();
+    expect(within(growthBanner).getByText(/Up \+18 pts vs yest/i)).toBeInTheDocument();
+    expect(within(growthBanner).getByText(/Down -27 pts vs yest/i)).toBeInTheDocument();
+    expect(within(growthBanner).getByText(/Founder Seat 3\/3 Open/i)).toBeInTheDocument();
+
     // Self mode shows Harissh improving today
     const pulse = screen.getByTestId('today-pulse-summary');
     expect(within(pulse).getByText(/Harissh/i)).toBeInTheDocument();

@@ -65,9 +65,9 @@ interface Ripple {
 }
 
 interface Lantern {
-  x: number;
-  y: number;
-  vx: number;
+  xPct: number;
+  yPct: number;
+  vxPct: number;
   phase: number;
   alpha: number;
   size: number;
@@ -165,22 +165,22 @@ const SKY_PHASE_LABEL: Record<ResolvedSkyPhase, string> = {
 
 /**
  * 11 natural interactive bloom coordinates (percentage x, y) per world.
- * - Fuji: 5 sakura trees on the left grassy shore, 6 on the right grassy shore (lake/Torii/bridge clear)
- * - Starry night: curved celestial dome arch sweeping gracefully across the night sky
+ * - Fuji: 5 sakura trees rooted on the left grassy shoreline, 6 on the right grassy shoreline (open lake/Torii/bridge clear)
+ * - Starry night: curved celestial dome arch sweeping gracefully below the greeting & stats
  */
 const WORLD_BLOOM_SLOTS: Record<WorldSceneId, Array<{ x: number; y: number }>> = {
   fuji: [
-    { x: 5, y: 73 },
-    { x: 10.5, y: 79 },
-    { x: 16, y: 72 },
-    { x: 21.5, y: 78 },
-    { x: 27, y: 74 },
-    { x: 73, y: 78 },
-    { x: 78, y: 83 },
-    { x: 83, y: 77 },
-    { x: 88, y: 83 },
-    { x: 92.5, y: 77 },
-    { x: 96, y: 83 },
+    { x: 5.5, y: 84 },
+    { x: 10.5, y: 88.5 },
+    { x: 15.5, y: 83.5 },
+    { x: 20.5, y: 88 },
+    { x: 25.5, y: 84.5 },
+    { x: 74, y: 85 },
+    { x: 78.5, y: 89 },
+    { x: 83, y: 84 },
+    { x: 87.5, y: 88.5 },
+    { x: 91.5, y: 84.5 },
+    { x: 95.5, y: 88.5 },
   ],
   night_sky: [
     { x: 8, y: 60 },
@@ -436,35 +436,76 @@ function HabitBloomSprite({
   if (world === 'fuji') {
     const night = sky === 'night' || sky === 'sunset';
     const gradId = `sakura-puff-${index}`;
+    const budGradId = `sakura-bud-${index}`;
     const haloId = `sakura-halo-${index}`;
+    const baseGlowId = `sakura-base-glow-${index}`;
+    const variant = index % 3;
+    const crownShift = variant === 0 ? -1.5 : variant === 1 ? 1.5 : 0;
     return (
       <svg
-        viewBox="0 0 72 64"
-        className="w-14 h-12 sm:w-[68px] sm:h-[60px] overflow-visible canopy-sway"
-        style={{ animationDelay: `${(index % 5) * 0.6}s` }}
+        viewBox="0 0 76 68"
+        className="w-12 h-11 sm:w-[66px] sm:h-[58px] overflow-visible canopy-sway"
+        style={{ animationDelay: `${(index % 5) * 0.55}s` }}
         aria-hidden="true"
       >
         <defs>
-          <radialGradient id={gradId} cx="38%" cy="28%" r="68%">
-            <stop offset="0%" stopColor={night ? '#fff0f6' : '#fff8fa'} />
-            <stop offset="48%" stopColor={night ? '#f8b2cc' : '#ffc2d6'} />
-            <stop offset="100%" stopColor={night ? '#cc6c92' : '#e486a8'} />
+          <radialGradient id={gradId} cx="36%" cy="26%" r="70%">
+            <stop offset="0%" stopColor={night ? '#fff4f8' : '#fffafc'} />
+            <stop offset="46%" stopColor={night ? '#f8b4ce' : '#ffc6da'} />
+            <stop offset="82%" stopColor={night ? '#d9769d' : '#ec8fb0'} />
+            <stop offset="100%" stopColor={night ? '#b3557b' : '#d67498'} />
+          </radialGradient>
+          <radialGradient id={budGradId} cx="40%" cy="30%" r="68%">
+            <stop offset="0%" stopColor={night ? '#e8d8e6' : '#fff5f8'} />
+            <stop offset="60%" stopColor={night ? '#b88ca8' : '#f5c2d3'} />
+            <stop offset="100%" stopColor={night ? '#7f5e7a' : '#d496ad'} />
           </radialGradient>
           <radialGradient id={haloId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffd2e4" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#ffd2e4" stopOpacity="0" />
+            <stop offset="0%" stopColor="#ffd6e6" stopOpacity={night ? '0.46' : '0.28'} />
+            <stop offset="100%" stopColor="#ffd6e6" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={baseGlowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffe2a8" stopOpacity="0.28" />
+            <stop offset="60%" stopColor="#ffd088" stopOpacity="0.09" />
+            <stop offset="100%" stopColor="#ffd088" stopOpacity="0" />
           </radialGradient>
         </defs>
 
-        <ellipse cx="36" cy="58" rx="15" ry="3.4" fill="rgba(16, 24, 28, 0.32)" />
+        {/* Soft mossy grassy bank grounding the tree naturally onto the shoreline */}
+        <ellipse
+          cx="38"
+          cy="61"
+          rx="18"
+          ry="4.5"
+          fill={night ? 'rgba(18, 28, 36, 0.58)' : 'rgba(56, 94, 62, 0.34)'}
+        />
+        <ellipse
+          cx="38"
+          cy="60"
+          rx="13"
+          ry="3"
+          fill={night ? 'rgba(42, 68, 62, 0.48)' : 'rgba(98, 148, 96, 0.46)'}
+        />
+
         {night && met && (
-          <circle cx="36" cy="53" r="10" fill="#ffd98a" opacity="0.24" className="lantern-glow" />
+          <ellipse
+            cx="38"
+            cy="58"
+            rx="16"
+            ry="6"
+            fill={`url(#${baseGlowId})`}
+            className="lantern-glow"
+          />
         )}
 
-        {/* Organic gently curved cherry trunk and boughs */}
+        {/* Organic tapered sakura trunk + flowing curved branches */}
         <path
-          d="M34 58 C34 48 35 40 36 30 C37 40 38 48 38 58 M35 42 C28 38 22 33 15 28 M37 39 C44 35 51 30 57 25 M36 33 C30 27 25 22 22 17 M36 32 C42 26 47 21 50 17"
-          stroke={night ? '#2c1e26' : '#533931'}
+          d={`M35.2 60.5 C35.5 52 ${36.2 + crownShift * 0.4} 44 ${37.4 + crownShift * 0.5} 33 C${38.6 + crownShift * 0.5} 44 39.6 52 40.8 60.5 Z`}
+          fill={night ? '#2c1e2a' : '#5e4238'}
+        />
+        <path
+          d={`M${37.5 + crownShift * 0.3} 44 C31 40 25 36 20 31 M${38.5 + crownShift * 0.3} 41 C45 37 51 33 56 28 M${37.5 + crownShift * 0.4} 36 C33 30 29 25 26 21 M${38.5 + crownShift * 0.4} 35 C43 29 47 25 50 21`}
+          stroke={night ? '#2e202c' : '#5e4238'}
           strokeWidth="2.1"
           strokeLinecap="round"
           fill="none"
@@ -474,27 +515,31 @@ function HabitBloomSprite({
           <g
             style={{
               filter: night
-                ? 'drop-shadow(0 2px 12px rgba(248, 174, 206, 0.56))'
-                : 'drop-shadow(0 4px 8px rgba(132, 68, 92, 0.24))',
+                ? 'drop-shadow(0 2px 10px rgba(250, 178, 210, 0.48))'
+                : 'drop-shadow(0 4px 8px rgba(128, 64, 88, 0.22))',
             }}
           >
-            <circle cx="36" cy="22" r="24" fill={`url(#${haloId})`} />
-            <circle cx="18" cy="27" r="11" fill={`url(#${gradId})`} opacity="0.93" />
-            <circle cx="54" cy="26" r="11" fill={`url(#${gradId})`} opacity="0.93" />
-            <circle cx="27" cy="18" r="12.5" fill={`url(#${gradId})`} opacity="0.95" />
-            <circle cx="45" cy="18" r="12.5" fill={`url(#${gradId})`} opacity="0.95" />
-            <circle cx="36" cy="14" r="11.5" fill={`url(#${gradId})`} opacity="0.97" />
-            <circle cx="36" cy="25" r="10.5" fill={`url(#${gradId})`} opacity="0.92" />
-            <circle cx="30" cy="14" r="4.5" fill="#ffffff" opacity="0.58" />
-            <circle cx="46" cy="17" r="3.6" fill="#ffffff" opacity="0.48" />
+            <circle cx={38 + crownShift} cy="24" r="25" fill={`url(#${haloId})`} />
+            <circle cx={19 + crownShift} cy={29.5 + (variant === 0 ? -1 : 1)} r="10.8" fill={`url(#${gradId})`} opacity="0.92" />
+            <circle cx={56.5 + crownShift} cy={27.5 + (variant === 1 ? -1.2 : 0.8)} r="11.2" fill={`url(#${gradId})`} opacity="0.92" />
+            <circle cx={28.5 + crownShift} cy="19.5" r="13" fill={`url(#${gradId})`} opacity="0.95" />
+            <circle cx={47.5 + crownShift} cy="18.5" r="12.6" fill={`url(#${gradId})`} opacity="0.95" />
+            <circle cx={38 + crownShift} cy="14" r="12" fill={`url(#${gradId})`} opacity="0.98" />
+            <circle cx={38 + crownShift} cy="26.5" r="11" fill={`url(#${gradId})`} opacity="0.9" />
+            {/* Sunlit petal highlights */}
+            <circle cx={31 + crownShift} cy="13.5" r="4.4" fill="#ffffff" opacity="0.58" />
+            <circle cx={48 + crownShift} cy="17" r="3.4" fill="#ffffff" opacity="0.46" />
+            <circle cx={21 + crownShift} cy="26" r="2.8" fill="#ffffff" opacity="0.38" />
           </g>
         ) : (
-          <g opacity="0.88">
-            <circle cx="15" cy="28" r="2.6" fill="#f7b4cb" />
-            <circle cx="22" cy="17" r="2.8" fill="#f9bfd3" />
-            <circle cx="36" cy="22" r="2.5" fill="#f7b4cb" />
-            <circle cx="50" cy="17" r="2.8" fill="#f9bfd3" />
-            <circle cx="57" cy="25" r="2.6" fill="#f7b4cb" />
+          /* Soft spring cherry sapling with gentle early blossom buds */
+          <g opacity={night ? '0.78' : '0.88'}>
+            <circle cx={22 + crownShift} cy="30" r="6" fill={`url(#${budGradId})`} opacity="0.66" />
+            <circle cx={54 + crownShift} cy="28" r="6" fill={`url(#${budGradId})`} opacity="0.66" />
+            <circle cx={30 + crownShift} cy="21" r="7.2" fill={`url(#${budGradId})`} opacity="0.72" />
+            <circle cx={46 + crownShift} cy="21" r="7.2" fill={`url(#${budGradId})`} opacity="0.72" />
+            <circle cx={38 + crownShift} cy="18" r="7.5" fill={`url(#${budGradId})`} opacity="0.76" />
+            <circle cx={34 + crownShift} cy="17" r="2.2" fill="#ffffff" opacity="0.42" />
           </g>
         )}
       </svg>
@@ -537,15 +582,22 @@ function HabitBloomSprite({
   }
 
   if (world === 'aurora') {
+    const auroraGlowId = `aurora-glow-${index}`;
     return (
       <svg viewBox="0 0 38 44" className="w-9 h-10 overflow-visible" aria-hidden="true">
+        <defs>
+          <radialGradient id={auroraGlowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#8efce2" stopOpacity="0.48" />
+            <stop offset="55%" stopColor="#6cf5d4" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#6cf5d4" stopOpacity="0" />
+          </radialGradient>
+        </defs>
         {met && (
           <circle
             cx="19"
             cy="20"
-            r="16"
-            fill="#6cf5d4"
-            opacity="0.28"
+            r="17"
+            fill={`url(#${auroraGlowId})`}
             className="lantern-glow"
           />
         )}
@@ -562,26 +614,49 @@ function HabitBloomSprite({
   }
 
   if (world === 'rain') {
+    const glowId = `rain-lantern-${index}`;
     return (
-      <svg viewBox="0 0 38 44" className="w-9 h-10 overflow-visible" aria-hidden="true">
+      <svg viewBox="0 0 46 54" className="w-10 h-11 overflow-visible" aria-hidden="true">
+        <defs>
+          <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#fff2c4" stopOpacity="0.88" />
+            <stop offset="45%" stopColor="#ffbe62" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#ffbe62" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="23" cy="49" rx="14" ry="3.2" fill="rgba(10, 16, 26, 0.45)" />
         {met && (
           <>
-            <ellipse cx="19" cy="40" rx="12" ry="3" fill="#ffcf78" opacity="0.28" />
-            <circle cx="19" cy="21" r="15" fill="#ffd07a" opacity="0.3" className="lantern-glow" />
+            <ellipse cx="23" cy="48" rx="15" ry="4" fill="#ffcf78" opacity="0.26" />
+            <circle cx="23" cy="25" r="21" fill={`url(#${glowId})`} className="lantern-glow" />
           </>
         )}
-        <rect x="13" y="30" width="12" height="7" rx="1.5" fill="rgba(42, 50, 62, 0.88)" />
+        {/* Sculpted Kyoto stone pedestal (kiso + sao) */}
+        <path d="M13 48 L33 48 L30 42 L16 42 Z" fill="rgba(44, 54, 68, 0.92)" />
+        <rect x="19" y="34" width="8" height="8" rx="1" fill="rgba(54, 64, 78, 0.92)" />
+        <path d="M13 34 L33 34 L30 31 L16 31 Z" fill="rgba(62, 74, 90, 0.94)" />
+        {/* Warm shoji paper firebox (hibukuro) with delicate wooden lattice */}
         <rect
-          x="12"
-          y="16"
-          width="14"
-          height="14"
-          rx="3"
-          fill={met ? '#ffd988' : 'rgba(176, 198, 218, 0.36)'}
-          stroke="rgba(255,255,255,0.45)"
-          strokeWidth="1"
+          x="15"
+          y="18"
+          width="16"
+          height="13"
+          rx="2.5"
+          fill={met ? '#ffe29c' : 'rgba(176, 198, 218, 0.34)'}
+          stroke="rgba(48, 56, 70, 0.85)"
+          strokeWidth="1.2"
         />
-        <path d="M8 17 L19 8 L30 17 Z" fill="rgba(36, 44, 56, 0.92)" />
+        {met && <circle cx="23" cy="25" r="4" fill="#fff9e2" opacity="0.92" />}
+        <line x1="23" y1="18" x2="23" y2="31" stroke="rgba(48, 56, 70, 0.48)" strokeWidth="0.9" />
+        <line x1="15" y1="24.5" x2="31" y2="24.5" stroke="rgba(48, 56, 70, 0.4)" strokeWidth="0.8" />
+        {/* Upturned curved tiled stone roof (kasa) + finial (hōju) */}
+        <path
+          d="M7 19 Q15 16 23 9 Q31 16 39 19 Q31 20.5 23 19.5 Q15 20.5 7 19 Z"
+          fill="rgba(36, 44, 58, 0.96)"
+          stroke="rgba(196, 212, 232, 0.28)"
+          strokeWidth="0.8"
+        />
+        <circle cx="23" cy="8.5" r="2.2" fill="rgba(54, 64, 80, 0.96)" />
       </svg>
     );
   }
@@ -653,6 +728,11 @@ export function LivingHeroBanner({
   const butterfliesRef = useRef<Butterfly[]>([]);
   const bgStarsRef = useRef<StarPoint[]>([]);
   const prevMetMapRef = useRef<Record<string, boolean>>({});
+  const liveStateRef = useRef({
+    metCount: todayEval.metCount,
+    totalCore: todayEval.totalCore,
+    habitMetFlags: [] as boolean[],
+  });
 
   const [worldPickerOpen, setWorldPickerOpen] = useState(false);
   const [roomCustom, setRoomCustom] = useState(() => getRoomCustomMode());
@@ -716,6 +796,12 @@ export function LivingHeroBanner({
       })),
     [todayLog]
   );
+
+  liveStateRef.current = {
+    metCount: todayEval.metCount,
+    totalCore: todayEval.totalCore,
+    habitMetFlags: habitStatus.map((h) => h.met),
+  };
 
   const slots = WORLD_BLOOM_SLOTS[worldScene] ?? WORLD_BLOOM_SLOTS.fuji;
 
@@ -901,11 +987,11 @@ export function LivingHeroBanner({
 
     if (worldScene === 'fuji' && lanternsRef.current.length < 5) {
       lanternsRef.current = [
-        { x: 240, y: 186, vx: 0.14, phase: 0.4, alpha: 0.9, size: 4.5 },
-        { x: 430, y: 194, vx: 0.1, phase: 1.5, alpha: 0.85, size: 4.1 },
-        { x: 640, y: 188, vx: -0.12, phase: 2.4, alpha: 0.88, size: 4.3 },
-        { x: 790, y: 192, vx: -0.11, phase: 3.9, alpha: 0.86, size: 4.2 },
-        { x: 930, y: 182, vx: -0.09, phase: 5.1, alpha: 0.84, size: 4.0 },
+        { xPct: 0.2, yPct: 0.65, vxPct: 0.00012, phase: 0.4, alpha: 0.92, size: 5.2 },
+        { xPct: 0.35, yPct: 0.7, vxPct: 0.00009, phase: 1.5, alpha: 0.88, size: 4.8 },
+        { xPct: 0.56, yPct: 0.67, vxPct: -0.0001, phase: 2.6, alpha: 0.9, size: 5.0 },
+        { xPct: 0.68, yPct: 0.71, vxPct: -0.00008, phase: 3.9, alpha: 0.86, size: 4.6 },
+        { xPct: 0.81, yPct: 0.66, vxPct: -0.00011, phase: 5.1, alpha: 0.88, size: 4.8 },
       ];
     }
 
@@ -1025,34 +1111,63 @@ export function LivingHeroBanner({
         }
         ctx.globalAlpha = 1;
 
-        // Floating glowing paper lanterns on Lake Kawaguchi + shimmering water reflections
-        const lanternVis = sky === 'night' || sky === 'sunset' ? 1 : 0.58;
+        // Floating traditional Japanese Tōrō paper lanterns on Lake Kawaguchi (responsive coords)
+        const lanternVis = sky === 'night' ? 1 : sky === 'sunset' ? 0.94 : 0.62;
         for (const l of lanternsRef.current) {
-          l.x += l.vx;
-          l.phase += 0.042;
-          const bobY = l.y + Math.sin(l.phase) * 1.8;
-          if (l.x < -16) l.x = w + 14;
-          if (l.x > w + 16) l.x = -14;
+          l.xPct += l.vxPct;
+          l.phase += 0.036;
+          if (l.xPct < 0.06) l.xPct = 0.94;
+          if (l.xPct > 0.94) l.xPct = 0.06;
 
-          const refl = ctx.createRadialGradient(l.x, bobY + 14, 1, l.x, bobY + 16, 18);
-          refl.addColorStop(0, `rgba(255, 212, 126, ${l.alpha * 0.38 * lanternVis})`);
-          refl.addColorStop(1, 'rgba(255, 212, 126, 0)');
-          ctx.fillStyle = refl;
+          const lx = l.xPct * w;
+          const bobY = l.yPct * h + Math.sin(l.phase) * 1.9;
+          const flicker = 0.88 + 0.12 * Math.sin(l.phase * 2.1);
+          const vis = l.alpha * lanternVis * flicker;
+          const bw = l.size * 1.75;
+          const bh = l.size * 1.95;
+
+          // Undulating golden water reflection ripples beneath raft
+          for (let r = 0; r < 3; r++) {
+            const rw = (bw * 0.85 + r * 3.2) * (0.9 + 0.1 * Math.sin(l.phase + r));
+            const ry = bobY + bh * 0.5 + 5 + r * 4.2;
+            ctx.fillStyle = `rgba(255, 206, 118, ${(0.34 - r * 0.09) * vis})`;
+            ctx.beginPath();
+            ctx.ellipse(lx + Math.sin(l.phase + r) * 1.5, ry, rw, 1.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Soft ambient lantern halo
+          const halo = ctx.createRadialGradient(lx, bobY - 1, 1, lx, bobY - 1, l.size * 4.4);
+          halo.addColorStop(0, `rgba(255, 236, 178, ${0.72 * vis})`);
+          halo.addColorStop(0.42, `rgba(255, 182, 92, ${0.3 * vis})`);
+          halo.addColorStop(1, 'rgba(255, 182, 92, 0)');
+          ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.ellipse(l.x, bobY + 15, 11, 6, 0, 0, Math.PI * 2);
+          ctx.arc(lx, bobY - 1, l.size * 4.4, 0, Math.PI * 2);
           ctx.fill();
 
-          const grad = ctx.createRadialGradient(l.x, bobY, 1, l.x, bobY, 17);
-          grad.addColorStop(0, `rgba(255, 240, 186, ${l.alpha * 0.96 * lanternVis})`);
-          grad.addColorStop(0.45, `rgba(255, 188, 98, ${l.alpha * 0.48 * lanternVis})`);
-          grad.addColorStop(1, 'rgba(255, 188, 98, 0)');
-          ctx.fillStyle = grad;
+          // Cedar floating raft base
+          ctx.fillStyle = `rgba(68, 42, 28, ${0.88 * vis})`;
           ctx.beginPath();
-          ctx.arc(l.x, bobY, 17, 0, Math.PI * 2);
+          ctx.ellipse(lx, bobY + bh * 0.48, bw * 0.88, l.size * 0.36, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.fillStyle = `rgba(255, 246, 216, ${l.alpha * lanternVis})`;
-          ctx.fillRect(l.x - l.size * 0.58, bobY - l.size * 0.8, l.size * 1.16, l.size * 1.45);
+          // Warm translucent rice-paper body with softly glowing candle core
+          const paperGrad = ctx.createLinearGradient(lx, bobY - bh * 0.55, lx, bobY + bh * 0.42);
+          paperGrad.addColorStop(0, `rgba(255, 224, 152, ${0.9 * vis})`);
+          paperGrad.addColorStop(0.55, `rgba(255, 248, 220, ${0.98 * vis})`);
+          paperGrad.addColorStop(1, `rgba(248, 198, 118, ${0.92 * vis})`);
+          ctx.fillStyle = paperGrad;
+          ctx.beginPath();
+          ctx.roundRect(lx - bw * 0.5, bobY - bh * 0.55, bw, bh, 2.2);
+          ctx.fill();
+
+          // Delicate wooden corner frame rim & top cap
+          ctx.strokeStyle = `rgba(116, 72, 42, ${0.65 * vis})`;
+          ctx.lineWidth = 0.85;
+          ctx.strokeRect(lx - bw * 0.5, bobY - bh * 0.55, bw, bh);
+          ctx.fillStyle = `rgba(88, 52, 32, ${0.82 * vis})`;
+          ctx.fillRect(lx - bw * 0.62, bobY - bh * 0.64, bw * 1.24, 1.5);
         }
       }
 
@@ -1084,8 +1199,9 @@ export function LivingHeroBanner({
         ctx.setLineDash([]);
 
         // Glowing golden constellation threads between lit dome stars + travelling spark
+        const flags = liveStateRef.current.habitMetFlags;
         for (let i = 0; i < starSlots.length - 1; i++) {
-          if (habitStatus[i]?.met && habitStatus[i + 1]?.met) {
+          if (flags[i] && flags[i + 1]) {
             const x1 = (starSlots[i].x / 100) * w;
             const y1 = (starSlots[i].y / 100) * h;
             const x2 = (starSlots[i + 1].x / 100) * w;
@@ -1422,7 +1538,10 @@ export function LivingHeroBanner({
       }
 
       // 100% Completion Fireworks (Video 0 00:27)
-      if (todayEval.metCount >= todayEval.totalCore && todayEval.totalCore > 0) {
+      if (
+        liveStateRef.current.metCount >= liveStateRef.current.totalCore &&
+        liveStateRef.current.totalCore > 0
+      ) {
         if (frame % 70 === 10) spawnFirework(w, h);
       }
       for (let i = fireworksRef.current.length - 1; i >= 0; i--) {
@@ -1451,7 +1570,7 @@ export function LivingHeroBanner({
       window.removeEventListener('resize', resize);
       observer?.disconnect();
     };
-  }, [worldScene, sky, todayEval.metCount, todayEval.totalCore, habitStatus]);
+  }, [worldScene, sky]);
 
   const handleSceneClick = (e: MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
@@ -1482,14 +1601,14 @@ export function LivingHeroBanner({
         alpha: 0.76,
         color: worldScene === 'aurora' ? '156, 245, 224' : '255, 244, 214',
       });
-      if (worldScene === 'fuji' && lanternsRef.current.length < 14) {
+      if (worldScene === 'fuji' && lanternsRef.current.length < 12) {
         lanternsRef.current.push({
-          x,
-          y,
-          vx: (Math.random() - 0.5) * 0.24,
+          xPct: Math.min(0.9, Math.max(0.1, x / rect.width)),
+          yPct: Math.min(0.75, Math.max(0.58, y / rect.height)),
+          vxPct: (Math.random() - 0.5) * 0.0002,
           phase: Math.random() * Math.PI * 2,
           alpha: 0.94,
-          size: 4.3,
+          size: 4.9,
         });
       }
       if (worldScene === 'koi') {
@@ -1779,7 +1898,7 @@ export function LivingHeroBanner({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.65, ease: 'easeInOut' }}
-              className="hero-layer-far absolute inset-0 w-full h-full object-cover scale-[1.03]"
+              className="hero-layer-far absolute inset-0 w-full h-full object-cover scale-[1.06]"
               style={{
                 filter: imgFilter,
                 objectPosition:
@@ -1808,16 +1927,16 @@ export function LivingHeroBanner({
             }}
           />
 
-          {/* 60fps World Physics Canvas */}
+          {/* 60fps World Physics Canvas (Midground 3D Parallax Plane) */}
           <canvas
             ref={canvasRef}
-            className="absolute inset-0 w-full h-full pointer-events-none"
+            className="hero-layer-mid absolute inset-0 w-full h-full pointer-events-none"
             aria-hidden="true"
           />
         </div>
 
-        {/* 11 Interactive Habit Blooms Overlay */}
-        <div className="absolute inset-0 z-10 pointer-events-none">
+        {/* 11 Interactive Habit Blooms Overlay (Midground 3D Parallax Plane) */}
+        <div className="hero-layer-mid absolute inset-0 z-10 pointer-events-none">
           {habitStatus.map((h, idx) => {
             const pos = slots[idx] ?? { x: 10 + idx * 8, y: 82 };
             return (

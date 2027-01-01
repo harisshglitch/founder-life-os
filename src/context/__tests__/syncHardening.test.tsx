@@ -212,6 +212,50 @@ describe('WorkspaceContext cloud sync hardening (Findings #1-#5)', () => {
     expect(attempts).toBe(2);
   });
 
+  it('automatically retries a transiently failed write via backoff timer without requiring an offline/online toggle', async () => {
+    let attempts = 0;
+    upsertHandler = async (table) => {
+      if (table === 'daily_logs') {
+        attempts += 1;
+        if (attempts === 1) return { error: { message: '503 transient blip' } };
+      }
+      return { error: null };
+    };
+
+    let ctxRef!: ReturnType<typeof useWorkspace>;
+    function Probe() {
+      ctxRef = useWorkspace();
+      return <div data-testid="f3-auto">{ctxRef.syncStatus}|{ctxRef.syncError ?? 'ok'}</div>;
+    }
+
+    render(
+      <WorkspaceProvider currentUserId="u1">
+        <Probe />
+      </WorkspaceProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('f3-auto').textContent).toBe('Cloud Synced|ok'));
+
+    vi.useFakeTimers();
+    act(() => {
+      ctxRef.updateDayLog('2026-12-25', { waterL: 3.5 });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(attempts).toBe(1);
+    expect(screen.getByTestId('f3-auto').textContent).toContain('Offline Cached');
+
+    // Backoff timer (5000ms) retries automatically and restores Cloud Synced
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5200);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => expect(screen.getByTestId('f3-auto').textContent).toBe('Cloud Synced|ok'));
+    expect(attempts).toBe(2);
+  });
+
   it('Finding #4: paginates past Supabase 1,000-row limit with .range()', async () => {
     rangeHandler = async (table, from) => {
       if (table === 'profiles') {

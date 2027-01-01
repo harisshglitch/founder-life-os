@@ -82,6 +82,8 @@ export interface WorkspaceContextValue {
   isReadOnly: boolean;
   loadingData: boolean;
   syncStatus: SyncStatus;
+  lastSyncedAt: number | null;
+  syncError: string | null;
   selectedDate: string;
   setSelectedDate: (dateStr: string) => void;
   myData: UserDataset;
@@ -243,11 +245,17 @@ export function WorkspaceProvider({
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     disableCloudSync || !supabase ? 'Offline Cached' : 'Cloud Synced'
   );
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [pendingSquadSwitchCode, setPendingSquadSwitchCode] = useState<string | null>(null);
 
   const pendingFlushersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const outboxRef = useRef<Map<string, OutboxOp>>(new Map());
+  const lastLocalWriteByTableRef = useRef<Map<string, number>>(new Map());
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryAttemptRef = useRef(0);
+  const lastFocusSyncRef = useRef(0);
   const mutationSeqRef = useRef(0);
   const cloudHydratedRef = useRef(false);
   const needsPostFlushRefreshRef = useRef(false);
@@ -284,6 +292,7 @@ export function WorkspaceProvider({
 
   const executeOutboxOp = useCallback(async (op: OutboxOp): Promise<void> => {
     if (!supabase) return;
+    lastLocalWriteByTableRef.current.set(op.table, Date.now());
     if (op.action === 'upsert' && op.row) {
       const { error } = await supabase
         .from(op.table)
@@ -300,10 +309,35 @@ export function WorkspaceProvider({
       const { error } = (await (query as Promise<{ error: { message: string } | null }>)) ?? { error: null };
       if (error) throw error;
     }
+    lastLocalWriteByTableRef.current.set(op.table, Date.now());
   }, []);
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
+
+  const replayOutboxOpsRef = useRef<() => Promise<boolean>>(async () => false);
+
+  const scheduleOutboxRetry = useCallback(() => {
+    if (disableCloudSync || !supabase || outboxRef.current.size === 0) return;
+    clearRetryTimer();
+    const delays = [5000, 12000, 25000];
+    const delay = delays[Math.min(retryAttemptRef.current, delays.length - 1)];
+    retryAttemptRef.current += 1;
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      if (outboxRef.current.size > 0) {
+        void replayOutboxOpsRef.current();
+      }
+    }, delay);
+  }, [clearRetryTimer, disableCloudSync]);
 
   const replayOutboxOps = useCallback(async (): Promise<boolean> => {
     if (disableCloudSync || !supabase) return false;
+    clearRetryTimer();
 
     // Load any durable persisted offline ops from IndexedDB before flushing
     const persisted = await idbRead<OutboxOp[]>(outboxStorageKey);
@@ -321,6 +355,7 @@ export function WorkspaceProvider({
     if (outboxRef.current.size === 0) return true;
 
     setSyncStatus('Syncing...');
+    let lastErrMsg: string | null = null;
     const entries = Array.from(outboxRef.current.values()).sort((a, b) => a.updatedAt - b.updatedAt);
     for (const op of entries) {
       // Skip if a timer is still debouncing a newer edit on this key
@@ -331,8 +366,9 @@ export function WorkspaceProvider({
         if (latest && latest.updatedAt === op.updatedAt) {
           outboxRef.current.delete(op.key);
         }
-      } catch {
-        // Keep in durable outbox for next online retry
+      } catch (err) {
+        lastErrMsg = err instanceof Error ? err.message : 'Network or sync error';
+        // Keep in durable outbox for next retry
       }
     }
 
@@ -341,14 +377,21 @@ export function WorkspaceProvider({
     }
 
     if (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0) {
+      retryAttemptRef.current = 0;
+      setSyncError(null);
+      setLastSyncedAt(Date.now());
       setSyncStatus('Cloud Synced');
       return true;
     }
     if (outboxRef.current.size > 0) {
+      setSyncError(lastErrMsg);
       setSyncStatus('Offline Cached');
+      scheduleOutboxRetry();
     }
     return false;
-  }, [disableCloudSync, executeOutboxOp, outboxStorageKey, persistOutbox]);
+  }, [clearRetryTimer, disableCloudSync, executeOutboxOp, outboxStorageKey, persistOutbox, scheduleOutboxRetry]);
+
+  replayOutboxOpsRef.current = replayOutboxOps;
 
   // Enqueue a serializable mutation into the durable IndexedDB outbox + debounced cloud writer
   const enqueueSyncOp = useCallback(
@@ -359,6 +402,7 @@ export function WorkspaceProvider({
       }
       const stamped: OutboxOp = { ...op, updatedAt: Date.now() + mutationSeqRef.current };
       outboxRef.current.set(stamped.key, stamped);
+      lastLocalWriteByTableRef.current.set(stamped.table, Date.now());
       persistOutbox();
       setSyncStatus('Syncing...');
 
@@ -377,16 +421,21 @@ export function WorkspaceProvider({
             persistOutbox();
           }
           if (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0) {
+            retryAttemptRef.current = 0;
+            setSyncError(null);
+            setLastSyncedAt(Date.now());
             setSyncStatus('Cloud Synced');
           }
-        } catch {
+        } catch (err) {
+          setSyncError(err instanceof Error ? err.message : 'Write queued offline');
           setSyncStatus('Offline Cached');
+          scheduleOutboxRetry();
         }
       }, 600);
 
       pendingFlushersRef.current.set(stamped.key, timer);
     },
-    [disableCloudSync, executeOutboxOp, persistOutbox]
+    [disableCloudSync, executeOutboxOp, persistOutbox, scheduleOutboxRetry]
   );
 
   const flushPendingNow = useCallback(() => {
@@ -398,24 +447,48 @@ export function WorkspaceProvider({
     }
   }, [persistOutbox, replayOutboxOps]);
 
+  const refreshAllRef = useRef<() => Promise<void>>(async () => undefined);
+
   useEffect(() => {
     const onHide = () => flushPendingNow();
-    const onOnline = () => void replayOutboxOps();
+    const onOnline = () => {
+      retryAttemptRef.current = 0;
+      void replayOutboxOps().then((ok) => {
+        if (ok && cloudHydratedRef.current) {
+          void refreshAllRef.current();
+        }
+      });
+    };
+    const onWakeSync = () => {
+      if (disableCloudSync || !supabase) return;
+      if (outboxRef.current.size > 0) {
+        void replayOutboxOps();
+      }
+      const now = Date.now();
+      if (cloudHydratedRef.current && now - lastFocusSyncRef.current >= 15_000) {
+        lastFocusSyncRef.current = now;
+        void refreshAllRef.current();
+      }
+    };
     const onVis = () => {
       if (document.visibilityState === 'hidden') flushPendingNow();
+      else if (document.visibilityState === 'visible') onWakeSync();
     };
     window.addEventListener('pagehide', onHide);
     window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onWakeSync);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onWakeSync);
       document.removeEventListener('visibilitychange', onVis);
+      clearRetryTimer();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       pendingFlushersRef.current.forEach((t) => clearTimeout(t));
       pendingFlushersRef.current.clear();
     };
-  }, [flushPendingNow, replayOutboxOps]);
+  }, [clearRetryTimer, disableCloudSync, flushPendingNow, replayOutboxOps]);
 
   const mutateMyData = useCallback(
     (updater: (prev: UserDataset) => UserDataset): UserDataset => {
@@ -634,35 +707,48 @@ export function WorkspaceProvider({
       setDatasetsByUser(nextMap);
       if (!hasLocalEdits) {
         void idbWrite(datasetStorageKey, nextMap[currentUserId]);
+        setSyncError(null);
+        setLastSyncedAt(Date.now());
         setSyncStatus('Cloud Synced');
       } else if (outboxRef.current.size > 0) {
         setSyncStatus('Offline Cached');
       }
 
       setViewingUserIdState((cur) => (nextMap[cur] ? cur : currentUserId));
-    } catch {
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Could not reach cloud database');
       setSyncStatus('Offline Cached');
     } finally {
       setLoadingData(false);
     }
   }, [currentUserId, datasetStorageKey, disableCloudSync, fetchTablePaginated, initialDisplayName, replayOutboxOps]);
 
-  // Targeted single-table refresh for Realtime events (16x lighter than re-fetching all 16 tables)
+  refreshAllRef.current = refreshAll;
+
+  // Targeted single-table refresh for Realtime events (avoids hammering all 16 tables on every edit)
   const refreshDirtyTables = useCallback(
     async (tables: ReadonlySet<string>) => {
       if (disableCloudSync || !supabase || !cloudHydratedRef.current || tables.size === 0) return;
-      if (
-        tables.has('squads') ||
-        tables.has('squad_members') ||
-        tables.has('profiles') ||
-        tables.size >= 5
-      ) {
+      if (tables.has('squads') || tables.has('squad_members') || tables.size >= 5) {
         await refreshAll();
         return;
       }
 
       try {
+        const hasPendingSelf = pendingFlushersRef.current.size > 0 || outboxRef.current.size > 0;
         const patchFns: Array<(base: Record<string, UserDataset>) => void> = [];
+
+        if (tables.has('profiles')) {
+          const rows = await fetchTablePaginated('profiles', [{ col: 'user_id', ascending: true }]);
+          patchFns.push((map) => {
+            for (const r of rows) {
+              const p = rowToProfile(r);
+              if (!map[p.userId]) continue;
+              if (p.userId === currentUserId && hasPendingSelf) continue;
+              map[p.userId] = { ...map[p.userId], profile: p };
+            }
+          });
+        }
 
         if (tables.has('daily_logs')) {
           const rows = await fetchTablePaginated('daily_logs', [
@@ -671,24 +757,56 @@ export function WorkspaceProvider({
           ]);
           patchFns.push((map) => {
             Object.keys(map).forEach((uid) => {
-              if (uid !== currentUserId || (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0)) {
+              if (uid !== currentUserId || !hasPendingSelf) {
                 map[uid] = { ...map[uid], logsByDate: {} };
               }
             });
             for (const r of rows) {
               const l = rowToDailyLog(r);
               if (!l.userId || !map[l.userId]) continue;
-              if (l.userId === currentUserId && (pendingFlushersRef.current.size > 0 || outboxRef.current.size > 0)) {
-                continue;
-              }
+              if (l.userId === currentUserId && hasPendingSelf) continue;
               map[l.userId].logsByDate[l.logDate] = l;
             }
           });
         }
 
+        if (tables.has('skills')) {
+          const rows = await fetchTablePaginated('skills', [
+            { col: 'created_at', ascending: false },
+            { col: 'id', ascending: true },
+          ]);
+          patchFns.push((map) => {
+            Object.keys(map).forEach((uid) => {
+              if (uid !== currentUserId || !hasPendingSelf) map[uid] = { ...map[uid], skills: [] };
+            });
+            for (const r of rows) {
+              const item = rowToSkill(r);
+              if (item.userId && map[item.userId] && (item.userId !== currentUserId || !hasPendingSelf)) {
+                map[item.userId].skills.push(item);
+              }
+            }
+          });
+        }
+
+        if (tables.has('books')) {
+          const rows = await fetchTablePaginated('books', [
+            { col: 'created_at', ascending: false },
+            { col: 'id', ascending: true },
+          ]);
+          patchFns.push((map) => {
+            Object.keys(map).forEach((uid) => {
+              if (uid !== currentUserId || !hasPendingSelf) map[uid] = { ...map[uid], books: [] };
+            });
+            for (const r of rows) {
+              const item = rowToBook(r);
+              if (item.userId && map[item.userId] && (item.userId !== currentUserId || !hasPendingSelf)) {
+                map[item.userId].books.push(item);
+              }
+            }
+          });
+        }
+
         if (
-          tables.has('skills') ||
-          tables.has('books') ||
           tables.has('goals') ||
           tables.has('custom_habits') ||
           tables.has('weekly_tasks') ||
@@ -712,7 +830,8 @@ export function WorkspaceProvider({
           for (const fn of patchFns) fn(nextMap);
           datasetsRef.current = nextMap;
           setDatasetsByUser(nextMap);
-          if (pendingFlushersRef.current.size === 0 && outboxRef.current.size === 0 && nextMap[currentUserId]) {
+          setLastSyncedAt(Date.now());
+          if (!hasPendingSelf && nextMap[currentUserId]) {
             void idbWrite(datasetStorageKey, nextMap[currentUserId]);
           }
         }
@@ -767,12 +886,32 @@ export function WorkspaceProvider({
 
     let channel = sb.channel(`squad-live-${currentUserId}`);
     for (const tbl of REALTIME_TABLES) {
-      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: tbl }, () => {
-        dirtyTables.add(tbl);
-        scheduleRealtimeFlush();
-      });
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: tbl },
+        (payload?: { new?: Record<string, unknown>; old?: Record<string, unknown> }) => {
+          // Skip redundant self-echo right after our own optimistic write to this table
+          const eventUid = String(payload?.new?.user_id ?? payload?.old?.user_id ?? '');
+          const lastWriteTs = lastLocalWriteByTableRef.current.get(tbl) ?? 0;
+          if (
+            tbl !== 'squads' &&
+            tbl !== 'squad_members' &&
+            eventUid === currentUserId &&
+            Date.now() - lastWriteTs < 4000
+          ) {
+            return;
+          }
+          dirtyTables.add(tbl);
+          scheduleRealtimeFlush();
+        }
+      );
     }
-    channel.subscribe();
+    channel.subscribe((status?: string) => {
+      if (!active) return;
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        void refreshAllRef.current();
+      }
+    });
 
     return () => {
       active = false;
@@ -1673,6 +1812,8 @@ export function WorkspaceProvider({
       isReadOnly,
       loadingData,
       syncStatus,
+      lastSyncedAt,
+      syncError,
       selectedDate,
       setSelectedDate,
       myData,
@@ -1726,6 +1867,8 @@ export function WorkspaceProvider({
       isReadOnly,
       loadingData,
       syncStatus,
+      lastSyncedAt,
+      syncError,
       selectedDate,
       myData,
       activeData,
