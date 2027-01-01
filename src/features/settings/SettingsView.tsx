@@ -5,7 +5,7 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { exportV4Backup, parseBackupJson, type ParsedBackupResult } from '../../lib/backup';
 import { CURRENCIES, THEMES_META, WORLD_SCENES_META } from '../../lib/constants';
-import { todayDateStr } from '../../lib/dates';
+import { recordSkyModeChoice, todayDateStr } from '../../lib/dates';
 import type { SkyMode } from '../../types/domain';
 
 const SKY_OPTIONS: Array<{ id: SkyMode; label: string; icon: typeof Sun }> = [
@@ -227,7 +227,10 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
                 key={s.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => updateProfile({ skyMode: s.id })}
+                onClick={() => {
+                  recordSkyModeChoice(s.id);
+                  updateProfile({ skyMode: s.id });
+                }}
                 className="tactile-btn px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5"
                 style={
                   active

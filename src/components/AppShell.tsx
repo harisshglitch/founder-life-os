@@ -30,7 +30,7 @@ import {
 import { useWorkspace } from '../context/WorkspaceContext';
 import { copyTextReliably, playChime } from '../lib/audio';
 import { resolveWorldImageFile, THEMES_META } from '../lib/constants';
-import { resolveSkyPhase } from '../lib/dates';
+import { getSkyOverrideDay, resolveSkyPhase, todayDateStr } from '../lib/dates';
 import { buildSquadInviteUrl } from '../lib/inviteLinks';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
 import type { NavTab, ThemeId } from '../types/domain';
@@ -122,12 +122,29 @@ export function AppShell({
   const worldScene = myProfile.worldScene || 'fuji';
   const skyMode = myProfile.skyMode || 'auto';
 
-  // Keep auto sky phase live across sunrise/daytime/sunset/night transitions
+  // Keep live local clock ticking every 30s and on tab wake/focus so sky + greeting shift automatically all day
   useEffect(() => {
-    if (skyMode !== 'auto') return;
-    const id = window.setInterval(() => setClockTick((t) => t + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, [skyMode]);
+    const bump = () => setClockTick((t) => t + 1);
+    const id = window.setInterval(bump, 30_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') bump();
+    };
+    window.addEventListener('focus', bump);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', bump);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  // Automatically restore live clock ("auto") each new day so a manual sky preview never traps tomorrow in night mode
+  useEffect(() => {
+    if (skyMode === 'auto') return;
+    if (getSkyOverrideDay() !== todayDateStr()) {
+      updateProfile({ skyMode: 'auto' });
+    }
+  }, [skyMode, clockTick, updateProfile]);
 
   const resolvedSky = useMemo(() => resolveSkyPhase(skyMode), [skyMode, clockTick]); // eslint-disable-line react-hooks/exhaustive-deps
 

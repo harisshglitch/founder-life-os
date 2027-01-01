@@ -7,7 +7,7 @@ import { LibrarySkillsView } from '../../features/library/LibrarySkillsView';
 import { ProgressView } from '../../features/progress/ProgressView';
 import { TodayView } from '../../features/today/TodayView';
 import { resolveWorldImageFile } from '../constants';
-import { resolveSkyPhase, shiftDateStr, todayDateStr } from '../dates';
+import { getAutoGreeting, recordSkyModeChoice, resolveSkyPhase, shiftDateStr, todayDateStr } from '../dates';
 import { profileToRow, rowToProfile } from '../dbMappers';
 
 describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', () => {
@@ -54,8 +54,12 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     expect(resolveSkyPhase('auto', new Date(2027, 0, 1, 22, 0))).toBe('night');
   });
 
-  it('switches Living Worlds and Sky Phases from the hero HUD, updates document data-world/data-sky, and logs habits via 1-to-1 hero hotspots', () => {
+  it('keeps mode controls cleanly in the top bar outside the hero painting, switches worlds in 1 tap, and auto-resets stale manual sky overrides daily', () => {
+    recordSkyModeChoice('auto');
     const me = createEmptyDataset('u1', 'Harissh');
+    // Simulate a profile previously stuck on 'night' from an earlier day
+    me.profile.skyMode = 'night';
+
     render(
       <WorkspaceProvider currentUserId="u1" initialDatasets={{ u1: me }} disableCloudSync>
         <AppShell
@@ -73,34 +77,49 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
       </WorkspaceProvider>
     );
 
+    // Stale manual 'night' override auto-resets to live local clock ('auto')
+    expect(document.documentElement.getAttribute('data-sky')).toBe(resolveSkyPhase('auto'));
+    expect(getAutoGreeting(new Date(2027, 0, 1, 9, 0))).toBe('Good morning');
+    expect(getAutoGreeting(new Date(2027, 0, 1, 15, 0))).toBe('Good afternoon');
+    expect(getAutoGreeting(new Date(2027, 0, 1, 20, 0))).toBe('Good evening');
+
+    // Mode bar sits ABOVE the hero painting, NOT inside the scenic artwork
+    const modeBar = screen.getByTestId('world-mode-bar');
+    const heroBanner = screen.getByTestId('living-hero-banner');
+    expect(heroBanner.contains(modeBar)).toBe(false);
+    expect(within(heroBanner).queryByText(/Tap the lake/i)).not.toBeInTheDocument();
+    expect(within(heroBanner).queryByText(/habits in bloom/i)).not.toBeInTheDocument();
+
     // Default world is Fuji in Blossom
     expect(document.documentElement.getAttribute('data-world')).toBe('fuji');
 
-    // Switch Sky Phase to Night and Sunset via Hero HUD
-    fireEvent.click(screen.getByRole('button', { name: /^Night sky$/i }));
+    // Switch Sky Phase previews cleanly via Top Mode Bar and snap back with Auto
+    fireEvent.click(within(modeBar).getByRole('button', { name: /^Night sky$/i }));
     expect(document.documentElement.getAttribute('data-sky')).toBe('night');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Sunset sky$/i }));
+    fireEvent.click(within(modeBar).getByRole('button', { name: /^Sunset sky$/i }));
     expect(document.documentElement.getAttribute('data-sky')).toBe('sunset');
 
-    // Open Living Worlds 3x2 picker and switch across new worlds (Koi pond -> Alpine aurora -> Kyoto rain)
-    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Koi pond/i }));
+    fireEvent.click(within(modeBar).getByRole('button', { name: /^Auto live sky$/i }));
+    expect(document.documentElement.getAttribute('data-sky')).toBe(resolveSkyPhase('auto'));
+
+    // 1-tap Living World switches right from the Top Mode Bar (no modal needed)
+    fireEvent.click(within(modeBar).getByRole('button', { name: /Koi pond/i }));
     expect(document.documentElement.getAttribute('data-world')).toBe('koi');
 
-    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Alpine aurora/i }));
+    fireEvent.click(within(modeBar).getByRole('button', { name: /Alpine aurora/i }));
     expect(document.documentElement.getAttribute('data-world')).toBe('aurora');
 
-    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Kyoto rain/i }));
+    fireEvent.click(within(modeBar).getByRole('button', { name: /Kyoto rain/i }));
     expect(document.documentElement.getAttribute('data-world')).toBe('rain');
 
-    // Switch room color palette directly from the Worlds & Rooms picker (Mocha Cream)
-    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
+    fireEvent.click(within(modeBar).getByRole('button', { name: /Starry night/i }));
+    expect(document.documentElement.getAttribute('data-world')).toBe('night_sky');
+
+    // Switch Room color palette from Rooms popover
+    fireEvent.click(within(modeBar).getByRole('button', { name: /Choose living world/i }));
     fireEvent.click(screen.getByRole('button', { name: /Mocha Cream/i }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('mocha');
-    fireEvent.click(screen.getByRole('button', { name: /Close world picker/i }));
 
     // Click a 1-to-1 hero hotspot (Daily Fitness) to bloom & log it directly
     const gymCard = screen.getByTestId('habits-tracker-list').querySelector('[data-habit-id="gym"]')!;

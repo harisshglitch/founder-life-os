@@ -84,11 +84,24 @@ interface BentoHabitTile {
   onQuickConfirmPhone?: () => void;
 }
 
-const SPARKLE_VECTORS: Array<{ x: number; y: number; color: string }> = [
-  { x: 18, y: -14, color: '#5cb88a' },
-  { x: -18, y: -12, color: '#f3b74d' },
-  { x: 22, y: 6, color: '#6cb2e0' },
-  { x: -16, y: 12, color: '#e086a0' },
+const WORLD_BURST_PALETTES: Record<WorldSceneId, string[]> = {
+  fuji: ['#ffd0e2', '#f79fbe', '#fff2f7', '#f5b8cf'],
+  night_sky: ['#fff6cc', '#ffd978', '#b8d4ff', '#ffeaa0'],
+  meadow: ['#f7b6cc', '#ffd466', '#8cd4b0', '#b8c8f8'],
+  koi: ['#ffd2e2', '#ffe08a', '#7ce0be', '#ffb899'],
+  aurora: ['#7ef5d4', '#7ccaff', '#c4a6ff', '#aefce6'],
+  rain: ['#ffd884', '#f2a86b', '#a8ccf0', '#ffe8b2'],
+};
+
+const SPARKLE_VECTORS: Array<{ x: number; y: number }> = [
+  { x: 24, y: -18 },
+  { x: -24, y: -16 },
+  { x: 28, y: 4 },
+  { x: -26, y: 8 },
+  { x: 10, y: -28 },
+  { x: -12, y: -26 },
+  { x: 18, y: 20 },
+  { x: -16, y: 22 },
 ];
 
 /**
@@ -991,20 +1004,30 @@ export function TodayView({
                   </AnimatePresence>
 
                   {activeBurst?.celebrated && (
-                    <span key={`sp-${activeBurst.key}`} aria-hidden="true" className="sparkle-burst">
-                      {SPARKLE_VECTORS.map((v, sIdx) => (
-                        <span
-                          key={sIdx}
-                          className="sparkle-dot"
-                          style={
-                            {
-                              '--sx': `${v.x}px`,
-                              '--sy': `${v.y}px`,
-                              background: v.color,
-                            } as CSSProperties
-                          }
-                        />
-                      ))}
+                    <span
+                      key={`sp-${activeBurst.key}`}
+                      aria-hidden="true"
+                      className="sparkle-burst"
+                      style={{ top: 'auto', bottom: '28px', right: '26px' }}
+                    >
+                      {SPARKLE_VECTORS.map((v, sIdx) => {
+                        const palette = WORLD_BURST_PALETTES[activeWorld] ?? WORLD_BURST_PALETTES.fuji;
+                        return (
+                          <span
+                            key={sIdx}
+                            className="sparkle-dot"
+                            style={
+                              {
+                                '--sx': `${v.x}px`,
+                                '--sy': `${v.y}px`,
+                                background: palette[sIdx % palette.length],
+                                width: activeWorld === 'fuji' ? '8px' : '6px',
+                                height: activeWorld === 'fuji' ? '5px' : '6px',
+                              } as CSSProperties
+                            }
+                          />
+                        );
+                      })}
                     </span>
                   )}
 

@@ -1461,7 +1461,37 @@ html[data-world='aurora'][data-sky='night'] {
 }
 
 html[data-world='rain'][data-sky='sunrise'],
-html[data-world='rain'][data-sky='daytime'],
+html[data-world='rain'][data-sky='daytime'] {
+  color-scheme: light;
+  --bg-canvas: #edf1f4;
+  --bg-canvas-accent: radial-gradient(circle at 18% 0%, rgba(162, 190, 214, 0.3), transparent 46%),
+    radial-gradient(circle at 86% 14%, rgba(214, 184, 152, 0.2), transparent 44%);
+  --bg-surface: rgba(252, 253, 255, 0.9);
+  --bg-elevated: rgba(232, 238, 244, 0.88);
+  --bg-sidebar: rgba(238, 243, 247, 0.92);
+  --border-subtle: rgba(38, 56, 74, 0.095);
+  --border-strong: rgba(38, 56, 74, 0.2);
+  --text-primary: #1a2634;
+  --text-muted: #56687a;
+  --accent: #4c7394;
+  --accent-soft: rgba(76, 115, 148, 0.13);
+  --accent-ink: #ffffff;
+  --water-btn: #4f90c2;
+  --water-btn-hover: #3e7fb0;
+  --success: #2f825e;
+  --success-soft: rgba(47, 130, 94, 0.14);
+  --warning: #b87826;
+  --danger: #c44552;
+  --shadow-card: 0 8px 26px rgba(30, 44, 62, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --shadow-card-hover: 0 14px 32px rgba(30, 44, 62, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --forest-card-bg: rgba(238, 244, 247, 0.9);
+  --breathe-card-bg: rgba(232, 242, 248, 0.9);
+  --grid-sq-empty: rgba(38, 56, 74, 0.065);
+  --grid-sq-border: rgba(38, 56, 74, 0.18);
+  --tile-track-bg: rgba(38, 56, 74, 0.11);
+  accent-color: #4c7394;
+}
+
 html[data-world='rain'][data-sky='sunset'],
 html[data-world='rain'][data-sky='night'] {
   color-scheme: dark;

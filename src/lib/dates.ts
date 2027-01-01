@@ -49,6 +49,14 @@ export function formatHumanDate(str: string): string {
   });
 }
 
+export function formatHeroDate(str: string): string {
+  return parseDateStr(str).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
 export function formatShortDay(str: string): { weekday: string; dayNum: number; monthShort: string } {
   const d = parseDateStr(str);
   return {
@@ -126,6 +134,44 @@ export function getTimeOfDayBucket(d: Date = new Date()): 'morning' | 'afternoon
   if (h >= 12 && h < 17) return 'afternoon';
   if (h >= 17 && h < 21) return 'evening';
   return 'night';
+}
+
+export function getAutoGreeting(d: Date = new Date()): 'Good morning' | 'Good afternoon' | 'Good evening' {
+  const h = d.getHours();
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export const SKY_OVERRIDE_DAY_KEY = 'flos_sky_override_day';
+
+let memorySkyOverrideDay: string | null = null;
+
+export function getSkyOverrideDay(): string | null {
+  try {
+    if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+      return window.localStorage.getItem(SKY_OVERRIDE_DAY_KEY);
+    }
+  } catch {
+    // Fallback to in-memory state when storage is restricted
+  }
+  return memorySkyOverrideDay;
+}
+
+export function recordSkyModeChoice(mode: SkyMode): void {
+  const val = mode === 'auto' ? null : todayDateStr();
+  memorySkyOverrideDay = val;
+  try {
+    if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
+      if (val === null) {
+        window.localStorage.removeItem(SKY_OVERRIDE_DAY_KEY);
+      } else {
+        window.localStorage.setItem(SKY_OVERRIDE_DAY_KEY, val);
+      }
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
 }
 
 export function getSelectableYears(dateStrings: Iterable<string> = [], extraYears: number[] = []): number[] {
