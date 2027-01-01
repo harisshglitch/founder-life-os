@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { copyTextReliably, playChime } from '../lib/audio';
+import { THEMES_META, WORLD_SCENES_META } from '../lib/constants';
 import { resolveSkyPhase } from '../lib/dates';
 import { buildSquadInviteUrl } from '../lib/inviteLinks';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
@@ -80,12 +81,8 @@ const MORE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Sun }> = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-const QUICK_THEMES: Array<{ id: ThemeId; label: string; swatch: string }> = [
-  { id: 'meadow', label: 'Meadow', swatch: '#7bb582' },
-  { id: 'blush', label: 'Blush', swatch: '#c97e91' },
-  { id: 'summit', label: 'Summit', swatch: '#203252' },
-  { id: 'plum-gold', label: 'Plum & Gold', swatch: '#4a293f' },
-];
+const QUICK_THEMES: Array<{ id: ThemeId; label: string; swatches: [string, string, string] }> =
+  THEMES_META.map((t) => ({ id: t.id, label: t.name, swatches: t.swatches }));
 
 export function AppShell({
   activeTab,
@@ -634,12 +631,12 @@ export function AppShell({
                     <button
                       key={t.id}
                       type="button"
-                      title={`Theme: ${t.label}`}
+                      title={`Room: ${t.label}`}
                       aria-label={`Theme ${t.label}`}
                       onClick={() => updateProfile({ theme: t.id })}
-                      className="tactile-btn w-3 h-3 rounded-full"
+                      className="tactile-btn w-3.5 h-3.5 rounded-full"
                       style={{
-                        background: t.swatch,
+                        background: `conic-gradient(from 210deg, ${t.swatches[0]} 0% 40%, ${t.swatches[1]} 40% 70%, ${t.swatches[2]} 70% 100%)`,
                         outline: myProfile.theme === t.id ? '2px solid var(--accent)' : 'none',
                         outlineOffset: '2px',
                       }}
@@ -677,8 +674,38 @@ export function AppShell({
             </div>
           )}
 
+          {/* MULTI-PAGE ATMOSPHERIC WORLD HORIZON RIBBON (SoftHour "Night-blue pages" 00:04) */}
+          {activeTab !== 'today' && (
+            <div
+              aria-hidden="true"
+              className="relative -mb-6 h-[74px] rounded-[22px] overflow-hidden border pointer-events-none select-none"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}${WORLD_SCENES_META.find((w) => w.id === worldScene)?.imageFile ?? 'worlds/fuji.webp'}`}
+                alt=""
+                className="w-full h-full object-cover object-center opacity-75"
+                style={{
+                  filter:
+                    resolvedSky === 'night'
+                      ? 'brightness(0.75) saturate(1.08)'
+                      : resolvedSky === 'sunset'
+                        ? 'brightness(0.9) saturate(1.18)'
+                        : 'brightness(1.05)',
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(16,22,42,0.18) 0%, var(--bg-canvas) 100%)',
+                }}
+              />
+            </div>
+          )}
+
           {/* VIEW CONTENT */}
-          <div className="flex-1">{children}</div>
+          <div className="flex-1 relative z-10">{children}</div>
         </main>
       </div>
 

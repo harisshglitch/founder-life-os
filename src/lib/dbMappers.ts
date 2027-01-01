@@ -30,8 +30,22 @@ import type {
 
 type Row = Record<string, unknown>;
 
-const VALID_THEMES: ReadonlySet<string> = new Set(['meadow', 'blush', 'summit', 'plum-gold']);
-const VALID_WORLDS: ReadonlySet<string> = new Set(['fuji', 'koi', 'night_sky', 'meadow']);
+const VALID_THEMES: ReadonlySet<string> = new Set([
+  'meadow',
+  'mocha',
+  'blush',
+  'summit',
+  'plum-gold',
+  'midnight',
+]);
+const VALID_WORLDS: ReadonlySet<string> = new Set([
+  'fuji',
+  'night_sky',
+  'meadow',
+  'koi',
+  'aurora',
+  'rain',
+]);
 const VALID_SKY_MODES: ReadonlySet<string> = new Set(['auto', 'sunrise', 'daytime', 'sunset', 'night']);
 const VALID_SLIP_REASONS: ReadonlySet<string> = new Set([
   '',

@@ -463,10 +463,18 @@ export function WaterGlassCard({
       className="p-5 flex flex-col justify-between gap-3.5 rounded-[24px] h-full"
     >
       <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[24px]"
+        style={{
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, #6bb4e8 14%, transparent) 0%, color-mix(in srgb, #9bd0f5 5%, transparent) 100%)',
+        }}
+      />
+      <div
         data-habit-id={omitHabitId ? undefined : 'water'}
         data-met={String(met)}
         onClick={() => onSelectHabit?.()}
-        className="flex flex-col justify-between gap-3.5 h-full"
+        className="relative z-10 flex flex-col justify-between gap-3.5 h-full"
       >
         <div className="flex items-start justify-between gap-2 relative z-10">
           <div>

@@ -4,16 +4,9 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { exportV4Backup, parseBackupJson, type ParsedBackupResult } from '../../lib/backup';
-import { CURRENCIES, THEMES_META } from '../../lib/constants';
+import { CURRENCIES, THEMES_META, WORLD_SCENES_META } from '../../lib/constants';
 import { todayDateStr } from '../../lib/dates';
-import type { SkyMode, WorldSceneId } from '../../types/domain';
-
-const WORLD_OPTIONS: Array<{ id: WorldSceneId; name: string; desc: string; swatch: string }> = [
-  { id: 'fuji', name: 'Fuji in blossom', desc: 'Lantern lake & blooming sakura', swatch: 'linear-gradient(135deg, #212c5e, #665896)' },
-  { id: 'koi', name: 'Koi pond', desc: 'Swimming koi & lotus pads', swatch: 'linear-gradient(135deg, #163d42, #367872)' },
-  { id: 'night_sky', name: 'Night sky', desc: 'Campfire ridge & constellations', swatch: 'linear-gradient(135deg, #101833, #334a84)' },
-  { id: 'meadow', name: 'Meadow', desc: 'Rolling hills & classic themes', swatch: 'linear-gradient(135deg, #7da8cf, #6a9d78)' },
-];
+import type { SkyMode } from '../../types/domain';
 
 const SKY_OPTIONS: Array<{ id: SkyMode; label: string; icon: typeof Sun }> = [
   { id: 'auto', label: 'Auto clock', icon: Globe },
@@ -189,8 +182,8 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {WORLD_OPTIONS.map((w) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {WORLD_SCENES_META.map((w) => {
             const active = (myProfile.worldScene ?? 'fuji') === w.id;
             return (
               <button
@@ -198,17 +191,23 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => updateProfile({ worldScene: w.id })}
-                className="p-3.5 rounded-2xl border-2 text-left space-y-2 transition"
+                className="p-3 rounded-2xl border-2 text-left space-y-2 transition overflow-hidden"
                 style={{
                   background: 'var(--bg-elevated)',
                   borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
                 }}
               >
-                <div className="h-9 rounded-xl w-full" style={{ background: w.swatch }} />
+                <div className="h-20 rounded-xl w-full overflow-hidden">
+                  <img
+                    src={`${import.meta.env.BASE_URL}${w.imageFile}`}
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
+                </div>
                 <div>
-                  <p className="font-editorial text-base font-semibold leading-tight">{w.name}</p>
+                  <p className="font-editorial text-base leading-tight">{w.name}</p>
                   <p className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {w.desc}
+                    {w.subtitle}
                   </p>
                 </div>
               </button>
@@ -253,7 +252,7 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {THEMES_META.map((t) => {
             const active = myProfile.theme === t.id;
             return (
@@ -261,24 +260,22 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
                 key={t.id}
                 type="button"
                 onClick={() => updateProfile({ theme: t.id })}
-                className="p-4 rounded-2xl border-2 text-left space-y-2.5 transition"
+                className="p-4 rounded-2xl border-2 text-left flex items-center gap-3 transition"
                 style={{
                   background: 'var(--bg-elevated)',
                   borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
                 }}
               >
-                <div className="flex items-center gap-1.5">
-                  {t.swatches.map((hex) => (
-                    <span
-                      key={hex}
-                      className="w-5 h-5 rounded-full border"
-                      style={{ background: hex, borderColor: 'rgba(128,128,128,0.28)' }}
-                    />
-                  ))}
-                </div>
-                <div>
-                  <p className="font-editorial text-lg font-semibold">{t.name}</p>
-                  <p className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                <span
+                  className="w-9 h-9 rounded-full shrink-0 border"
+                  style={{
+                    background: `conic-gradient(from 210deg, ${t.swatches[0]} 0% 40%, ${t.swatches[1]} 40% 70%, ${t.swatches[2]} 70% 100%)`,
+                    borderColor: 'rgba(128,128,128,0.28)',
+                  }}
+                />
+                <div className="min-w-0">
+                  <p className="font-editorial text-base leading-tight">{t.name}</p>
+                  <p className="text-[11px] leading-snug mt-0.5 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
                     {t.tagline}
                   </p>
                 </div>

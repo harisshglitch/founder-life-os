@@ -18,13 +18,40 @@ interface SleepDial24Props {
 }
 
 const STARS = [
-  { x: 24, y: 22, r: 1.2 },
-  { x: 64, y: 16, r: 0.9 },
-  { x: 148, y: 24, r: 1.4 },
-  { x: 170, y: 42, r: 0.9 },
-  { x: 28, y: 152, r: 1 },
-  { x: 156, y: 146, r: 1.2 },
+  { x: 22, y: 20, r: 1.1 },
+  { x: 58, y: 14, r: 0.85 },
+  { x: 112, y: 18, r: 1.0 },
+  { x: 184, y: 20, r: 1.25 },
+  { x: 234, y: 26, r: 0.9 },
+  { x: 246, y: 66, r: 1.1 },
+  { x: 18, y: 74, r: 0.9 },
+  { x: 228, y: 122, r: 1.1 },
+  { x: 38, y: 126, r: 0.85 },
 ];
+
+// Wide graceful 210° SoftHour arch (from 195° on the left over top to -15° on the right)
+const CX = 130;
+const CY = 122;
+const R = 84;
+const ARC_MAX_HOURS = 12;
+const START_DEG = 195;
+const SWEEP_DEG = 210;
+
+function polarPt(deg: number) {
+  const rad = (deg * Math.PI) / 180;
+  return {
+    x: CX + R * Math.cos(rad),
+    y: CY - R * Math.sin(rad),
+  };
+}
+
+function describeArc(startDeg: number, endDeg: number) {
+  const s = polarPt(startDeg);
+  const e = polarPt(endDeg);
+  const span = Math.abs(startDeg - endDeg);
+  const largeArc = span > 180 ? 1 : 0;
+  return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
+}
 
 function formatHoursPretty(h: number): string {
   const whole = Math.floor(h);
@@ -39,30 +66,28 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
   const safeH = Math.min(24, Math.max(0, Number(hours) || 0));
   const met = safeH >= THRESHOLDS.sleepHours;
 
-  const cx = 95;
-  const cy = 95;
-  const r = 64;
+  const visualRatio = Math.min(1, safeH / ARC_MAX_HOURS);
+  const endDeg = START_DEG - visualRatio * SWEEP_DEG;
+  const moonPt = polarPt(endDeg);
+  const minPt = polarPt(START_DEG - (THRESHOLDS.sleepHours / ARC_MAX_HOURS) * SWEEP_DEG);
 
-  const angleRad = -Math.PI / 2 + (safeH / 24) * Math.PI * 2;
-  const mx = cx + r * Math.cos(angleRad);
-  const my = cy + r * Math.sin(angleRad);
-
-  const minAngle = -Math.PI / 2 + (THRESHOLDS.sleepHours / 24) * Math.PI * 2;
-  const minX = cx + r * Math.cos(minAngle);
-  const minY = cy + r * Math.sin(minAngle);
+  const trackPath = describeArc(START_DEG, START_DEG - SWEEP_DEG);
+  const activePath = visualRatio > 0.005 ? describeArc(START_DEG, endDeg) : '';
 
   const updateFromPoint = useCallback(
     (clientX: number, clientY: number) => {
       if (disabled || !svgRef.current) return;
       const rect = svgRef.current.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const x = ((clientX - rect.left) / rect.width) * 190;
-      const y = ((clientY - rect.top) / rect.height) * 190;
-      let theta = Math.atan2(y - cy, x - cx) + Math.PI / 2;
-      if (theta < 0) theta += Math.PI * 2;
-      const rawH = (theta / (Math.PI * 2)) * 24;
-      const snapped = Math.round(rawH * 2) / 2;
-      onChange(Math.min(24, Math.max(0, snapped)));
+      const x = ((clientX - rect.left) / rect.width) * 260;
+      const y = ((clientY - rect.top) / rect.height) * 168;
+      // Standard math angle in degrees (-180..180, CCW from +X)
+      let deg = (Math.atan2(CY - y, x - CX) * 180) / Math.PI;
+      if (deg < -60) deg += 360;
+      const progress = (START_DEG - deg) / SWEEP_DEG;
+      const clamped = Math.min(1, Math.max(0, progress));
+      const snapped = Math.round(clamped * ARC_MAX_HOURS * 2) / 2;
+      onChange(snapped);
     },
     [disabled, onChange]
   );
@@ -88,46 +113,43 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
     };
   }, [updateFromPoint]);
 
-  const largeArc = safeH > 12 ? 1 : 0;
-  const arcPath =
-    safeH <= 0
-      ? ''
-      : safeH >= 24
-        ? `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r}`
-        : `M ${cx} ${cy - r} A ${r} ${r} 0 ${largeArc} 1 ${mx} ${my}`;
+  const shortOfGoal = Math.max(0, Number((THRESHOLDS.sleepHours - safeH).toFixed(1)));
 
   return (
     <article
       onPointerMove={(e) => {
-        if (!dragging.current) applyCardTilt3D(e, 4.5);
+        if (!dragging.current) applyCardTilt3D(e, 4);
       }}
       onPointerLeave={resetCardTilt3D}
-      className="sleep-night-card p-5 flex flex-col justify-between gap-3"
+      className="sleep-night-card p-5 flex flex-col justify-between gap-3 h-full"
+      style={{
+        background: 'linear-gradient(180deg, #151b38 0%, #232a52 58%, #343967 100%)',
+      }}
       data-met={String(met)}
     >
       <div className="flex items-start justify-between gap-2 relative z-10">
         <div>
-          <h2 className="font-editorial text-xl font-semibold text-[#f3f6ff] leading-tight">Sleep</h2>
-          <p className="text-xs mt-0.5 text-[#a3b0d4]">Min 6.0 hours</p>
+          <h2 className="font-editorial text-xl text-[#f3f6ff] leading-tight">Sleep</h2>
+          <p className="text-xs mt-0.5 text-[#a7b4d9]">Min 6.0 hours</p>
         </div>
         <span
           className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 ${met ? 'met-pop' : ''}`}
           style={{
-            background: met ? 'rgba(103, 197, 152, 0.2)' : 'rgba(255, 255, 255, 0.09)',
-            color: met ? '#7ce0b2' : '#c6d1ee',
+            background: met ? 'rgba(110, 214, 166, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+            color: met ? '#86e6bc' : '#cad4f2',
           }}
         >
           {met && <Check className="w-3 h-3" />}
-          {met ? 'Well rested' : '24h dial'}
+          {met ? 'Well rested' : `${shortOfGoal}h short of 6h`}
         </span>
       </div>
 
-      {/* Luminous Starry 24h Moon Dial (SoftHour 00:13-00:14 Signature) */}
-      <div className="flex items-center justify-center relative z-10">
+      {/* Exact SoftHour 210° Luminous Arch + 3D Cratered Moon Handle */}
+      <div className="flex items-center justify-center relative z-10 my-auto">
         <svg
           ref={svgRef}
-          viewBox="0 0 190 190"
-          className={`w-[154px] h-[154px] select-none ${disabled ? '' : 'cursor-pointer'}`}
+          viewBox="0 0 260 168"
+          className={`w-full max-w-[244px] h-auto select-none overflow-visible ${disabled ? '' : 'cursor-pointer'}`}
           onMouseDown={(e) => {
             if (disabled) return;
             dragging.current = true;
@@ -139,73 +161,88 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
             updateFromPoint(e.touches[0].clientX, e.touches[0].clientY);
           }}
         >
+          <defs>
+            <linearGradient id="softhour-sleep-arc" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#8272f0" />
+              <stop offset="55%" stopColor="#c59ce8" />
+              <stop offset="100%" stopColor="#f5cca2" />
+            </linearGradient>
+            <radialGradient id="softhour-moon-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fff7e2" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#c5d2ff" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
           {STARS.map((st, idx) => (
             <circle
               key={idx}
               cx={st.x}
               cy={st.y}
               r={st.r}
-              fill="#e4ecff"
+              fill="#e8efff"
               className="hero-twinkle"
-              style={{ animationDelay: `${idx * 0.6}s` }}
+              style={{ animationDelay: `${idx * 0.55}s` }}
             />
           ))}
 
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(210, 224, 255, 0.14)" strokeWidth="10" />
-          <text x={cx} y={16} textAnchor="middle" fontSize="9.5" fill="rgba(205, 218, 248, 0.58)">0h</text>
-          <text x={176} y={cy + 3} textAnchor="middle" fontSize="9.5" fill="#7ce0b2" fontWeight="700">6h</text>
-          <text x={cx} y={182} textAnchor="middle" fontSize="9.5" fill="rgba(205, 218, 248, 0.58)">12h</text>
-          <text x={14} y={cy + 3} textAnchor="middle" fontSize="9.5" fill="rgba(205, 218, 248, 0.58)">18h</text>
+          {/* Base translucent open arch */}
+          <path
+            d={trackPath}
+            fill="none"
+            stroke="rgba(218, 228, 255, 0.14)"
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
 
-          {arcPath && (
+          {/* Glowing gradient sleep progress arch */}
+          {activePath && (
             <path
-              d={arcPath}
+              d={activePath}
               fill="none"
-              stroke={met ? '#7ce0b2' : '#9ca7f7'}
+              stroke="url(#softhour-sleep-arc)"
               strokeWidth="10"
               strokeLinecap="round"
-              style={{
-                filter: `drop-shadow(0 0 8px ${met ? 'rgba(124, 224, 178, 0.45)' : 'rgba(156, 167, 247, 0.5)'})`,
-              }}
+              style={{ filter: 'drop-shadow(0 0 8px rgba(197, 156, 232, 0.52))' }}
             />
           )}
 
-          {/* 6h Minimum Dot */}
-          <circle cx={minX} cy={minY} r="3.5" fill="#7ce0b2" stroke="#151b2e" strokeWidth="1.5" />
+          {/* 6h Minimum subtle pip */}
+          <circle cx={minPt.x} cy={minPt.y} r="3.2" fill="#82e6ba" stroke="#18203c" strokeWidth="1.4" />
 
-          {/* Luminous 3D Glowing Moon Handle */}
-          <circle cx={mx} cy={my} r="15" fill={met ? '#7ce0b2' : '#c6d1ff'} opacity="0.16" />
-          <circle cx={mx} cy={my} r="10" fill="#fbf7e8" stroke="#182038" strokeWidth="2.2" />
-          <circle cx={mx - 2.5} cy={my - 2.5} r="3" fill="#ffffff" opacity="0.7" />
-          <circle cx={mx + 3} cy={my - 2} r="7.5" fill="#182038" opacity="0.2" />
+          {/* Luminous 3D Cratered Moon Knob */}
+          <circle cx={moonPt.x} cy={moonPt.y} r="22" fill="url(#softhour-moon-glow)" />
+          <circle cx={moonPt.x} cy={moonPt.y} r="12.5" fill="#f7f4ec" stroke="rgba(255,255,255,0.65)" strokeWidth="1.2" />
+          <circle cx={moonPt.x - 3.5} cy={moonPt.y - 2.5} r="2.6" fill="#d8d6e2" opacity="0.65" />
+          <circle cx={moonPt.x + 3.8} cy={moonPt.y + 3.2} r="3.1" fill="#d4d2e0" opacity="0.58" />
+          <circle cx={moonPt.x + 2.5} cy={moonPt.y - 4.2} r="1.5" fill="#dcdbe6" opacity="0.55" />
 
+          {/* Large Young Serif Hours Centerpiece */}
           <text
-            x={cx}
-            y={cy + 4}
+            x={CX}
+            y={CY - 4}
             textAnchor="middle"
-            fontSize={safeH % 1 === 0 ? '28' : '22'}
-            fontWeight="600"
-            fill="#f7f9ff"
+            fontSize={safeH % 1 === 0 ? '36' : '29'}
+            fill="#f9faff"
             className="font-editorial tabular-nums"
           >
             {formatHoursPretty(safeH)}
           </text>
           <text
-            x={cx}
-            y={cy + 21}
+            x={CX}
+            y={CY + 16}
             textAnchor="middle"
-            fontSize="9.5"
-            fill="rgba(205, 218, 248, 0.72)"
+            fontSize="11"
+            fill="rgba(210, 222, 250, 0.72)"
           >
             Drag the moon
           </text>
         </svg>
       </div>
 
-      {/* SoftHour 7-Night Glowing Sleep Pillars (M T W T F S S) */}
+      {/* SoftHour 7-Night Tall Pill Capsules */}
       {weekNights.length > 0 && (
         <div
-          className="grid grid-cols-7 gap-1.5 pt-1 relative z-10"
+          className="grid grid-cols-7 gap-2 pt-1 relative z-10"
           aria-label="Last 7 nights sleep"
         >
           {weekNights.map((n) => {
@@ -214,14 +251,14 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
             return (
               <div
                 key={n.dateStr}
-                className="flex flex-col items-center gap-1"
+                className="flex flex-col items-center gap-1.5"
                 title={`${n.dateStr}: ${n.hours}h`}
               >
                 <div
-                  className="w-full max-w-[20px] h-9 rounded-full overflow-hidden flex items-end p-[2px]"
+                  className="w-full max-w-[18px] h-10 rounded-full overflow-hidden flex items-end p-[2px]"
                   style={{
                     background: 'rgba(255, 255, 255, 0.08)',
-                    outline: n.isSelected ? '1.5px solid rgba(198, 209, 255, 0.6)' : 'none',
+                    outline: n.isSelected ? '1.5px solid rgba(226, 232, 255, 0.58)' : 'none',
                   }}
                 >
                   <div
@@ -229,14 +266,14 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
                     style={{
                       height: n.hours > 0 ? `${Math.max(18, fillPct)}%` : '0%',
                       background: nightMet
-                        ? 'linear-gradient(180deg, #98f0c8 0%, #58b88c 100%)'
-                        : 'linear-gradient(180deg, #b8c2ff 0%, #7d8ce0 100%)',
+                        ? 'linear-gradient(180deg, #a8f0cf 0%, #64c49a 100%)'
+                        : 'linear-gradient(180deg, #c9d2ff 0%, #8a98e6 100%)',
                     }}
                   />
                 </div>
                 <span
-                  className="text-[9px] font-semibold"
-                  style={{ color: n.isSelected ? '#ffffff' : 'rgba(182, 196, 232, 0.65)' }}
+                  className="text-[10px] font-medium"
+                  style={{ color: n.isSelected ? '#ffffff' : 'rgba(190, 202, 236, 0.65)' }}
                 >
                   {n.dayLabel}
                 </span>
@@ -252,8 +289,8 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
             type="button"
             aria-label="-0.5h sleep"
             onClick={() => onChange(Math.max(0, safeH - 0.5))}
-            className="tactile-btn px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1"
-            style={{ background: 'rgba(255, 255, 255, 0.1)', color: '#e6ecff' }}
+            className="tactile-btn px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1"
+            style={{ background: 'rgba(255, 255, 255, 0.09)', color: '#e6ecff' }}
           >
             <Minus className="w-3 h-3" /> 0.5h
           </button>
@@ -261,8 +298,8 @@ export function SleepDial24({ hours, disabled, weekNights = [], onChange }: Slee
             type="button"
             aria-label="+0.5h sleep"
             onClick={() => onChange(Math.min(24, safeH + 0.5))}
-            className="tactile-btn px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1"
-            style={{ background: 'rgba(156, 167, 247, 0.24)', color: '#ffffff' }}
+            className="tactile-btn px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1"
+            style={{ background: 'rgba(176, 166, 248, 0.24)', color: '#ffffff' }}
           >
             <Plus className="w-3 h-3" /> 0.5h
           </button>

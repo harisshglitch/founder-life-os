@@ -79,10 +79,24 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     fireEvent.click(screen.getByRole('button', { name: /^Sunset sky$/i }));
     expect(document.documentElement.getAttribute('data-sky')).toBe('sunset');
 
-    // Open Living Worlds 2x2 picker and switch to Koi Pond
+    // Open Living Worlds 3x2 picker and switch across new worlds (Koi pond -> Alpine aurora -> Kyoto rain)
     fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
     fireEvent.click(screen.getByRole('button', { name: /Koi pond/i }));
     expect(document.documentElement.getAttribute('data-world')).toBe('koi');
+
+    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Alpine aurora/i }));
+    expect(document.documentElement.getAttribute('data-world')).toBe('aurora');
+
+    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Kyoto rain/i }));
+    expect(document.documentElement.getAttribute('data-world')).toBe('rain');
+
+    // Switch room color palette directly from the Worlds & Rooms picker (Mocha Cream)
+    fireEvent.click(screen.getByRole('button', { name: /Choose living world/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Mocha Cream/i }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('mocha');
+    fireEvent.click(screen.getByRole('button', { name: /Close world picker/i }));
 
     // Click a 1-to-1 hero hotspot (Daily Fitness) to bloom & log it directly
     const gymCard = screen.getByTestId('habits-tracker-list').querySelector('[data-habit-id="gym"]')!;

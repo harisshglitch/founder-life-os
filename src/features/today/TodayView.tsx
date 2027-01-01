@@ -43,7 +43,7 @@ import {
   getDayLogSafe,
   isCoreHabitMet,
 } from '../../lib/scoring';
-import type { CoreHabitId, DailyLog } from '../../types/domain';
+import type { CoreHabitId, DailyLog, WorldSceneId } from '../../types/domain';
 import { Bookshelf3DCard } from './Bookshelf3DCard';
 import { BreatheWidget } from './BreatheWidget';
 import { Consistency40WeekCard } from './Consistency40WeekCard';
@@ -83,6 +83,7 @@ interface BentoHabitTile {
   rule: string;
   valueLabel: string;
   stepLabel?: string;
+  progressPct: number;
   met: boolean;
   warn?: boolean;
   canDecrement?: boolean;
@@ -100,13 +101,113 @@ const SPARKLE_VECTORS: Array<{ x: number; y: number; color: string }> = [
   { x: -16, y: 12, color: '#e086a0' },
 ];
 
-/** Miniature SoftHour sakura sapling nestled in the corner of each frosted habit tile */
-function MiniHabitSakura({ met, color }: { met: boolean; color: string }) {
+/** World-matched miniature SoftHour corner bloom emblem inside each quiet habit tile */
+function MiniWorldEmblem({
+  world,
+  met,
+  color,
+}: {
+  world: WorldSceneId;
+  met: boolean;
+  color: string;
+}) {
+  if (world === 'night_sky' || world === 'aurora') {
+    const glow = world === 'aurora' ? '#7cf0d0' : '#f7d88a';
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        className={`pointer-events-none absolute right-2 bottom-2 w-7 h-7 transition-all duration-300 ${
+          met ? 'opacity-95' : 'opacity-30'
+        }`}
+        aria-hidden="true"
+      >
+        <path
+          d={
+            met
+              ? 'M16 4 L18.4 13.6 L28 16 L18.4 18.4 L16 28 L13.6 18.4 L4 16 L13.6 13.6 Z'
+              : 'M16 9 L17.4 14.6 L23 16 L17.4 17.4 L16 23 L14.6 17.4 L9 16 L14.6 14.6 Z'
+          }
+          fill={met ? glow : color}
+          className={met ? 'flower-bloom' : undefined}
+        />
+      </svg>
+    );
+  }
+
+  if (world === 'koi') {
+    return (
+      <svg
+        viewBox="0 0 36 28"
+        className={`pointer-events-none absolute right-2 bottom-2 w-8 h-6 transition-opacity duration-300 ${
+          met ? 'opacity-95' : 'opacity-30'
+        }`}
+        aria-hidden="true"
+      >
+        <path d="M18 16 L31 12 A14 9 0 1 1 30 20 Z" fill={met ? '#4ca07c' : color} opacity="0.55" />
+        {met && (
+          <g className="flower-bloom">
+            <ellipse cx="18" cy="13" rx="6" ry="3.5" fill="#f7b2c8" />
+            <ellipse cx="18" cy="11.5" rx="3.5" ry="4.5" fill="#ffe6ee" />
+          </g>
+        )}
+      </svg>
+    );
+  }
+
+  if (world === 'rain') {
+    return (
+      <svg
+        viewBox="0 0 32 34"
+        className={`pointer-events-none absolute right-2 bottom-2 w-7 h-7 transition-opacity duration-300 ${
+          met ? 'opacity-95' : 'opacity-30'
+        }`}
+        aria-hidden="true"
+      >
+        <rect x="10" y="13" width="12" height="12" rx="3" fill={met ? '#f4c472' : color} opacity={met ? 0.9 : 0.4} />
+        <path d="M7 14 L16 7 L25 14 Z" fill="currentColor" opacity="0.55" />
+      </svg>
+    );
+  }
+
+  if (world === 'meadow') {
+    return (
+      <svg
+        viewBox="0 0 32 36"
+        className={`pointer-events-none absolute right-2 bottom-2 w-7 h-8 transition-opacity duration-300 ${
+          met ? 'opacity-95' : 'opacity-30'
+        }`}
+        aria-hidden="true"
+      >
+        <path d="M16 34 Q16 24 16 15" stroke="#4f8f61" strokeWidth="2" strokeLinecap="round" />
+        {met ? (
+          <g className="flower-bloom">
+            {[0, 72, 144, 216, 288].map((deg) => (
+              <ellipse
+                key={deg}
+                cx="16"
+                cy="9"
+                rx="3"
+                ry="4.8"
+                fill={color}
+                opacity="0.88"
+                transform={`rotate(${deg} 16 14)`}
+              />
+            ))}
+            <circle cx="16" cy="14" r="2.6" fill="#f5d26a" />
+          </g>
+        ) : (
+          <circle cx="16" cy="15" r="3" fill="#6ea67d" opacity="0.6" />
+        )}
+      </svg>
+    );
+  }
+
+  // Fuji Sakura sapling
   return (
     <svg
       viewBox="0 0 40 36"
       className={`pointer-events-none absolute right-2 bottom-2 w-8 h-7 transition-opacity duration-300 ${
-        met ? 'opacity-90' : 'opacity-28'
+        met ? 'opacity-95' : 'opacity-28'
       }`}
       aria-hidden="true"
     >
@@ -116,7 +217,7 @@ function MiniHabitSakura({ met, color }: { met: boolean; color: string }) {
         strokeWidth="2.1"
         strokeLinecap="round"
         fill="none"
-        opacity="0.65"
+        opacity="0.6"
       />
       {met ? (
         <g className="flower-bloom">
@@ -127,9 +228,9 @@ function MiniHabitSakura({ met, color }: { met: boolean; color: string }) {
         </g>
       ) : (
         <g>
-          <circle cx="20" cy="14" r="3.4" fill={color} opacity="0.45" />
-          <circle cx="12.5" cy="17" r="2.4" fill={color} opacity="0.35" />
-          <circle cx="28" cy="16" r="2.4" fill={color} opacity="0.35" />
+          <circle cx="20" cy="14" r="3" fill={color} opacity="0.45" />
+          <circle cx="12.5" cy="17" r="2.2" fill={color} opacity="0.35" />
+          <circle cx="28" cy="16" r="2.2" fill={color} opacity="0.35" />
         </g>
       )}
     </svg>
@@ -363,6 +464,8 @@ export function TodayView({
     }
   };
 
+  const activeWorld: WorldSceneId = myProfile.worldScene ?? 'fuji';
+
   const habitTiles: BentoHabitTile[] = [
     {
       id: 'water',
@@ -371,6 +474,7 @@ export function TodayView({
       rule: 'Min 3.0 L',
       valueLabel: `${log.waterL} / 3.0 L`,
       stepLabel: '0.5L',
+      progressPct: Math.min(100, Math.round((log.waterL / THRESHOLDS.waterL) * 100)),
       met: waterMet,
       canDecrement: log.waterL > 0,
       glowColor: HABIT_COLOR_MAP.water,
@@ -398,6 +502,7 @@ export function TodayView({
       title: 'Fitness',
       rule: log.gymSplit ? log.gymSplit : 'Daily movement',
       valueLabel: log.gymDone ? 'Done today' : 'Not yet',
+      progressPct: log.gymDone ? 100 : 0,
       met: log.gymDone,
       glowColor: HABIT_COLOR_MAP.gym,
       icon: Dumbbell,
@@ -416,6 +521,7 @@ export function TodayView({
       title: 'Cold shower',
       rule: 'Daily cold exposure',
       valueLabel: log.coldShowerDone ? 'Done today' : 'Not yet',
+      progressPct: log.coldShowerDone ? 100 : 0,
       met: Boolean(log.coldShowerDone),
       glowColor: HABIT_COLOR_MAP.coldShower,
       icon: Snowflake,
@@ -434,6 +540,7 @@ export function TodayView({
       title: 'Nutrition',
       rule: 'Clean meals',
       valueLabel: log.nutritionDone ? 'Done today' : 'Not yet',
+      progressPct: log.nutritionDone ? 100 : 0,
       met: log.nutritionDone,
       glowColor: HABIT_COLOR_MAP.nutrition,
       icon: Utensils,
@@ -453,6 +560,7 @@ export function TodayView({
       rule: 'Min 6.0 hours',
       valueLabel: `${log.sleepHours} / 6.0 h`,
       stepLabel: '0.5h',
+      progressPct: Math.min(100, Math.round((log.sleepHours / THRESHOLDS.sleepHours) * 100)),
       met: sleepMet,
       canDecrement: log.sleepHours > 0,
       glowColor: HABIT_COLOR_MAP.sleep,
@@ -481,6 +589,7 @@ export function TodayView({
       rule: 'Min 1h',
       valueLabel: `${formatMinsToHm(log.collegeMin)} / 1h`,
       stepLabel: '15m',
+      progressPct: Math.min(100, Math.round((log.collegeMin / THRESHOLDS.collegeMin) * 100)),
       met: collegeMet,
       canDecrement: log.collegeMin > 0,
       glowColor: HABIT_COLOR_MAP.college,
@@ -509,6 +618,7 @@ export function TodayView({
       rule: 'Min 3h',
       valueLabel: `${formatMinsToHm(log.extraMin)} / 3h`,
       stepLabel: '15m',
+      progressPct: Math.min(100, Math.round((log.extraMin / THRESHOLDS.extraMin) * 100)),
       met: extraMet,
       canDecrement: log.extraMin > 0,
       glowColor: HABIT_COLOR_MAP.extra,
@@ -537,6 +647,7 @@ export function TodayView({
       rule: log.languageNote ? log.languageNote : 'Min 15m',
       valueLabel: `${formatMinsToHm(log.languageMin || 0)} / 15m`,
       stepLabel: '5m',
+      progressPct: Math.min(100, Math.round(((log.languageMin || 0) / THRESHOLDS.languageMin) * 100)),
       met: languageMet,
       canDecrement: (log.languageMin || 0) > 0,
       glowColor: HABIT_COLOR_MAP.language,
@@ -565,6 +676,7 @@ export function TodayView({
       rule: 'Min 10 pages',
       valueLabel: `${log.readingPages} / 10 pg`,
       stepLabel: '5 pg',
+      progressPct: Math.min(100, Math.round((log.readingPages / THRESHOLDS.readingPages) * 100)),
       met: readingMet,
       canDecrement: log.readingPages > 0,
       glowColor: HABIT_COLOR_MAP.reading,
@@ -593,6 +705,7 @@ export function TodayView({
       rule: 'Min 10m',
       valueLabel: `${log.meditationMin} / 10m`,
       stepLabel: '5m',
+      progressPct: Math.min(100, Math.round((log.meditationMin / THRESHOLDS.meditationMin) * 100)),
       met: medMet,
       canDecrement: log.meditationMin > 0,
       glowColor: HABIT_COLOR_MAP.meditation,
@@ -625,6 +738,7 @@ export function TodayView({
           ? `${formatMinsToHm(log.phoneMin)} · Under 1h`
           : 'Not logged yet',
       stepLabel: '15m',
+      progressPct: phoneMet ? 100 : log.phoneLogged ? 40 : 0,
       met: phoneMet,
       warn: phoneExceeded,
       canDecrement: log.phoneLogged && log.phoneMin > 0,
@@ -718,6 +832,7 @@ export function TodayView({
         isReadOnly={isReadOnly}
         onOpenCheckIn={onOpenCheckIn}
         onChangeWorld={(worldScene) => updateProfile({ worldScene })}
+        onChangeTheme={(theme) => updateProfile({ theme })}
         onChangeSkyMode={(skyMode) => updateProfile({ skyMode })}
         onTapHabit={handleHeroHabitTap}
       />
@@ -809,13 +924,11 @@ export function TodayView({
                   data-habit-id={tile.id}
                   data-met={String(tile.met)}
                   onClick={() => setSquareFocus(tile.id)}
-                  className="softhour-habit-card p-2.5 flex flex-col justify-between gap-2 min-h-[112px] cursor-pointer overflow-hidden"
+                  className="softhour-habit-card group p-2.5 flex flex-col justify-between gap-2 min-h-[114px] cursor-pointer overflow-hidden"
                   style={{
                     background: tile.met
-                      ? `color-mix(in srgb, ${tile.glowColor} 11%, var(--bg-elevated))`
-                      : isFocused
-                        ? 'var(--accent-soft)'
-                        : 'var(--bg-elevated)',
+                      ? `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 20%, var(--bg-elevated)) 0%, color-mix(in srgb, ${tile.glowColor} 10%, var(--bg-elevated)) 100%)`
+                      : `linear-gradient(155deg, color-mix(in srgb, ${tile.glowColor} 6%, var(--bg-elevated)) 0%, var(--bg-elevated) 100%)`,
                     borderColor: tile.warn
                       ? 'var(--danger)'
                       : isFocused
@@ -825,7 +938,20 @@ export function TodayView({
                           : 'var(--border-subtle)',
                   }}
                 >
-                  <MiniHabitSakura met={tile.met} color={tile.glowColor} />
+                  {/* SoftHour Rising Wavy Translucent Liquid Progress Wash Inside Tile */}
+                  {tile.progressPct > 0 && !tile.met && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-500"
+                      style={{
+                        height: `${Math.max(16, Math.min(88, tile.progressPct))}%`,
+                        background: `linear-gradient(180deg, color-mix(in srgb, ${tile.glowColor} 20%, transparent) 0%, color-mix(in srgb, ${tile.glowColor} 12%, transparent) 100%)`,
+                        borderTop: `1px solid color-mix(in srgb, ${tile.glowColor} 32%, transparent)`,
+                      }}
+                    />
+                  )}
+
+                  <MiniWorldEmblem world={activeWorld} met={tile.met} color={tile.glowColor} />
 
                   {activeBurst && (
                     <span
@@ -859,21 +985,27 @@ export function TodayView({
                     </span>
                   )}
 
-                  {/* Top Row: Icon + Streak + 2nd day + Adjust gear */}
+                  {/* Top Row: Quiet Circular Icon (morphs to check when met) + Streak + Whisper 2nd day + Hover Adjust */}
                   <div className="flex items-center justify-between gap-1.5 relative z-10">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
-                        className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
-                        style={{
-                          background: `color-mix(in srgb, ${tile.glowColor} 18%, var(--bg-surface))`,
-                          color: tile.glowColor,
-                        }}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                          tile.met ? 'met-pop' : ''
+                        }`}
+                        style={
+                          tile.met
+                            ? { background: tile.glowColor, color: '#ffffff' }
+                            : {
+                                background: `color-mix(in srgb, ${tile.glowColor} 16%, var(--bg-surface))`,
+                                color: tile.glowColor,
+                              }
+                        }
                       >
-                        <Icon className="w-3.5 h-3.5" />
+                        {tile.met ? <Check className="w-3 h-3" /> : <Icon className="w-3 h-3" />}
                       </span>
                       {streak > 0 && (
                         <span
-                          className="inline-flex items-center gap-0.5 text-[10px] font-bold tabular-nums"
+                          className="inline-flex items-center gap-0.5 text-[10px] font-semibold tabular-nums"
                           style={{ color: tile.glowColor }}
                         >
                           <Flame className="w-2.5 h-2.5" />
@@ -883,11 +1015,8 @@ export function TodayView({
                       {atRiskSet.has(tile.id) && !tile.met && (
                         <span
                           title="Missed yesterday — don't miss twice"
-                          className="px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0"
-                          style={{
-                            background: 'color-mix(in srgb, var(--warning) 18%, transparent)',
-                            color: 'var(--warning)',
-                          }}
+                          className="text-[9px] font-semibold tracking-tight shrink-0 opacity-85"
+                          style={{ color: 'var(--warning)' }}
                         >
                           2nd day
                         </span>
@@ -903,19 +1032,21 @@ export function TodayView({
                         e.stopPropagation();
                         setEditingHabit((cur) => (cur === tile.id ? null : tile.id));
                       }}
-                      className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center border shrink-0"
+                      className={`tactile-btn w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-opacity ${
+                        isOpen ? 'opacity-100' : 'opacity-40 group-hover:opacity-100 focus:opacity-100'
+                      }`}
                       style={
                         isOpen
-                          ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' }
-                          : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                          ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                          : { color: 'var(--text-muted)' }
                       }
                       title={`Notes & exact details for ${tile.title}`}
                     >
-                      <SlidersHorizontal className="w-2.5 h-2.5" />
+                      <SlidersHorizontal className="w-3 h-3" />
                     </button>
                   </div>
 
-                  {/* Middle: Title + Progress Value */}
+                  {/* Middle: Clean Title + Soft Live Progress */}
                   <div className="relative z-10 pr-6">
                     <p className="text-[13px] font-semibold leading-tight truncate">{tile.title}</p>
                     <p
@@ -928,7 +1059,7 @@ export function TodayView({
                     </p>
                   </div>
 
-                  {/* Bottom Row: Direct 1-tap Controls */}
+                  {/* Bottom Row: SoftHour Whisper-Quiet Translucent Micro-Controls */}
                   <div
                     className="relative z-10 flex items-center gap-1.5 pt-0.5"
                     onClick={(e) => e.stopPropagation()}
@@ -939,37 +1070,43 @@ export function TodayView({
                         disabled={isReadOnly}
                         aria-label={`Log ${tile.title}`}
                         onClick={tile.onIncrement}
-                        className={`tactile-btn h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 border disabled:opacity-55 ${
-                          tile.met ? 'met-pop' : ''
-                        }`}
+                        className="tactile-btn h-6 px-2.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                         style={
                           tile.met
-                            ? { background: tile.glowColor, borderColor: tile.glowColor, color: '#ffffff' }
-                            : { background: 'var(--bg-surface)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }
+                            ? {
+                                background: `color-mix(in srgb, ${tile.glowColor} 24%, var(--bg-surface))`,
+                                color: tile.glowColor,
+                              }
+                            : {
+                                background: 'color-mix(in srgb, var(--bg-surface) 70%, transparent)',
+                                color: 'var(--text-muted)',
+                              }
                         }
                       >
-                        <Check className="w-3 h-3" />
-                        {tile.met ? 'Done' : 'Mark'}
+                        <Check className="w-2.5 h-2.5" />
+                        {tile.met ? 'Done' : 'Tap to bloom'}
                       </button>
                     )}
 
                     {(tile.kind === 'stepper' || tile.kind === 'water') && (
                       <div
-                        className="inline-flex items-center rounded-full border p-0.5"
-                        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                        className="inline-flex items-center rounded-full p-0.5"
+                        style={{
+                          background: 'color-mix(in srgb, var(--bg-surface) 64%, transparent)',
+                        }}
                       >
                         <button
                           type="button"
                           disabled={isReadOnly || !tile.canDecrement}
                           aria-label={tile.kind === 'water' ? 'Step water down' : `Decrease ${tile.title}`}
                           onClick={tile.onDecrement}
-                          className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-35"
+                          className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
                           style={{ color: 'var(--text-primary)' }}
                         >
-                          <Minus className="w-3 h-3" />
+                          <Minus className="w-2.5 h-2.5" />
                         </button>
                         <span
-                          className="px-1.5 text-[10px] font-semibold tabular-nums select-none"
+                          className="px-1.5 text-[10px] font-medium tabular-nums select-none"
                           style={{ color: 'var(--text-muted)' }}
                         >
                           {tile.stepLabel}
@@ -979,13 +1116,13 @@ export function TodayView({
                           disabled={isReadOnly}
                           aria-label={tile.kind === 'water' ? 'Step water up' : `Increase ${tile.title}`}
                           onClick={tile.onIncrement}
-                          className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-45"
+                          className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
                           style={{
-                            background: tile.met ? tile.glowColor : 'var(--accent)',
-                            color: '#ffffff',
+                            background: `color-mix(in srgb, ${tile.glowColor} 24%, var(--bg-surface))`,
+                            color: tile.glowColor,
                           }}
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-2.5 h-2.5" />
                         </button>
                       </div>
                     )}
@@ -998,10 +1135,9 @@ export function TodayView({
                             disabled={isReadOnly}
                             aria-label="Confirm phone under 1 hour"
                             onClick={tile.onQuickConfirmPhone}
-                            className="tactile-btn h-7 px-2 rounded-full text-[10px] font-semibold border disabled:opacity-50"
+                            className="tactile-btn h-6 px-2 rounded-full text-[10px] font-semibold disabled:opacity-50"
                             style={{
                               background: 'var(--success-soft)',
-                              borderColor: 'var(--success)',
                               color: 'var(--success)',
                             }}
                           >
@@ -1009,31 +1145,31 @@ export function TodayView({
                           </button>
                         )}
                         <div
-                          className="inline-flex items-center rounded-full border p-0.5"
-                          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                          className="inline-flex items-center rounded-full p-0.5"
+                          style={{ background: 'color-mix(in srgb, var(--bg-surface) 64%, transparent)' }}
                         >
                           <button
                             type="button"
                             disabled={isReadOnly || !tile.canDecrement}
                             aria-label="Subtract 15m phone"
                             onClick={tile.onDecrement}
-                            className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-35"
+                            className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-30"
                             style={{ color: 'var(--text-primary)' }}
                           >
-                            <Minus className="w-3 h-3" />
+                            <Minus className="w-2.5 h-2.5" />
                           </button>
                           <button
                             type="button"
                             disabled={isReadOnly}
                             aria-label="Add 15m phone"
                             onClick={tile.onIncrement}
-                            className="tactile-btn w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-45"
+                            className="tactile-btn w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-40"
                             style={{
-                              background: tile.warn ? 'var(--danger)' : 'var(--bg-elevated)',
+                              background: tile.warn ? 'var(--danger)' : 'transparent',
                               color: tile.warn ? '#ffffff' : 'var(--text-primary)',
                             }}
                           >
-                            <Plus className="w-3 h-3" />
+                            <Plus className="w-2.5 h-2.5" />
                           </button>
                         </div>
                       </div>

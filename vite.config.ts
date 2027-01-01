@@ -33,6 +33,16 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: `${basePath}index.html`,
         navigateFallbackDenylist: [/\/health$/],
+        runtimeCaching: [
+          {
+            urlPattern: /\/worlds\/.*\.webp$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'living-worlds-art-v1',
+              expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 60 },
+            },
+          },
+        ],
       },
     }),
   ],

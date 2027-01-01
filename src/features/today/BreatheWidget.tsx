@@ -72,16 +72,19 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
 
   return (
     <article
-      onPointerMove={(e) => applyCardTilt3D(e, 4.5)}
+      onPointerMove={(e) => applyCardTilt3D(e, 4)}
       onPointerLeave={resetCardTilt3D}
       className="surface-card bento-tile card-3d rounded-[24px] p-5 flex flex-col justify-between gap-3 h-full"
-      style={{ backgroundColor: 'var(--breathe-card-bg)' }}
+      style={{
+        backgroundImage:
+          'linear-gradient(135deg, color-mix(in srgb, #9bdcc8 24%, var(--breathe-card-bg)) 0%, color-mix(in srgb, #a9b4ee 24%, var(--breathe-card-bg)) 100%)',
+      }}
     >
       <div className="flex items-center justify-between gap-2 relative z-10">
         <div>
-          <h3 className="font-editorial text-lg font-semibold leading-tight">Breathe</h3>
+          <h3 className="font-editorial text-lg leading-tight">Breathe</h3>
           <p className="text-[11px] font-mono-num" style={{ color: 'var(--text-muted)' }}>
-            {mm}:{ss} · {running ? activePhase.name : 'Tap orb to start'}
+            {running ? `${mm}:${ss}` : 'A minute is enough'}
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -97,7 +100,7 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
               style={
                 pattern === pid
                   ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                  : { background: 'var(--bg-surface)', color: 'var(--text-muted)' }
+                  : { background: 'color-mix(in srgb, var(--bg-surface) 72%, transparent)', color: 'var(--text-muted)' }
               }
             >
               {PATTERNS[pid].label}
@@ -106,50 +109,41 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
         </div>
       </div>
 
-      {/* SoftHour Multi-Petal Concentric Flower Orb (00:18–00:19) */}
+      {/* Exact SoftHour 8-Petal Pure Translucent Overlapping Rosette (Zero Clunky Inner Ring) */}
       <div className="py-1 flex items-center justify-center relative z-10 depth-3d-mid my-auto">
         <button
           type="button"
           aria-label={running ? 'Pause breathing orb' : 'Start breathing orb'}
           onClick={() => setRunning((r) => !r)}
-          className="relative w-[132px] h-[132px] flex items-center justify-center rounded-full focus:outline-none cursor-pointer"
+          className="relative w-[158px] h-[158px] flex items-center justify-center rounded-full focus:outline-none cursor-pointer"
         >
           <svg
-            viewBox="0 0 140 140"
+            viewBox="0 0 160 160"
             className="w-full h-full overflow-visible"
             style={{
-              transform: expanded ? 'scale(1.13) rotate(22deg)' : 'scale(0.84) rotate(0deg)',
-              transition: 'transform 3.2s cubic-bezier(0.37, 0, 0.63, 1)',
+              transform: expanded ? 'scale(1.14) rotate(28deg)' : 'scale(0.84) rotate(0deg)',
+              transition: 'transform 3.6s cubic-bezier(0.37, 0, 0.63, 1)',
             }}
             aria-hidden="true"
           >
             {PETAL_ANGLES.map((deg, idx) => (
               <circle
                 key={deg}
-                cx="70"
-                cy={expanded ? 42 : 52}
-                r="26"
-                transform={`rotate(${deg} 70 70)`}
-                fill={idx % 2 === 0 ? 'var(--accent)' : '#7cc4cf'}
-                opacity={expanded ? 0.28 : 0.2}
-                style={{ transition: 'cy 3.2s cubic-bezier(0.37, 0, 0.63, 1), opacity 1.5s ease' }}
+                cx="80"
+                cy={expanded ? 48 : 59}
+                r="34"
+                transform={`rotate(${deg} 80 80)`}
+                fill={idx % 2 === 0 ? '#7fd4b8' : '#a2a7ec'}
+                opacity={expanded ? 0.27 : 0.21}
+                style={{ transition: 'cy 3.6s cubic-bezier(0.37, 0, 0.63, 1), opacity 1.6s ease' }}
               />
             ))}
-            <circle
-              cx="70"
-              cy="70"
-              r="29"
-              fill="var(--bg-surface)"
-              stroke="var(--accent)"
-              strokeWidth="1.4"
-              opacity="0.94"
-            />
           </svg>
           <span
-            className="absolute text-[10.5px] font-semibold tracking-wide pointer-events-none"
-            style={{ color: 'var(--accent)' }}
+            className="font-editorial absolute text-base tracking-tight pointer-events-none select-none"
+            style={{ color: 'var(--text-primary)' }}
           >
-            {running ? activePhase.name : 'Breathe'}
+            {running ? activePhase.name : 'Begin'}
           </span>
         </button>
       </div>
@@ -168,8 +162,8 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
               className="px-2.5 py-0.5 rounded-full text-[11px] font-medium"
               style={
                 targetMin === m
-                  ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                  : { background: 'var(--bg-surface)', color: 'var(--text-muted)' }
+                  ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                  : { background: 'color-mix(in srgb, var(--bg-surface) 65%, transparent)', color: 'var(--text-muted)' }
               }
             >
               {m}m
@@ -196,7 +190,10 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
                 setElapsedSec(0);
               }}
               className="tactile-btn px-3 py-2 rounded-full text-xs font-medium border whitespace-nowrap"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              style={{
+                background: 'color-mix(in srgb, var(--bg-surface) 78%, transparent)',
+                borderColor: 'var(--border-subtle)',
+              }}
             >
               +{logMins}m Meditate
             </button>

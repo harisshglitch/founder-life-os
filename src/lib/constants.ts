@@ -137,34 +137,105 @@ export interface ThemeMeta {
   swatches: [string, string, string];
 }
 
+export interface WorldSceneMeta {
+  id: 'fuji' | 'night_sky' | 'meadow' | 'koi' | 'aurora' | 'rain';
+  name: string;
+  subtitle: string;
+  imageFile: string;
+  badgeColor: string;
+  defaultNightBias?: boolean;
+}
+
+export const WORLD_SCENES_META: readonly WorldSceneMeta[] = [
+  {
+    id: 'fuji',
+    name: 'Fuji in blossom',
+    subtitle: 'Lantern lake & blooming sakura',
+    imageFile: 'worlds/fuji.webp',
+    badgeColor: '#f5b7c8',
+  },
+  {
+    id: 'night_sky',
+    name: 'Starry night',
+    subtitle: 'Campfire ridge & constellation stars',
+    imageFile: 'worlds/night_sky.webp',
+    badgeColor: '#f5d98e',
+    defaultNightBias: true,
+  },
+  {
+    id: 'meadow',
+    name: 'Meadow garden',
+    subtitle: 'Sunlit hills, sailboat & wildflowers',
+    imageFile: 'worlds/meadow.webp',
+    badgeColor: '#88c99a',
+  },
+  {
+    id: 'koi',
+    name: 'Koi pond',
+    subtitle: 'Swimming koi & blooming lotuses',
+    imageFile: 'worlds/koi.webp',
+    badgeColor: '#f2a460',
+  },
+  {
+    id: 'aurora',
+    name: 'Alpine aurora',
+    subtitle: 'Northern lights over snowy fjord',
+    imageFile: 'worlds/aurora.webp',
+    badgeColor: '#6de3c2',
+    defaultNightBias: true,
+  },
+  {
+    id: 'rain',
+    name: 'Kyoto rain',
+    subtitle: 'Warm shoji lanterns & falling rain',
+    imageFile: 'worlds/rain.webp',
+    badgeColor: '#e8b474',
+    defaultNightBias: true,
+  },
+] as const;
+
 export const THEMES_META: readonly ThemeMeta[] = [
   {
     id: 'meadow',
-    name: 'Meadow',
-    tagline: 'Daylight hills and wildflowers that bloom as habits complete',
+    name: 'Sage Morning',
+    tagline: 'Windows open — botanical sage ivory & forest ink',
     scheme: 'light',
-    swatches: ['#f5f1e6', '#4a7c59', '#75a9d6'],
+    swatches: ['#e9eee4', '#a9c2a4', '#557d5c'],
+  },
+  {
+    id: 'mocha',
+    name: 'Mocha Cream',
+    tagline: 'Sunday coffee — warm parchment cream & espresso',
+    scheme: 'light',
+    swatches: ['#f3ebe0', '#c9a07e', '#8b5e3c'],
   },
   {
     id: 'blush',
     name: 'Blush',
-    tagline: 'Warm rose-cream bullet notebook with editorial serif ink',
+    tagline: 'Golden hour — soft rose cream & berry ink',
     scheme: 'light',
-    swatches: ['#fbf4f2', '#8c3b54', '#d49aa8'],
+    swatches: ['#f9ebea', '#f0b8c4', '#ad4a67'],
+  },
+  {
+    id: 'plum-gold',
+    name: 'Plum Night',
+    tagline: 'City lights, rain — deep plum velvet & lavender glow',
+    scheme: 'dark',
+    swatches: ['#150c1e', '#6b3a96', '#c99bff'],
+  },
+  {
+    id: 'midnight',
+    name: 'Midnight',
+    tagline: "Everyone's asleep — matte slate obsidian & periwinkle",
+    scheme: 'dark',
+    swatches: ['#0a0b0e', '#1c1f27', '#8aa6ff'],
   },
   {
     id: 'summit',
     name: 'Summit',
-    tagline: 'Alpine night sky with glowing amber trail beacons',
+    tagline: 'Alpine dusk — deep navy canvas & warm amber glow',
     scheme: 'dark',
-    swatches: ['#101826', '#e69d45', '#4f7ea8'],
-  },
-  {
-    id: 'plum-gold',
-    name: 'Plum & Gold',
-    tagline: 'Deep espresso-plum glass with warm champagne gold accents',
-    scheme: 'dark',
-    swatches: ['#1a1118', '#e6d3b3', '#7cc49e'],
+    swatches: ['#101826', '#4f7ea8', '#e69d45'],
   },
 ] as const;
 

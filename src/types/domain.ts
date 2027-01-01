@@ -1,5 +1,5 @@
-export type ThemeId = 'meadow' | 'blush' | 'summit' | 'plum-gold';
-export type WorldSceneId = 'fuji' | 'koi' | 'night_sky' | 'meadow';
+export type ThemeId = 'meadow' | 'mocha' | 'blush' | 'summit' | 'plum-gold' | 'midnight';
+export type WorldSceneId = 'fuji' | 'night_sky' | 'meadow' | 'koi' | 'aurora' | 'rain';
 export type SkyMode = 'auto' | 'sunrise' | 'daytime' | 'sunset' | 'night';
 export type ResolvedSkyPhase = 'sunrise' | 'daytime' | 'sunset' | 'night';
 
