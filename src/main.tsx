@@ -39,7 +39,8 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       const base = import.meta.env.BASE_URL || '/';
       navigator.serviceWorker
-        .register(`${base}sw.js`, { scope: base })
+        .register(`${base}sw.js`, { scope: base, updateViaCache: 'none' })
+        .then((reg) => reg.update().catch(() => undefined))
         .catch(() => undefined);
     });
   }
