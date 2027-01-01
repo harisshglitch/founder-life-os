@@ -7,7 +7,15 @@ import { LibrarySkillsView } from '../../features/library/LibrarySkillsView';
 import { ProgressView } from '../../features/progress/ProgressView';
 import { TodayView } from '../../features/today/TodayView';
 import { resolveWorldImageFile } from '../constants';
-import { getAutoGreeting, recordSkyModeChoice, resolveSkyPhase, shiftDateStr, todayDateStr } from '../dates';
+import {
+  formatLiveClock,
+  getAutoGreeting,
+  recordSkyModeChoice,
+  resolveSkyPhase,
+  setRoomCustomMode,
+  shiftDateStr,
+  todayDateStr,
+} from '../dates';
 import { profileToRow, rowToProfile } from '../dbMappers';
 
 describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', () => {
@@ -54,8 +62,9 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     expect(resolveSkyPhase('auto', new Date(2027, 0, 1, 22, 0))).toBe('night');
   });
 
-  it('keeps mode controls cleanly in the top bar outside the hero painting, switches worlds in 1 tap, and auto-resets stale manual sky overrides daily', () => {
+  it('keeps mode controls cleanly in the top bar outside the hero painting, shows live time & quiet stats, applies Room palettes on every world, and auto-resets stale sky overrides daily', () => {
     recordSkyModeChoice('auto');
+    setRoomCustomMode(false);
     const me = createEmptyDataset('u1', 'Harissh');
     // Simulate a profile previously stuck on 'night' from an earlier day
     me.profile.skyMode = 'night';
@@ -79,9 +88,11 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
 
     // Stale manual 'night' override auto-resets to live local clock ('auto')
     expect(document.documentElement.getAttribute('data-sky')).toBe(resolveSkyPhase('auto'));
+    expect(document.documentElement.getAttribute('data-room-custom')).toBe('false');
     expect(getAutoGreeting(new Date(2027, 0, 1, 9, 0))).toBe('Good morning');
     expect(getAutoGreeting(new Date(2027, 0, 1, 15, 0))).toBe('Good afternoon');
     expect(getAutoGreeting(new Date(2027, 0, 1, 20, 0))).toBe('Good evening');
+    expect(formatLiveClock(new Date(2027, 0, 1, 15, 5))).toMatch(/3:05\s?PM/i);
 
     // Mode bar sits ABOVE the hero painting, NOT inside the scenic artwork
     const modeBar = screen.getByTestId('world-mode-bar');
@@ -90,12 +101,20 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     expect(within(heroBanner).queryByText(/Tap the lake/i)).not.toBeInTheDocument();
     expect(within(heroBanner).queryByText(/habits in bloom/i)).not.toBeInTheDocument();
 
+    // Live clock + quiet daily summary details render cleanly inside hero
+    expect(heroBanner.textContent).toContain(formatLiveClock());
+    const quietStats = screen.getByTestId('hero-quiet-stats');
+    expect(heroBanner.contains(quietStats)).toBe(true);
+    expect(quietStats.textContent).toContain('0/11 done');
+    expect(quietStats.textContent).toContain('0 XP');
+
     // Default world is Fuji in Blossom
     expect(document.documentElement.getAttribute('data-world')).toBe('fuji');
 
     // Switch Sky Phase previews cleanly via Top Mode Bar and snap back with Auto
     fireEvent.click(within(modeBar).getByRole('button', { name: /^Night sky$/i }));
     expect(document.documentElement.getAttribute('data-sky')).toBe('night');
+    expect(heroBanner.textContent).toContain('Night');
 
     fireEvent.click(within(modeBar).getByRole('button', { name: /^Sunset sky$/i }));
     expect(document.documentElement.getAttribute('data-sky')).toBe('sunset');
@@ -116,16 +135,26 @@ describe('SoftHour scrollable bento OS, Living Worlds, Sky Phases & Widgets', ()
     fireEvent.click(within(modeBar).getByRole('button', { name: /Starry night/i }));
     expect(document.documentElement.getAttribute('data-world')).toBe('night_sky');
 
-    // Switch Room color palette from Rooms popover
+    // Switch Room color palette from Rooms popover on a non-Meadow world (activates data-room-custom)
     fireEvent.click(within(modeBar).getByRole('button', { name: /Choose living world/i }));
     fireEvent.click(screen.getByRole('button', { name: /Mocha Cream/i }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('mocha');
+    expect(document.documentElement.getAttribute('data-room-custom')).toBe('true');
+
+    // Switching to Meadow + Night sky clears custom room override and applies Meadow Night mode
+    fireEvent.click(within(modeBar).getByRole('button', { name: /Meadow garden/i }));
+    expect(document.documentElement.getAttribute('data-world')).toBe('meadow');
+    expect(document.documentElement.getAttribute('data-room-custom')).toBe('false');
+    fireEvent.click(within(modeBar).getByRole('button', { name: /^Night sky$/i }));
+    expect(document.documentElement.getAttribute('data-sky')).toBe('night');
 
     // Click a 1-to-1 hero hotspot (Daily Fitness) to bloom & log it directly
     const gymCard = screen.getByTestId('habits-tracker-list').querySelector('[data-habit-id="gym"]')!;
     expect(gymCard.getAttribute('data-met')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: /Scene bloom: Daily Fitness/i }));
     expect(gymCard.getAttribute('data-met')).toBe('true');
+    expect(screen.getByTestId('hero-quiet-stats').textContent).toContain('1/11 done');
+    expect(screen.getByTestId('hero-quiet-stats').textContent).toContain('15 XP');
   });
 
   it('resolves dedicated sky paintings for Fuji across all 4 sky phases', () => {

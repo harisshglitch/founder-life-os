@@ -5,7 +5,7 @@ import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { exportV4Backup, parseBackupJson, type ParsedBackupResult } from '../../lib/backup';
 import { CURRENCIES, THEMES_META, WORLD_SCENES_META } from '../../lib/constants';
-import { recordSkyModeChoice, todayDateStr } from '../../lib/dates';
+import { recordSkyModeChoice, setRoomCustomMode, todayDateStr } from '../../lib/dates';
 import type { SkyMode } from '../../types/domain';
 
 const SKY_OPTIONS: Array<{ id: SkyMode; label: string; icon: typeof Sun }> = [
@@ -190,7 +190,10 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
                 key={w.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => updateProfile({ worldScene: w.id })}
+                onClick={() => {
+                  setRoomCustomMode(false);
+                  updateProfile({ worldScene: w.id });
+                }}
                 className="p-3 rounded-2xl border-2 text-left space-y-2 transition overflow-hidden"
                 style={{
                   background: 'var(--bg-elevated)',
@@ -228,6 +231,7 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
+                  setRoomCustomMode(false);
                   recordSkyModeChoice(s.id);
                   updateProfile({ skyMode: s.id });
                 }}
@@ -249,9 +253,9 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
       {/* 4 Classic Palette Themes (used with Meadow world) */}
       <SurfaceCard className="p-5 space-y-3">
         <div>
-          <h2 className="font-editorial text-xl font-semibold">How it looks</h2>
+          <h2 className="font-editorial text-xl font-semibold">Room Palettes</h2>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Each friend picks their own palette—used directly when the Meadow world is active.
+            Each friend picks their own room palette — works on every living world.
           </p>
         </div>
 
@@ -262,7 +266,10 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => updateProfile({ theme: t.id })}
+                onClick={() => {
+                  setRoomCustomMode(true);
+                  updateProfile({ theme: t.id });
+                }}
                 className="p-4 rounded-2xl border-2 text-left flex items-center gap-3 transition"
                 style={{
                   background: 'var(--bg-elevated)',

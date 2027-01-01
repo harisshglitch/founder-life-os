@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Clock,
+  Flame,
   Moon,
   Palette,
   Sparkles,
@@ -18,9 +19,12 @@ import {
 } from '../lib/constants';
 import {
   formatHeroDate,
+  formatLiveClock,
   getAutoGreeting,
+  getRoomCustomMode,
   recordSkyModeChoice,
   resolveSkyPhase,
+  setRoomCustomMode,
 } from '../lib/dates';
 import { isCoreHabitMet, type DayEvaluation, type DeltaResult } from '../lib/scoring';
 import { applyHeroParallax, resetHeroParallax } from '../lib/tilt3d';
@@ -179,17 +183,17 @@ const WORLD_BLOOM_SLOTS: Record<WorldSceneId, Array<{ x: number; y: number }>> =
     { x: 96, y: 83 },
   ],
   night_sky: [
-    { x: 8, y: 54 },
-    { x: 16.5, y: 46 },
-    { x: 25, y: 40 },
-    { x: 33.5, y: 36 },
-    { x: 42, y: 33.5 },
-    { x: 50.5, y: 32.5 },
-    { x: 59, y: 33.5 },
-    { x: 67.5, y: 36 },
-    { x: 76, y: 40 },
-    { x: 84.5, y: 46 },
-    { x: 92.5, y: 54 },
+    { x: 8, y: 60 },
+    { x: 16.5, y: 52 },
+    { x: 25, y: 46 },
+    { x: 33.5, y: 42 },
+    { x: 42, y: 39.5 },
+    { x: 50.5, y: 38.5 },
+    { x: 59, y: 39.5 },
+    { x: 67.5, y: 42 },
+    { x: 76, y: 46 },
+    { x: 84.5, y: 52 },
+    { x: 92.5, y: 60 },
   ],
   meadow: [
     { x: 7, y: 82 },
@@ -338,14 +342,30 @@ function getSceneFilterAndVeil(world: WorldSceneId, sky: ResolvedSkyPhase): {
     };
   }
 
-  // Starry night & Alpine aurora
+  // Starry night & Alpine aurora — distinct atmosphere across all 4 sky phases
+  if (sky === 'sunrise') {
+    return {
+      imgFilter: 'brightness(1.26) contrast(0.96) saturate(1.16) sepia(0.14) hue-rotate(-14deg)',
+      veil: 'linear-gradient(180deg, rgba(246, 206, 214, 0.24) 0%, rgba(164, 152, 210, 0.14) 52%, rgba(28, 24, 52, 0.24) 100%)',
+      lightText: true,
+    };
+  }
+  if (sky === 'daytime') {
+    return {
+      imgFilter: 'brightness(1.36) contrast(0.94) saturate(1.1)',
+      veil: 'linear-gradient(180deg, rgba(168, 204, 244, 0.22) 0%, rgba(118, 160, 214, 0.1) 52%, rgba(20, 32, 58, 0.26) 100%)',
+      lightText: true,
+    };
+  }
+  if (sky === 'sunset') {
+    return {
+      imgFilter: 'brightness(1.06) contrast(1.04) saturate(1.24) sepia(0.18) hue-rotate(-18deg)',
+      veil: 'linear-gradient(180deg, rgba(64, 34, 88, 0.34) 0%, rgba(196, 118, 108, 0.14) 52%, rgba(16, 16, 38, 0.36) 100%)',
+      lightText: true,
+    };
+  }
   return {
-    imgFilter:
-      sky === 'sunrise' || sky === 'daytime'
-        ? 'brightness(1.05) saturate(1.08)'
-        : sky === 'sunset'
-          ? 'brightness(0.96) saturate(1.16)'
-          : 'brightness(0.92) contrast(1.06)',
+    imgFilter: 'brightness(0.92) contrast(1.08) saturate(1.05)',
     veil: 'linear-gradient(180deg, rgba(10, 15, 34, 0.36) 0%, rgba(16, 24, 48, 0.1) 54%, rgba(10, 14, 28, 0.38) 100%)',
     lightText: true,
   };
@@ -611,6 +631,7 @@ export function LivingHeroBanner({
   skyMode = 'auto',
   todayLog,
   todayEval,
+  strongStreak = 0,
   isReadOnly,
   onOpenCheckIn,
   onChangeWorld,
@@ -634,6 +655,7 @@ export function LivingHeroBanner({
   const prevMetMapRef = useRef<Record<string, boolean>>({});
 
   const [worldPickerOpen, setWorldPickerOpen] = useState(false);
+  const [roomCustom, setRoomCustom] = useState(() => getRoomCustomMode());
   const [clockTick, setClockTick] = useState(0);
   const [hoveredHabit, setHoveredHabit] = useState<{
     id: CoreHabitId;
@@ -644,10 +666,10 @@ export function LivingHeroBanner({
     yPct: number;
   } | null>(null);
 
-  // Tick real device clock every 30s + on tab visibility wake so greeting & auto sky stay exact all day
+  // Tick real device clock every 15s + on tab visibility wake so time, greeting & auto sky stay exact all day
   useEffect(() => {
     const bump = () => setClockTick((t) => t + 1);
-    const id = window.setInterval(bump, 30_000);
+    const id = window.setInterval(bump, 15_000);
     const onVis = () => {
       if (document.visibilityState === 'visible') bump();
     };
@@ -665,11 +687,16 @@ export function LivingHeroBanner({
     [skyMode, clockTick] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // Greeting ALWAYS follows real local device time (never falsely says "Good evening" at 3 PM)
+  // Greeting & live clock ALWAYS follow real local device time
   const greeting = useMemo(
     () => getAutoGreeting(),
     [clockTick] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const liveClockLabel = useMemo(
+    () => formatLiveClock(),
+    [clockTick] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const xpToday = todayEval.metCount * 15;
 
   const activeImagePath = useMemo(
     () => `${import.meta.env.BASE_URL}${resolveWorldImageFile(worldScene, sky)}`,
@@ -1474,9 +1501,24 @@ export function LivingHeroBanner({
     }
   };
 
+  const handleSelectWorld = (nextWorld: WorldSceneId) => {
+    setRoomCustomMode(false);
+    setRoomCustom(false);
+    onChangeWorld?.(nextWorld);
+  };
+
   const handleSelectSkyMode = (nextMode: SkyMode) => {
+    setRoomCustomMode(false);
+    setRoomCustom(false);
     recordSkyModeChoice(nextMode);
     onChangeSkyMode?.(nextMode);
+  };
+
+  const handleSelectRoomTheme = (nextTheme: ThemeId) => {
+    setRoomCustomMode(true);
+    setRoomCustom(true);
+    onChangeTheme?.(nextTheme);
+    setWorldPickerOpen(false);
   };
 
   const titleColor = lightText ? '#f8f5ff' : '#1b2432';
@@ -1509,7 +1551,7 @@ export function LivingHeroBanner({
                   aria-label={w.name}
                   aria-pressed={active}
                   title={`${w.name} — ${w.subtitle}`}
-                  onClick={() => onChangeWorld(w.id)}
+                  onClick={() => handleSelectWorld(w.id)}
                   className="tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition"
                   style={
                     active
@@ -1557,7 +1599,7 @@ export function LivingHeroBanner({
                 }
               >
                 <Clock className="w-3 h-3" />
-                <span>Auto</span>
+                <span>{skyMode === 'auto' ? `Auto · ${liveClockLabel}` : 'Auto'}</span>
               </button>
 
               {(
@@ -1641,20 +1683,33 @@ export function LivingHeroBanner({
 
                     {onChangeTheme && (
                       <div className="space-y-2">
-                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          Choose a room color palette (applied across Meadow and accent colors).
-                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                            Works on every world.
+                          </p>
+                          {roomCustom && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRoomCustomMode(false);
+                                setRoomCustom(false);
+                                setWorldPickerOpen(false);
+                              }}
+                              className="text-[10.5px] font-semibold hover:underline"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              Match world sky
+                            </button>
+                          )}
+                        </div>
                         <div className="grid grid-cols-2 gap-1.5">
                           {THEMES_META.map((t) => {
-                            const active = theme === t.id;
+                            const active = roomCustom && theme === t.id;
                             return (
                               <button
                                 key={t.id}
                                 type="button"
-                                onClick={() => {
-                                  onChangeTheme(t.id);
-                                  setWorldPickerOpen(false);
-                                }}
+                                onClick={() => handleSelectRoomTheme(t.id)}
                                 className="tactile-btn inline-flex items-center gap-2 px-2.5 py-2 rounded-xl border text-[11px] font-medium text-left"
                                 style={{
                                   background: active ? 'var(--accent-soft)' : 'var(--bg-elevated)',
@@ -1821,22 +1876,48 @@ export function LivingHeroBanner({
           </AnimatePresence>
         </div>
 
-        {/* Pure Minimal Top-Left Greeting + Clean Date ONLY (Exact SoftHour Serenity) */}
-        <div className="relative z-20 px-6 pt-5 sm:px-7 sm:pt-6 pointer-events-none">
-          <h1
-            className="font-editorial text-2xl sm:text-[38px] leading-[1.12] tracking-tight"
+        {/* Clean Two-Corner Hero Header: Greeting + Live Time on Left, Quiet Single-Row Stats on Right */}
+        <div className="relative z-20 px-5 pt-4 sm:px-7 sm:pt-6 flex flex-wrap items-start justify-between gap-x-3 gap-y-2 pointer-events-none">
+          <div className="min-w-0">
+            <h1
+              className="font-editorial text-2xl sm:text-[38px] leading-[1.12] tracking-tight"
+              style={{
+                color: titleColor,
+                textShadow: lightText
+                  ? '0 2px 14px rgba(8, 12, 26, 0.45)'
+                  : '0 1px 10px rgba(255, 255, 255, 0.5)',
+              }}
+            >
+              {greeting}, {displayName}
+            </h1>
+            <p className="text-xs sm:text-[13px] font-medium mt-1 tabular-nums" style={{ color: subColor }}>
+              {formatHeroDate(selectedDate)} · {liveClockLabel} · {SKY_PHASE_LABEL[sky]}
+            </p>
+          </div>
+
+          <div
+            data-testid="hero-quiet-stats"
+            className="inline-flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap shrink-0 backdrop-blur-md"
             style={{
+              background: lightText ? 'rgba(14, 18, 38, 0.56)' : 'rgba(255, 255, 255, 0.8)',
               color: titleColor,
-              textShadow: lightText
-                ? '0 2px 14px rgba(8, 12, 26, 0.45)'
-                : '0 1px 10px rgba(255, 255, 255, 0.5)',
+              border: `1px solid ${lightText ? 'rgba(255,255,255,0.16)' : 'rgba(28,44,56,0.1)'}`,
             }}
           >
-            {greeting}, {displayName}
-          </h1>
-          <p className="text-xs sm:text-[13px] font-medium mt-1" style={{ color: subColor }}>
-            {formatHeroDate(selectedDate)}
-          </p>
+            <span>
+              {todayEval.metCount}/{todayEval.totalCore} done
+            </span>
+            {strongStreak > 0 && (
+              <span className="inline-flex items-center gap-0.5">
+                <Flame className="w-3 h-3" style={{ color: '#f29e52' }} />
+                {strongStreak}d
+              </span>
+            )}
+            <span className="inline-flex items-center gap-0.5">
+              <Sparkles className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+              {xpToday} XP
+            </span>
+          </div>
         </div>
       </section>
     </div>

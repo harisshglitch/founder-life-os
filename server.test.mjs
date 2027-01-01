@@ -46,5 +46,13 @@ describe('server.mjs hardening (Finding #9)', () => {
     );
     expect(traversalResp).not.toContain('"vitest"');
     expect(traversalResp).toMatch(/HTTP\/1\.1 (400|404)/);
+
+    const swKillResp = await sendRawHttp(
+      addr.port,
+      'GET /sw.js HTTP/1.1\r\nHost: localhost:4173\r\nConnection: close\r\n\r\n'
+    );
+    expect(swKillResp).toContain('200 OK');
+    expect(swKillResp).toContain('self.registration.unregister()');
+    expect(swKillResp).toContain('no-cache, no-store, must-revalidate');
   });
 });

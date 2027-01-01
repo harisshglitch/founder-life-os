@@ -64,6 +64,32 @@ function resolveSafePath(urlPathname) {
   return full;
 }
 
+const LOCALHOST_SW_KILL_SWITCH = `/* Localhost preview kill-switch: clears stale Workbox caches & unregisters SW automatically */
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+        await self.registration.unregister();
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+          if ('navigate' in client) client.navigate(client.url);
+        }
+      } catch {}
+    })()
+  );
+});
+`;
+
+function isLocalhostHeader(hostHeader) {
+  const host = String(hostHeader || '').trim().toLowerCase().split(':')[0];
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
 export function createAppServer() {
   return http.createServer((req, res) => {
   sendSecurityHeaders(res);
@@ -86,6 +112,15 @@ export function createAppServer() {
   if (reqUrl.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ ok: true, service: 'founder-life-os' }));
+    return;
+  }
+
+  if (isLocalhostHeader(req.headers.host) && (reqUrl.pathname === '/sw.js' || reqUrl.pathname === '/registerSW.js')) {
+    res.writeHead(200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+    });
+    res.end(req.method === 'HEAD' ? '' : reqUrl.pathname === '/sw.js' ? LOCALHOST_SW_KILL_SWITCH : '');
     return;
   }
 

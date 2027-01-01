@@ -30,7 +30,7 @@ import {
 import { useWorkspace } from '../context/WorkspaceContext';
 import { copyTextReliably, playChime } from '../lib/audio';
 import { resolveWorldImageFile, THEMES_META } from '../lib/constants';
-import { getSkyOverrideDay, resolveSkyPhase, todayDateStr } from '../lib/dates';
+import { getRoomCustomMode, getSkyOverrideDay, resolveSkyPhase, setRoomCustomMode, todayDateStr } from '../lib/dates';
 import { buildSquadInviteUrl } from '../lib/inviteLinks';
 import { evaluateDay, getDayLogSafe } from '../lib/scoring';
 import type { NavTab, ThemeId } from '../types/domain';
@@ -153,6 +153,7 @@ export function AppShell({
     root.setAttribute('data-theme', myProfile.theme || 'meadow');
     root.setAttribute('data-world', worldScene);
     root.setAttribute('data-sky', resolvedSky);
+    root.setAttribute('data-room-custom', getRoomCustomMode() ? 'true' : 'false');
   }, [myProfile.theme, worldScene, resolvedSky]);
 
   useEffect(() => {
@@ -650,7 +651,10 @@ export function AppShell({
                       type="button"
                       title={`Room: ${t.label}`}
                       aria-label={`Theme ${t.label}`}
-                      onClick={() => updateProfile({ theme: t.id })}
+                      onClick={() => {
+                        setRoomCustomMode(true);
+                        updateProfile({ theme: t.id });
+                      }}
                       className="tactile-btn w-3.5 h-3.5 rounded-full"
                       style={{
                         background: `conic-gradient(from 210deg, ${t.swatches[0]} 0% 40%, ${t.swatches[1]} 40% 70%, ${t.swatches[2]} 70% 100%)`,

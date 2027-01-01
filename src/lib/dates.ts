@@ -57,6 +57,13 @@ export function formatHeroDate(str: string): string {
   });
 }
 
+export function formatLiveClock(d: Date = new Date()): string {
+  return d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function formatShortDay(str: string): { weekday: string; dayNum: number; monthShort: string } {
   const d = parseDateStr(str);
   return {
@@ -144,8 +151,39 @@ export function getAutoGreeting(d: Date = new Date()): 'Good morning' | 'Good af
 }
 
 export const SKY_OVERRIDE_DAY_KEY = 'flos_sky_override_day';
+export const ROOM_CUSTOM_KEY = 'flos_room_custom';
 
 let memorySkyOverrideDay: string | null = null;
+let memoryRoomCustom = false;
+
+export function getRoomCustomMode(): boolean {
+  try {
+    if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+      return window.localStorage.getItem(ROOM_CUSTOM_KEY) === '1';
+    }
+  } catch {
+    // Fallback below
+  }
+  return memoryRoomCustom;
+}
+
+export function setRoomCustomMode(enabled: boolean): void {
+  memoryRoomCustom = enabled;
+  try {
+    if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
+      if (enabled) {
+        window.localStorage.setItem(ROOM_CUSTOM_KEY, '1');
+      } else {
+        window.localStorage.removeItem(ROOM_CUSTOM_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-room-custom', enabled ? 'true' : 'false');
+  }
+}
 
 export function getSkyOverrideDay(): string | null {
   try {
