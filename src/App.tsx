@@ -102,6 +102,9 @@ function AuthenticatedWorkspace({
             onOpenCheckIn={() => setCheckInOpen(true)}
             onOpenSkills={() => handleSelectTab('skills')}
             onOpenLibrary={() => handleSelectTab('library')}
+            onOpenCalendar={() => handleSelectTab('calendar')}
+            onOpenGoals={() => handleSelectTab('goals')}
+            onOpenProgress={() => handleSelectTab('progress')}
           />
         )}
         <Suspense fallback={<ViewFallback />}>

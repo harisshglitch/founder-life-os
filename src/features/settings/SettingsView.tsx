@@ -1,11 +1,27 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, KeyRound, ShieldCheck, Upload } from 'lucide-react';
+import { Download, Globe, KeyRound, Moon, ShieldCheck, Sun, Sunrise, Sunset, Upload } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SurfaceCard } from '../../components/SurfaceCard';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { exportV4Backup, parseBackupJson, type ParsedBackupResult } from '../../lib/backup';
 import { CURRENCIES, THEMES_META } from '../../lib/constants';
 import { todayDateStr } from '../../lib/dates';
+import type { SkyMode, WorldSceneId } from '../../types/domain';
+
+const WORLD_OPTIONS: Array<{ id: WorldSceneId; name: string; desc: string; swatch: string }> = [
+  { id: 'fuji', name: 'Fuji in blossom', desc: 'Lantern lake & blooming sakura', swatch: 'linear-gradient(135deg, #212c5e, #665896)' },
+  { id: 'koi', name: 'Koi pond', desc: 'Swimming koi & lotus pads', swatch: 'linear-gradient(135deg, #163d42, #367872)' },
+  { id: 'night_sky', name: 'Night sky', desc: 'Campfire ridge & constellations', swatch: 'linear-gradient(135deg, #101833, #334a84)' },
+  { id: 'meadow', name: 'Meadow', desc: 'Rolling hills & classic themes', swatch: 'linear-gradient(135deg, #7da8cf, #6a9d78)' },
+];
+
+const SKY_OPTIONS: Array<{ id: SkyMode; label: string; icon: typeof Sun }> = [
+  { id: 'auto', label: 'Auto clock', icon: Globe },
+  { id: 'sunrise', label: 'Sunrise', icon: Sunrise },
+  { id: 'daytime', label: 'Daytime', icon: Sun },
+  { id: 'sunset', label: 'Sunset', icon: Sunset },
+  { id: 'night', label: 'Night', icon: Moon },
+];
 
 const MAX_IMPORT_BYTES = 8 * 1024 * 1024; // 8 MB guard against freezing the tab on huge files
 
@@ -164,12 +180,76 @@ export function SettingsView({ onChangePassword }: SettingsViewProps = {}) {
         <h1 className="font-editorial text-3xl font-semibold">Settings &amp; Backup</h1>
       </div>
 
-      {/* 4 Visual Themes */}
+      {/* Living Worlds & Sky Phase (SoftHour) */}
+      <SurfaceCard className="p-5 space-y-4">
+        <div>
+          <h2 className="font-editorial text-xl font-semibold">Living World &amp; Sky</h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Choose your illustrated world and live sky phase. Auto clock shifts sunrise, daytime, sunset, and night across the whole app.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {WORLD_OPTIONS.map((w) => {
+            const active = (myProfile.worldScene ?? 'fuji') === w.id;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateProfile({ worldScene: w.id })}
+                className="p-3.5 rounded-2xl border-2 text-left space-y-2 transition"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                }}
+              >
+                <div className="h-9 rounded-xl w-full" style={{ background: w.swatch }} />
+                <div>
+                  <p className="font-editorial text-base font-semibold leading-tight">{w.name}</p>
+                  <p className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {w.desc}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="text-[11px] font-semibold mr-1" style={{ color: 'var(--text-muted)' }}>
+            Sky phase:
+          </span>
+          {SKY_OPTIONS.map((s) => {
+            const Icon = s.icon;
+            const active = (myProfile.skyMode ?? 'auto') === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateProfile({ skyMode: s.id })}
+                className="tactile-btn px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5"
+                style={
+                  active
+                    ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' }
+                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                }
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+      </SurfaceCard>
+
+      {/* 4 Classic Palette Themes (used with Meadow world) */}
       <SurfaceCard className="p-5 space-y-3">
         <div>
           <h2 className="font-editorial text-xl font-semibold">How it looks</h2>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Each friend picks their own visual world—your theme stays personal to your account.
+            Each friend picks their own palette—used directly when the Meadow world is active.
           </p>
         </div>
 

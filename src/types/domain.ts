@@ -1,4 +1,7 @@
 export type ThemeId = 'meadow' | 'blush' | 'summit' | 'plum-gold';
+export type WorldSceneId = 'fuji' | 'koi' | 'night_sky' | 'meadow';
+export type SkyMode = 'auto' | 'sunrise' | 'daytime' | 'sunset' | 'night';
+export type ResolvedSkyPhase = 'sunrise' | 'daytime' | 'sunset' | 'night';
 
 export type CoreHabitId =
   | 'water'
@@ -56,6 +59,10 @@ export interface Profile {
   username: string | null;
   avatarUrl: string | null;
   theme: ThemeId;
+  worldScene?: WorldSceneId;
+  skyMode?: SkyMode;
+  countdownTitle?: string;
+  countdownDate?: string;
   currency: string;
   soundMuted: boolean;
   shareJournal: boolean;

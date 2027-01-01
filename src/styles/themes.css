@@ -1133,6 +1133,319 @@ dialog.app-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* ============================================================================
+   SOFTHOUR LIVING WORLD × LIVE SKY ENGINE (Sunrise · Daytime · Sunset · Night)
+   When worldScene is 'fuji' | 'koi' | 'night_sky', the entire app's palette
+   transitions smoothly with the sky phase. 'meadow' preserves classic themes.
+   ============================================================================ */
+
+html[data-world='fuji'][data-sky='sunrise'] {
+  color-scheme: light;
+  --bg-canvas: #f5ece9;
+  --bg-canvas-accent: radial-gradient(circle at 20% 0%, rgba(246, 198, 176, 0.34), transparent 46%),
+    radial-gradient(circle at 82% 10%, rgba(212, 186, 226, 0.28), transparent 46%);
+  --bg-surface: rgba(255, 250, 247, 0.88);
+  --bg-elevated: rgba(242, 230, 226, 0.84);
+  --bg-sidebar: rgba(248, 238, 234, 0.9);
+  --border-subtle: rgba(74, 46, 68, 0.1);
+  --border-strong: rgba(74, 46, 68, 0.2);
+  --text-primary: #231b2c;
+  --text-muted: #6e5c72;
+  --accent: #b85d72;
+  --accent-soft: rgba(184, 93, 114, 0.13);
+  --accent-ink: #fffaf8;
+  --water-btn: #528eb8;
+  --water-btn-hover: #427ca6;
+  --success: #2f855c;
+  --success-soft: rgba(47, 133, 92, 0.14);
+  --warning: #bd772c;
+  --danger: #c44552;
+  --shadow-card: 0 8px 26px rgba(62, 34, 52, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-card-hover: 0 14px 32px rgba(62, 34, 52, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --forest-card-bg: rgba(249, 240, 244, 0.9);
+  --breathe-card-bg: rgba(242, 244, 249, 0.9);
+  --grid-sq-empty: rgba(74, 46, 68, 0.07);
+  --grid-sq-border: rgba(74, 46, 68, 0.18);
+  --tile-track-bg: rgba(74, 46, 68, 0.11);
+  accent-color: #b85d72;
+}
+
+html[data-world='fuji'][data-sky='daytime'] {
+  color-scheme: light;
+  --bg-canvas: #edf2f6;
+  --bg-canvas-accent: radial-gradient(circle at 18% 0%, rgba(176, 214, 244, 0.3), transparent 48%),
+    radial-gradient(circle at 84% 12%, rgba(246, 214, 224, 0.24), transparent 46%);
+  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-elevated: rgba(235, 241, 247, 0.88);
+  --bg-sidebar: rgba(242, 246, 250, 0.9);
+  --border-subtle: rgba(28, 46, 68, 0.09);
+  --border-strong: rgba(28, 46, 68, 0.19);
+  --text-primary: #1a2433;
+  --text-muted: #5a6c82;
+  --accent: #3c6e91;
+  --accent-soft: rgba(60, 110, 145, 0.12);
+  --accent-ink: #ffffff;
+  --water-btn: #4992c9;
+  --water-btn-hover: #3b81b7;
+  --success: #2c7f57;
+  --success-soft: rgba(44, 127, 87, 0.13);
+  --warning: #b87826;
+  --danger: #c44552;
+  --shadow-card: 0 8px 26px rgba(24, 44, 68, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --shadow-card-hover: 0 14px 32px rgba(24, 44, 68, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --forest-card-bg: rgba(246, 242, 248, 0.9);
+  --breathe-card-bg: rgba(238, 246, 250, 0.9);
+  --grid-sq-empty: rgba(28, 46, 68, 0.065);
+  --grid-sq-border: rgba(28, 46, 68, 0.18);
+  --tile-track-bg: rgba(28, 46, 68, 0.11);
+  accent-color: #3c6e91;
+}
+
+html[data-world='fuji'][data-sky='sunset'] {
+  color-scheme: dark;
+  --bg-canvas: #221931;
+  --bg-canvas-accent: radial-gradient(circle at 22% 4%, rgba(226, 134, 128, 0.22), transparent 46%),
+    radial-gradient(circle at 82% 18%, rgba(132, 92, 186, 0.22), transparent 48%);
+  --bg-surface: rgba(42, 33, 61, 0.82);
+  --bg-elevated: rgba(58, 46, 82, 0.78);
+  --bg-sidebar: rgba(30, 22, 44, 0.9);
+  --border-subtle: rgba(238, 206, 232, 0.12);
+  --border-strong: rgba(238, 184, 148, 0.3);
+  --text-primary: #f6effa;
+  --text-muted: #b6a6cb;
+  --accent: #e8a472;
+  --accent-soft: rgba(232, 164, 114, 0.16);
+  --accent-ink: #1d1429;
+  --water-btn: #5b9cd0;
+  --water-btn-hover: #6faee0;
+  --success: #75cf9f;
+  --success-soft: rgba(117, 207, 159, 0.16);
+  --warning: #efb563;
+  --danger: #ee7c86;
+  --shadow-card: 0 12px 32px rgba(10, 6, 18, 0.42), inset 0 1px 0 rgba(255, 232, 245, 0.08);
+  --shadow-card-hover: 0 18px 40px rgba(10, 6, 18, 0.56), inset 0 1px 0 rgba(242, 190, 156, 0.18);
+  --forest-card-bg: rgba(46, 35, 68, 0.86);
+  --breathe-card-bg: rgba(38, 44, 72, 0.86);
+  --grid-sq-empty: rgba(255, 236, 250, 0.075);
+  --grid-sq-border: rgba(238, 206, 232, 0.2);
+  --tile-track-bg: rgba(255, 255, 255, 0.12);
+  --tile-water-bg: rgba(98, 168, 224, 0.16);
+  --tile-water-ink: #9bd2fa;
+  accent-color: #e8a472;
+}
+
+html[data-world='fuji'][data-sky='night'] {
+  color-scheme: dark;
+  --bg-canvas: #12162b;
+  --bg-canvas-accent: radial-gradient(circle at 20% 4%, rgba(92, 114, 196, 0.2), transparent 46%),
+    radial-gradient(circle at 84% 16%, rgba(226, 174, 196, 0.1), transparent 44%);
+  --bg-surface: rgba(26, 32, 60, 0.84);
+  --bg-elevated: rgba(38, 47, 84, 0.78);
+  --bg-sidebar: rgba(16, 20, 40, 0.92);
+  --border-subtle: rgba(196, 212, 255, 0.11);
+  --border-strong: rgba(226, 190, 138, 0.32);
+  --text-primary: #eef2ff;
+  --text-muted: #9aa7cf;
+  --accent: #e0b77c;
+  --accent-soft: rgba(224, 183, 124, 0.15);
+  --accent-ink: #13172c;
+  --water-btn: #5294cb;
+  --water-btn-hover: #65a6db;
+  --success: #72cf9e;
+  --success-soft: rgba(114, 207, 158, 0.16);
+  --warning: #eeb663;
+  --danger: #ec7886;
+  --shadow-card: 0 12px 34px rgba(5, 8, 20, 0.48), inset 0 1px 0 rgba(224, 232, 255, 0.08);
+  --shadow-card-hover: 0 18px 42px rgba(5, 8, 20, 0.62), inset 0 1px 0 rgba(224, 183, 124, 0.22);
+  --forest-card-bg: rgba(31, 35, 68, 0.88);
+  --breathe-card-bg: rgba(26, 38, 66, 0.88);
+  --grid-sq-empty: rgba(212, 224, 255, 0.07);
+  --grid-sq-border: rgba(196, 212, 255, 0.19);
+  --tile-track-bg: rgba(255, 255, 255, 0.12);
+  --tile-water-bg: rgba(88, 156, 214, 0.16);
+  --tile-water-ink: #9ad2fa;
+  accent-color: #e0b77c;
+}
+
+html[data-world='koi'][data-sky='sunrise'],
+html[data-world='koi'][data-sky='daytime'] {
+  color-scheme: light;
+  --bg-canvas: #edf4f1;
+  --bg-canvas-accent: radial-gradient(circle at 20% 0%, rgba(164, 222, 204, 0.28), transparent 46%),
+    radial-gradient(circle at 86% 12%, rgba(246, 214, 174, 0.22), transparent 46%);
+  --bg-surface: rgba(255, 255, 254, 0.9);
+  --bg-elevated: rgba(232, 242, 238, 0.88);
+  --bg-sidebar: rgba(239, 247, 244, 0.92);
+  --border-subtle: rgba(24, 62, 56, 0.09);
+  --border-strong: rgba(24, 62, 56, 0.2);
+  --text-primary: #172b28;
+  --text-muted: #52706b;
+  --accent: #277867;
+  --accent-soft: rgba(39, 120, 103, 0.12);
+  --accent-ink: #ffffff;
+  --forest-card-bg: rgba(236, 246, 241, 0.9);
+  --breathe-card-bg: rgba(234, 245, 248, 0.9);
+  --grid-sq-empty: rgba(24, 62, 56, 0.065);
+  --grid-sq-border: rgba(24, 62, 56, 0.19);
+  accent-color: #277867;
+}
+
+html[data-world='koi'][data-sky='sunset'],
+html[data-world='koi'][data-sky='night'] {
+  color-scheme: dark;
+  --bg-canvas: #0f1c20;
+  --bg-canvas-accent: radial-gradient(circle at 22% 6%, rgba(62, 148, 138, 0.18), transparent 46%),
+    radial-gradient(circle at 82% 20%, rgba(235, 168, 88, 0.12), transparent 44%);
+  --bg-surface: rgba(21, 38, 43, 0.84);
+  --bg-elevated: rgba(30, 52, 58, 0.8);
+  --bg-sidebar: rgba(13, 25, 29, 0.92);
+  --border-subtle: rgba(176, 224, 218, 0.12);
+  --border-strong: rgba(236, 178, 106, 0.32);
+  --text-primary: #eaf6f4;
+  --text-muted: #8eb0ad;
+  --accent: #eab168;
+  --accent-soft: rgba(234, 177, 104, 0.16);
+  --accent-ink: #122024;
+  --water-btn: #4ca0b8;
+  --water-btn-hover: #5eb2c9;
+  --success: #6bd0a0;
+  --success-soft: rgba(107, 208, 160, 0.16);
+  --warning: #efb563;
+  --danger: #eb7a7a;
+  --shadow-card: 0 12px 34px rgba(4, 12, 14, 0.48), inset 0 1px 0 rgba(196, 240, 234, 0.08);
+  --forest-card-bg: rgba(22, 43, 44, 0.88);
+  --breathe-card-bg: rgba(20, 40, 49, 0.88);
+  --grid-sq-empty: rgba(188, 232, 226, 0.07);
+  --grid-sq-border: rgba(176, 224, 218, 0.2);
+  --tile-track-bg: rgba(255, 255, 255, 0.12);
+  --tile-water-bg: rgba(76, 160, 184, 0.16);
+  --tile-water-ink: #92d8eb;
+  accent-color: #eab168;
+}
+
+html[data-world='night_sky'][data-sky='sunrise'],
+html[data-world='night_sky'][data-sky='daytime'] {
+  color-scheme: light;
+  --bg-canvas: #eef1f8;
+  --bg-canvas-accent: radial-gradient(circle at 18% 0%, rgba(168, 188, 238, 0.26), transparent 46%),
+    radial-gradient(circle at 86% 10%, rgba(232, 214, 186, 0.22), transparent 44%);
+  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-elevated: rgba(235, 239, 248, 0.88);
+  --bg-sidebar: rgba(240, 243, 250, 0.92);
+  --border-subtle: rgba(34, 46, 82, 0.09);
+  --border-strong: rgba(34, 46, 82, 0.2);
+  --text-primary: #1a2136;
+  --text-muted: #5a6686;
+  --accent: #445c9b;
+  --accent-soft: rgba(68, 92, 155, 0.12);
+  --accent-ink: #ffffff;
+  --forest-card-bg: rgba(240, 242, 250, 0.9);
+  --breathe-card-bg: rgba(236, 243, 250, 0.9);
+  --grid-sq-empty: rgba(34, 46, 82, 0.065);
+  --grid-sq-border: rgba(34, 46, 82, 0.19);
+  accent-color: #445c9b;
+}
+
+html[data-world='night_sky'][data-sky='sunset'],
+html[data-world='night_sky'][data-sky='night'] {
+  color-scheme: dark;
+  --bg-canvas: #0e1323;
+  --bg-canvas-accent: radial-gradient(circle at 22% 4%, rgba(76, 108, 178, 0.2), transparent 46%),
+    radial-gradient(circle at 82% 20%, rgba(226, 194, 132, 0.11), transparent 44%);
+  --bg-surface: rgba(21, 28, 52, 0.84);
+  --bg-elevated: rgba(31, 41, 74, 0.8);
+  --bg-sidebar: rgba(13, 18, 34, 0.92);
+  --border-subtle: rgba(188, 206, 248, 0.11);
+  --border-strong: rgba(220, 196, 146, 0.32);
+  --text-primary: #edf1fc;
+  --text-muted: #93a3c9;
+  --accent: #dcc48e;
+  --accent-soft: rgba(220, 196, 142, 0.16);
+  --accent-ink: #111629;
+  --water-btn: #5292c8;
+  --water-btn-hover: #64a4da;
+  --success: #6ecfa0;
+  --success-soft: rgba(110, 207, 160, 0.16);
+  --warning: #eeb663;
+  --danger: #eb7a84;
+  --shadow-card: 0 12px 34px rgba(4, 7, 18, 0.5), inset 0 1px 0 rgba(212, 224, 255, 0.08);
+  --forest-card-bg: rgba(25, 32, 58, 0.88);
+  --breathe-card-bg: rgba(22, 34, 60, 0.88);
+  --grid-sq-empty: rgba(204, 218, 255, 0.07);
+  --grid-sq-border: rgba(188, 206, 248, 0.2);
+  --tile-track-bg: rgba(255, 255, 255, 0.12);
+  --tile-water-bg: rgba(82, 146, 200, 0.16);
+  --tile-water-ink: #92ccf8;
+  accent-color: #dcc48e;
+}
+
+body {
+  transition: background-color 0.55s ease, color 0.35s ease;
+}
+
+/* SoftHour Frosted Bento Habit Tile */
+.softhour-habit-card {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  transition:
+    background-color 0.35s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.22s var(--ease-smooth);
+}
+
+.softhour-habit-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.softhour-habit-card[data-met='true'] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Floating Ice Cubes & Flickering Bookshelf Candle */
+@keyframes iceBob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-2.4px) rotate(4deg); }
+}
+
+@keyframes candleFlame {
+  0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.92; }
+  45% { transform: scaleY(1.14) scaleX(0.92); opacity: 1; }
+  75% { transform: scaleY(0.92) scaleX(1.06); opacity: 0.85; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ice-bob {
+    animation: iceBob 3.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .candle-flame {
+    animation: candleFlame 2.1s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: bottom center;
+  }
+}
+
+/* SoftHour 3D Hinged Book Cover Open Animation (00:12) */
+.book-3d-stage {
+  perspective: 1300px;
+}
+
+.book-3d-cover {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.65s var(--ease-spring);
+}
+
+.book-3d-cover[data-open='true'] {
+  transform: rotateY(-148deg);
+}
+
 @supports not (scrollbar-color: auto) {
   .custom-scroll::-webkit-scrollbar {
     width: 6px;

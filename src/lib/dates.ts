@@ -1,3 +1,5 @@
+import type { ResolvedSkyPhase, SkyMode } from '../types/domain';
+
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const WEEK_KEY_RE = /^\d{4}-W\d{2}$/;
 
@@ -107,6 +109,15 @@ export function getWeekDatesMonSun(anchorStr: string): string[] {
   const dayNum = d.getDay() || 7;
   const monday = shiftDateStr(anchorStr, -(dayNum - 1));
   return Array.from({ length: 7 }, (_, i) => shiftDateStr(monday, i));
+}
+
+export function resolveSkyPhase(mode: SkyMode = 'auto', d: Date = new Date()): ResolvedSkyPhase {
+  if (mode !== 'auto') return mode;
+  const h = d.getHours();
+  if (h >= 5 && h < 9) return 'sunrise';
+  if (h >= 9 && h < 17) return 'daytime';
+  if (h >= 17 && h < 20) return 'sunset';
+  return 'night';
 }
 
 export function getTimeOfDayBucket(d: Date = new Date()): 'morning' | 'afternoon' | 'evening' | 'night' {

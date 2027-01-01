@@ -24,11 +24,15 @@ import type {
   TaskItem,
   ThemeId,
   WeeklyTask,
+  WorldSceneId,
+  SkyMode,
 } from '../types/domain';
 
 type Row = Record<string, unknown>;
 
 const VALID_THEMES: ReadonlySet<string> = new Set(['meadow', 'blush', 'summit', 'plum-gold']);
+const VALID_WORLDS: ReadonlySet<string> = new Set(['fuji', 'koi', 'night_sky', 'meadow']);
+const VALID_SKY_MODES: ReadonlySet<string> = new Set(['auto', 'sunrise', 'daytime', 'sunset', 'night']);
 const VALID_SLIP_REASONS: ReadonlySet<string> = new Set([
   '',
   'college_load',
@@ -41,12 +45,25 @@ const VALID_SLIP_REASONS: ReadonlySet<string> = new Set([
 
 export function rowToProfile(r: Row): Profile {
   const theme = typeof r.theme === 'string' && VALID_THEMES.has(r.theme) ? (r.theme as ThemeId) : 'meadow';
+  const worldScene = (
+    typeof r.world_scene === 'string' && VALID_WORLDS.has(r.world_scene) ? r.world_scene : 'fuji'
+  ) as WorldSceneId;
+  const skyMode = (
+    typeof r.sky_mode === 'string' && VALID_SKY_MODES.has(r.sky_mode) ? r.sky_mode : 'auto'
+  ) as SkyMode;
   return {
     userId: String(r.user_id),
     displayName: typeof r.display_name === 'string' && r.display_name ? r.display_name : 'Founder',
     username: typeof r.username === 'string' ? r.username : null,
     avatarUrl: typeof r.avatar_url === 'string' ? r.avatar_url : null,
     theme,
+    worldScene,
+    skyMode,
+    countdownTitle: typeof r.countdown_title === 'string' ? r.countdown_title.slice(0, 80) : '',
+    countdownDate:
+      typeof r.countdown_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.countdown_date)
+        ? r.countdown_date
+        : '',
     currency: typeof r.currency === 'string' && r.currency ? r.currency : '₹',
     soundMuted: Boolean(r.sound_muted),
     shareJournal: Boolean(r.share_journal),
@@ -63,6 +80,10 @@ export function profileToRow(p: Profile): Row {
     username: p.username,
     avatar_url: p.avatarUrl,
     theme: p.theme,
+    world_scene: VALID_WORLDS.has(p.worldScene || '') ? p.worldScene : 'fuji',
+    sky_mode: VALID_SKY_MODES.has(p.skyMode || '') ? p.skyMode : 'auto',
+    countdown_title: (p.countdownTitle || '').slice(0, 80),
+    countdown_date: /^\d{4}-\d{2}-\d{2}$/.test(p.countdownDate || '') ? p.countdownDate : '',
     currency: p.currency,
     sound_muted: p.soundMuted,
     share_journal: p.shareJournal,

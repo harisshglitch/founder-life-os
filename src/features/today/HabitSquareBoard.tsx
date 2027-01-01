@@ -213,7 +213,7 @@ export function HabitSquareBoard({
               role="tab"
               aria-selected={active}
               onClick={() => onChangeFocus(pill.id)}
-              className="tactile-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border"
+              className="tactile-btn px-2 py-0.5 rounded-full text-[10.5px] font-semibold border"
               style={
                 active
                   ? {

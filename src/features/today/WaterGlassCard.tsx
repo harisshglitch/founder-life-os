@@ -7,13 +7,15 @@ interface WaterGlassCardProps {
   waterL: number;
   disabled: boolean;
   onChange: (nextL: number) => void;
-  /** 'horizontal' embeds the visible 3D cup + pouring pitcher right inside Today's first Drink water card */
+  /** 'vertical' matches SoftHour's tall right-hand Drink water companion card; 'horizontal' is compact side-by-side. */
   layout?: 'vertical' | 'horizontal';
   selected?: boolean;
   onSelectHabit?: () => void;
   onToggleAdjust?: () => void;
   adjustOpen?: boolean;
   neverMissTwice?: boolean;
+  /** When Drink water also appears as card #1 inside Today's Habits grid, omit duplicate data-habit-id here. */
+  omitHabitId?: boolean;
   weekStripSlot?: ReactNode;
 }
 
@@ -27,13 +29,14 @@ export function WaterGlassCard({
   onToggleAdjust,
   adjustOpen = false,
   neverMissTwice = false,
+  omitHabitId = false,
   weekStripSlot,
 }: WaterGlassCardProps) {
   const safeL = Math.max(0, Number(waterL) || 0);
   const met = safeL >= THRESHOLDS.waterL;
   const fillPct = Math.min(100, (safeL / 3.5) * 100);
   const unitLabel = safeL === 1 ? 'Liter' : 'Liters';
-  // Inside our 186-tall SVG: cup top rim y=54, cup bottom y=174
+  // Inside our 194-tall SVG: cup top rim y=56, cup bottom y=176
   const fillY = 172 - (fillPct / 100) * 108;
 
   const [pourPulse, setPourPulse] = useState(0);
@@ -72,11 +75,11 @@ export function WaterGlassCard({
 
   const cupAndPitcherSvg = (
     <svg
-      viewBox="0 0 176 190"
+      viewBox="0 0 184 196"
       className={
         layout === 'horizontal'
           ? 'w-[122px] h-[132px] sm:w-[136px] sm:h-[146px] select-none overflow-visible shrink-0'
-          : 'w-[154px] h-[168px] select-none overflow-visible'
+          : 'w-[172px] h-[186px] select-none overflow-visible'
       }
       aria-hidden="true"
     >
@@ -90,20 +93,19 @@ export function WaterGlassCard({
           <stop offset="100%" stopColor={met ? '#2b865b' : '#357eb6'} stopOpacity="0.98" />
         </linearGradient>
         <linearGradient id={`cup-glass-grad-${layout}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.54" />
-          <stop offset="24%" stopColor="var(--bg-elevated)" stopOpacity="0.28" />
-          <stop offset="84%" stopColor="var(--bg-elevated)" stopOpacity="0.52" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.34" />
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="24%" stopColor="var(--bg-elevated)" stopOpacity="0.26" />
+          <stop offset="84%" stopColor="var(--bg-elevated)" stopOpacity="0.48" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.32" />
         </linearGradient>
       </defs>
 
-      {/* ALWAYS-VISIBLE Resting Mini Pitcher/Cup hovering above the rim — tilts & pours on +0.5L */}
+      {/* Resting Mini Pitcher hovering above rim — tilts & pours on +0.5L */}
       <g key={`pitcher-stage-${pourPulse}`}>
         <g
           className={isPouring ? 'pitcher-pour-anim' : 'pitcher-rest-float'}
           style={{ transformBox: 'fill-box', transformOrigin: '72% 45%' }}
         >
-          {/* Pitcher handle */}
           <path
             d="M144 16 C156 16 156 38 142 40"
             fill="none"
@@ -111,14 +113,12 @@ export function WaterGlassCard({
             strokeWidth="2.4"
             strokeLinecap="round"
           />
-          {/* Pitcher body + spout */}
           <path
             d="M104 12 L112 8 L144 8 L139 46 Q138 50 133 50 L116 50 Q111 50 110 46 Z"
             fill={`url(#cup-glass-grad-${layout})`}
             stroke="var(--border-strong)"
             strokeWidth="1.5"
           />
-          {/* Water inside pitcher */}
           <path
             d="M111 26 L141 26 L138 45 Q137 48 133 48 L116 48 Q112 48 111 45 Z"
             fill={met ? '#6cdba7' : '#65b7ea'}
@@ -135,7 +135,6 @@ export function WaterGlassCard({
           />
         </g>
 
-        {/* Animated Shimmering Pour Stream when +0.5L is tapped */}
         {isPouring && (
           <>
             <path
@@ -159,27 +158,28 @@ export function WaterGlassCard({
         )}
       </g>
 
-      {/* Grounded 3D Shadow */}
-      <ellipse cx="70" cy="182" rx="35" ry="4.5" fill="rgba(28, 46, 58, 0.14)" />
+      {/* SoftHour Fresh Lemon Slice Garnish perched on right rim when goal met */}
+      {met && (
+        <g transform="translate(111 56) rotate(26)" className="flower-bloom">
+          <circle cx="0" cy="0" r="15" fill="#f6d55c" stroke="#e4b830" strokeWidth="1.8" />
+          <circle cx="0" cy="0" r="12" fill="#fff7cc" />
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <path
+              key={deg}
+              d="M0 0 L-3.4 -9.5 A10 10 0 0 1 3.4 -9.5 Z"
+              transform={`rotate(${deg})`}
+              fill="#f8dc69"
+              opacity="0.92"
+            />
+          ))}
+          <circle cx="0" cy="0" r="2.2" fill="#fffbe6" />
+        </g>
+      )}
 
-      {/* Cup Handle on the left so it clearly reads as a drinking cup */}
-      <path
-        d="M32 76 C12 76 12 132 36 134"
-        fill="none"
-        stroke="var(--border-strong)"
-        strokeWidth="4.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M32 76 C14 76 14 132 36 134"
-        fill="none"
-        stroke="#ffffff"
-        strokeOpacity="0.45"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
+      {/* Grounded Shadow */}
+      <ellipse cx="70" cy="184" rx="36" ry="4.5" fill="rgba(28, 46, 58, 0.16)" />
 
-      {/* Cup Glass Body */}
+      {/* Cup Glass Body (clean SoftHour tapered tumbler) */}
       <path
         d="M26 56 L114 56 L104 171 Q103 178 96 178 L44 178 Q37 178 36 171 Z"
         fill={`url(#cup-glass-grad-${layout})`}
@@ -187,7 +187,7 @@ export function WaterGlassCard({
         strokeWidth="1.7"
       />
 
-      {/* Animated Liquid Inside Cup */}
+      {/* Animated Liquid + Bobbing Translucent Ice Cubes Inside Glass */}
       <g clipPath={`url(#water-cup-clip-${layout})`}>
         {isPouring && (
           <ellipse
@@ -221,10 +221,55 @@ export function WaterGlassCard({
               </svg>
               <rect x="6" y="0" width="132" height="150" fill={`url(#water-fill-grad-${layout})`} />
               <ellipse cx="70" cy="1" rx="41" ry="4.5" fill="#ffffff" opacity="0.34" />
-              <circle cx="54" cy="34" r="2.2" fill="#ffffff" className="water-bubble" />
+
+              {/* SoftHour Translucent Bobbing Ice Cubes */}
+              <g className="ice-bob" style={{ animationDelay: '0s' }}>
+                <rect
+                  x="44"
+                  y="3"
+                  width="17"
+                  height="15"
+                  rx="3.5"
+                  fill="rgba(255,255,255,0.44)"
+                  stroke="rgba(255,255,255,0.72)"
+                  strokeWidth="1"
+                />
+                <path d="M47 7 L56 7" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.7" />
+              </g>
+              {safeL >= 1.0 && (
+                <g className="ice-bob" style={{ animationDelay: '1.1s' }}>
+                  <rect
+                    x="74"
+                    y="6"
+                    width="16"
+                    height="14"
+                    rx="3.5"
+                    fill="rgba(255,255,255,0.4)"
+                    stroke="rgba(255,255,255,0.68)"
+                    strokeWidth="1"
+                  />
+                  <path d="M77 10 L85 10" stroke="#ffffff" strokeWidth="1.1" strokeLinecap="round" opacity="0.65" />
+                </g>
+              )}
+              {safeL >= 2.0 && (
+                <g className="ice-bob" style={{ animationDelay: '2.1s' }}>
+                  <rect
+                    x="59"
+                    y="15"
+                    width="14"
+                    height="13"
+                    rx="3"
+                    fill="rgba(255,255,255,0.34)"
+                    stroke="rgba(255,255,255,0.58)"
+                    strokeWidth="0.9"
+                  />
+                </g>
+              )}
+
+              <circle cx="54" cy="38" r="2.1" fill="#ffffff" className="water-bubble" />
               <circle
                 cx="82"
-                cy="48"
+                cy="52"
                 r="1.8"
                 fill="#ffffff"
                 className="water-bubble"
@@ -232,7 +277,7 @@ export function WaterGlassCard({
               />
               <circle
                 cx="66"
-                cy="58"
+                cy="62"
                 r="1.5"
                 fill="#ffffff"
                 className="water-bubble"
@@ -243,7 +288,7 @@ export function WaterGlassCard({
         </g>
       </g>
 
-      {/* Measurement Ticks (1L, 2L, 3L) outside right cup wall */}
+      {/* Measurement Ticks (1L, 2L, 3L) */}
       {[
         { label: '3L', y: 80, x2: 108 },
         { label: '2L', y: 111, x2: 106 },
@@ -266,7 +311,7 @@ export function WaterGlassCard({
         </g>
       ))}
 
-      {/* Cup Rim & Dual Gloss Highlights */}
+      {/* Cup Rim & Gloss Reflections */}
       <ellipse
         cx="70"
         cy="56"
@@ -284,7 +329,7 @@ export function WaterGlassCard({
   if (layout === 'horizontal') {
     return (
       <div
-        data-habit-id="water"
+        data-habit-id={omitHabitId ? undefined : 'water'}
         data-met={String(met)}
         onClick={() => onSelectHabit?.()}
         className="relative rounded-[24px] border p-4 sm:p-5 transition-all duration-200 cursor-pointer"
@@ -315,10 +360,8 @@ export function WaterGlassCard({
         )}
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          {/* Visible 3D Cup + Pitcher directly inside Drink water */}
           <div className="flex justify-center sm:justify-start">{cupAndPitcherSvg}</div>
 
-          {/* Right side of Drink water card: Title, live status, 7-day boxes, and direct - / Pour +0.5L */}
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -355,9 +398,7 @@ export function WaterGlassCard({
               </span>
             </div>
 
-            {weekStripSlot && (
-              <div onClick={(e) => e.stopPropagation()}>{weekStripSlot}</div>
-            )}
+            {weekStripSlot && <div onClick={(e) => e.stopPropagation()}>{weekStripSlot}</div>}
 
             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
               <button
@@ -419,69 +460,113 @@ export function WaterGlassCard({
       tilt3d
       met={met}
       tileIndex={1}
-      className="p-5 flex flex-col justify-between gap-3.5 rounded-[24px]"
+      className="p-5 flex flex-col justify-between gap-3.5 rounded-[24px] h-full"
     >
-      <div className="flex items-start justify-between gap-2 relative z-10">
-        <div>
-          <h2 className="font-editorial text-xl font-semibold leading-tight">Drink water</h2>
-          <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
-            {safeL} {unitLabel} · Min 3.0 L
-          </p>
+      <div
+        data-habit-id={omitHabitId ? undefined : 'water'}
+        data-met={String(met)}
+        onClick={() => onSelectHabit?.()}
+        className="flex flex-col justify-between gap-3.5 h-full"
+      >
+        <div className="flex items-start justify-between gap-2 relative z-10">
+          <div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h2 className="font-editorial text-xl font-semibold leading-tight">Drink water</h2>
+              {neverMissTwice && !met && (
+                <span
+                  title="Missed yesterday — don't miss twice"
+                  className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                  style={{
+                    background: 'color-mix(in srgb, var(--warning) 16%, transparent)',
+                    color: 'var(--warning)',
+                  }}
+                >
+                  2nd day
+                </span>
+              )}
+            </div>
+            <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {safeL} {unitLabel} / 3.0 L · Min 3.0 L
+            </p>
+          </div>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 ${met ? 'met-pop' : ''}`}
+            style={{
+              background: met ? 'var(--success-soft)' : 'var(--tile-water-bg)',
+              color: met ? 'var(--success)' : 'var(--tile-water-ink)',
+            }}
+          >
+            {met && <Check className="w-3 h-3" />}
+            {met ? 'Hydrated' : `${Math.round((Math.min(safeL, 3) / 3) * 100)}%`}
+          </span>
         </div>
-        <span
-          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 ${met ? 'met-pop' : ''}`}
-          style={{
-            background: met ? 'var(--success-soft)' : 'var(--tile-water-bg)',
-            color: met ? 'var(--success)' : 'var(--tile-water-ink)',
-          }}
-        >
-          {met && <Check className="w-3 h-3" />}
-          {met ? 'Goal met' : `${Math.round((Math.min(safeL, 3) / 3) * 100)}%`}
-        </span>
-      </div>
 
-      {isPouring && (
-        <span
-          key={pourPulse}
-          aria-hidden="true"
-          className="float-reward-chip"
-          style={{
-            background: met ? 'var(--success)' : 'var(--water-btn)',
-            color: '#ffffff',
-          }}
-        >
-          +0.5L
-        </span>
-      )}
+        {isPouring && (
+          <span
+            key={pourPulse}
+            aria-hidden="true"
+            className="float-reward-chip"
+            style={{
+              background: met ? 'var(--success)' : 'var(--water-btn)',
+              color: '#ffffff',
+            }}
+          >
+            +0.5L
+          </span>
+        )}
 
-      <div className="flex items-center justify-center relative z-10 depth-3d-mid">
-        {cupAndPitcherSvg}
-      </div>
+        <div className="flex items-center justify-center relative z-10 depth-3d-mid my-auto py-1">
+          {cupAndPitcherSvg}
+        </div>
 
-      <div className="flex items-center gap-2 relative z-10">
-        <button
-          type="button"
-          disabled={disabled || safeL <= 0}
-          aria-label="-0.5L water"
-          onClick={handleSubtract}
-          className="tactile-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0 disabled:opacity-35"
-          style={{ background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handlePour}
-          className="tactile-btn flex-1 h-10 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45"
-          style={{
-            background: met ? 'var(--success)' : 'var(--water-btn)',
-            color: '#ffffff',
-          }}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Pour +0.5L
-        </button>
+        <div className="flex items-center gap-2 relative z-10" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            disabled={disabled || safeL <= 0}
+            aria-label="Decrease Drink water"
+            title="-0.5L water"
+            onClick={handleSubtract}
+            className="tactile-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0 border disabled:opacity-35"
+            style={{
+              background: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handlePour}
+            className="tactile-btn flex-1 h-10 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45"
+            style={{
+              background: met ? 'var(--success)' : 'var(--water-btn)',
+              color: '#ffffff',
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Pour +0.5L
+          </button>
+          {onToggleAdjust && (
+            <button
+              type="button"
+              aria-label="Adjust Drink water"
+              aria-expanded={adjustOpen}
+              aria-controls={adjustOpen ? 'habit-inline-editor' : undefined}
+              onClick={onToggleAdjust}
+              className="tactile-btn w-10 h-10 rounded-full flex items-center justify-center border shrink-0"
+              style={
+                adjustOpen
+                  ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' }
+                  : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+              }
+              title="Type exact liters"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
     </SurfaceCard>
   );

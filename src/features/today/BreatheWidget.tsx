@@ -12,21 +12,23 @@ const PATTERNS: Record<PatternId, { label: string; phases: Array<{ name: string;
   box: {
     label: 'Box',
     phases: [
-      { name: 'Inhale', secs: 4 },
+      { name: 'Breathe in', secs: 4 },
       { name: 'Hold', secs: 4 },
-      { name: 'Exhale', secs: 4 },
+      { name: 'Breathe out', secs: 4 },
       { name: 'Hold', secs: 4 },
     ],
   },
   calm: {
     label: '4-7-8',
     phases: [
-      { name: 'Inhale', secs: 4 },
+      { name: 'Breathe in', secs: 4 },
       { name: 'Hold', secs: 7 },
-      { name: 'Exhale', secs: 8 },
+      { name: 'Breathe out', secs: 8 },
     ],
   },
 };
+
+const PETAL_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
   const [pattern, setPattern] = useState<PatternId>('box');
@@ -36,7 +38,7 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
 
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => {
+    const id = window.setInterval(() => {
       setElapsedSec((prev) => {
         const next = prev + 1;
         if (next >= targetMin * 60) {
@@ -46,7 +48,7 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
         return next;
       });
     }, 1000);
-    return () => clearInterval(id);
+    return () => window.clearInterval(id);
   }, [running, targetMin]);
 
   const phases = PATTERNS[pattern].phases;
@@ -65,18 +67,23 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
   const remaining = Math.max(0, targetMin * 60 - elapsedSec);
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
   const ss = String(remaining % 60).padStart(2, '0');
-  const expanded = running && (activePhase.name === 'Inhale' || activePhase.name === 'Hold');
+  const expanded = running && (activePhase.name === 'Breathe in' || activePhase.name === 'Hold');
   const logMins = elapsedSec >= 60 ? Math.round(elapsedSec / 60) : targetMin;
 
   return (
     <article
       onPointerMove={(e) => applyCardTilt3D(e, 4.5)}
       onPointerLeave={resetCardTilt3D}
-      className="surface-card bento-tile card-3d rounded-[24px] p-5 flex flex-col justify-between gap-3"
+      className="surface-card bento-tile card-3d rounded-[24px] p-5 flex flex-col justify-between gap-3 h-full"
       style={{ backgroundColor: 'var(--breathe-card-bg)' }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-editorial text-lg font-semibold leading-tight">Breathe</h3>
+      <div className="flex items-center justify-between gap-2 relative z-10">
+        <div>
+          <h3 className="font-editorial text-lg font-semibold leading-tight">Breathe</h3>
+          <p className="text-[11px] font-mono-num" style={{ color: 'var(--text-muted)' }}>
+            {mm}:{ss} · {running ? activePhase.name : 'Tap orb to start'}
+          </p>
+        </div>
         <div className="flex items-center gap-1 shrink-0">
           {(['box', 'calm'] as PatternId[]).map((pid) => (
             <button
@@ -99,39 +106,57 @@ export function BreatheWidget({ disabled, onLogMinutes }: BreatheWidgetProps) {
         </div>
       </div>
 
-      {/* 3D Volumetric Breathing Sphere (SoftHour Inspired) */}
-      <div className="py-1 flex items-center justify-center relative z-10 depth-3d-mid">
-        <div
-          className="w-[106px] h-[106px] rounded-full flex items-center justify-center"
-          style={{
-            background: 'radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 24%, transparent), var(--accent-soft) 70%)',
-            transform: expanded ? 'scale(1.14)' : 'scale(0.95)',
-            boxShadow: expanded
-              ? '0 14px 28px color-mix(in srgb, var(--accent) 26%, transparent)'
-              : '0 6px 14px color-mix(in srgb, var(--accent) 12%, transparent)',
-            transition: 'transform 1.4s var(--ease-smooth), box-shadow 1.4s var(--ease-smooth)',
-          }}
+      {/* SoftHour Multi-Petal Concentric Flower Orb (00:18–00:19) */}
+      <div className="py-1 flex items-center justify-center relative z-10 depth-3d-mid my-auto">
+        <button
+          type="button"
+          aria-label={running ? 'Pause breathing orb' : 'Start breathing orb'}
+          onClick={() => setRunning((r) => !r)}
+          className="relative w-[132px] h-[132px] flex items-center justify-center rounded-full focus:outline-none cursor-pointer"
         >
-          <div
-            className="w-[78px] h-[78px] rounded-full flex flex-col items-center justify-center border"
+          <svg
+            viewBox="0 0 140 140"
+            className="w-full h-full overflow-visible"
             style={{
-              background:
-                'radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--accent) 18%, var(--bg-surface)) 0%, var(--bg-surface) 64%, var(--bg-elevated) 100%)',
-              borderColor: 'var(--accent)',
-              boxShadow: 'inset 0 2px 4px var(--tile-inset-highlight, rgba(255,255,255,0.4)), 0 6px 18px var(--accent-soft)',
+              transform: expanded ? 'scale(1.13) rotate(22deg)' : 'scale(0.84) rotate(0deg)',
+              transition: 'transform 3.2s cubic-bezier(0.37, 0, 0.63, 1)',
             }}
+            aria-hidden="true"
           >
-            <span className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
-              {running ? activePhase.name : 'Ready'}
-            </span>
-            <span className="text-xs font-mono-num font-bold">{mm}:{ss}</span>
-          </div>
-        </div>
+            {PETAL_ANGLES.map((deg, idx) => (
+              <circle
+                key={deg}
+                cx="70"
+                cy={expanded ? 42 : 52}
+                r="26"
+                transform={`rotate(${deg} 70 70)`}
+                fill={idx % 2 === 0 ? 'var(--accent)' : '#7cc4cf'}
+                opacity={expanded ? 0.28 : 0.2}
+                style={{ transition: 'cy 3.2s cubic-bezier(0.37, 0, 0.63, 1), opacity 1.5s ease' }}
+              />
+            ))}
+            <circle
+              cx="70"
+              cy="70"
+              r="29"
+              fill="var(--bg-surface)"
+              stroke="var(--accent)"
+              strokeWidth="1.4"
+              opacity="0.94"
+            />
+          </svg>
+          <span
+            className="absolute text-[10.5px] font-semibold tracking-wide pointer-events-none"
+            style={{ color: 'var(--accent)' }}
+          >
+            {running ? activePhase.name : 'Breathe'}
+          </span>
+        </button>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 relative z-10">
         <div className="flex items-center justify-center gap-1.5">
-          {[1, 5, 10].map((m) => (
+          {[1, 3, 5, 10].map((m) => (
             <button
               key={m}
               type="button"
